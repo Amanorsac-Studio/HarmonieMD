@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HarmonieMD</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f18;--surface:#131620;--panel:#181d2e;--panel2:#1e2438;--border:#252d45;
+  --text:#e8eaf6;--muted:#6b7694;--accent:#7c6af7;--accent2:#5eead4;
+  --song:#10b981;--soprano:#a78bfa;--alto:#2dd4bf;--tenor:#fbbf24;
+  --red:#f87171;--yellow:#fbbf24;--green:#34d399;
+}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;font-size:13px;min-height:100vh;display:flex;flex-direction:column}
+button,input,textarea,select{font-family:inherit}
+
+/* ── LOGIN ── */
+.login-screen{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:36px 32px;width:400px;max-width:100%}
+.login-logo{font-size:22px;font-weight:700;letter-spacing:-.5px;margin-bottom:4px}
+.login-logo span{color:var(--accent)}
+.login-sub{font-size:12px;color:var(--muted);margin-bottom:28px}
+.login-type-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
+.ltype{background:var(--panel2);border:2px solid var(--border);border-radius:12px;padding:16px 12px;cursor:pointer;text-align:center;transition:all .15s}
+.ltype:hover{border-color:var(--accent)}
+.ltype.on{border-color:var(--accent);background:#1c1a40}
+.ltype-icon{font-size:26px;margin-bottom:6px}
+.ltype-name{font-size:13px;font-weight:600}
+.ltype-desc{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
+.lfield{margin-bottom:14px}
+.lfield label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px}
+.lfield input,.lfield select{width:100%;background:#08090f;border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:13px}
+.lfield input:focus,.lfield select:focus{outline:none;border-color:var(--accent)}
+.lfield select option{background:var(--panel)}
+.login-btn{width:100%;padding:11px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer;margin-top:4px;transition:background .15s}
+.login-btn:hover{background:#6a59e0}
+.login-err{font-size:12px;color:var(--red);text-align:center;margin-top:10px;min-height:18px}
+.login-hint{font-size:10px;color:var(--muted);text-align:center;margin-top:14px}
+
+/* ── APP SHELL ── */
+.app-shell{flex:1;display:flex;flex-direction:column;height:100vh}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;gap:10px;height:52px;flex-shrink:0}
+.logo{font-size:17px;font-weight:700;letter-spacing:-.5px;cursor:pointer;flex-shrink:0}
+.logo span{color:var(--accent)}
+.vline{width:1px;height:22px;background:var(--border);flex-shrink:0}
+.breadcrumb{font-size:12px;color:var(--muted);flex:1;display:flex;align-items:center;gap:6px;overflow:hidden;min-width:0}
+.bc-sep{color:var(--border);flex-shrink:0}
+.bc-link{color:var(--muted);cursor:pointer;white-space:nowrap}
+.bc-link:hover{color:var(--accent)}
+.bc-cur{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.role-pill{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.role-pill.md{background:#1e1b4b;color:var(--accent);border:1px solid var(--accent)}
+.role-pill.amd{background:#064e3b;color:var(--accent2);border:1px solid var(--accent2)}
+.role-pill.choir{background:var(--panel2);color:var(--muted);border:1px solid var(--border)}
+.user-av{width:26px;height:26px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--accent);flex-shrink:0}
+.user-nm{font-size:11px;color:var(--muted);white-space:nowrap}
+.signout-btn{padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer}
+.signout-btn:hover{border-color:var(--red);color:var(--red)}
+.tabs{display:flex;gap:4px;flex-shrink:0}
+.tab{padding:6px 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tab:hover:not(.on){background:var(--panel2);color:var(--text);border-color:var(--border)}
+.content{flex:1;overflow-y:auto;padding:20px 24px}
+
+/* ── GENERIC UI ── */
+.btn{padding:6px 13px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:12px;display:inline-flex;align-items:center;gap:5px;transition:all .15s;white-space:nowrap;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#6a59e0;color:#fff;border-color:#6a59e0}
+.btn-teal{background:#0f766e;border-color:var(--accent2);color:var(--accent2)}
+.btn-teal:hover{background:#0d6b64;color:#fff}
+.btn-red{border-color:var(--red);color:var(--red)}
+.btn-red:hover{background:#450a0a}
+.btn.bplay{background:#064e3b;border-color:var(--song);color:var(--song)}
+.btn.bpause{background:#78350f;border-color:var(--yellow);color:var(--yellow)}
+.btn.bstop{background:#450a0a;border-color:var(--red);color:var(--red)}
+.btn.bloop{background:#1e1b4b;border-color:var(--accent);color:var(--accent)}
+.lock-hint{font-size:10px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:var(--panel2);border:1px solid var(--border);border-radius:6px}
+.page-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;gap:12px;flex-wrap:wrap}
+.page-hdr h1{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.page-hdr p{font-size:12px;color:var(--muted);margin-top:3px}
+.page-hdr-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-draft{background:#422006;color:var(--yellow)}
+.badge-pub{background:#064e3b;color:var(--green)}
+.ibtn{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;transition:all .15s}
+.ibtn:hover{background:var(--panel2);color:var(--text)}
+.ibtn.red:hover{background:#450a0a;border-color:var(--red);color:var(--red)}
+.ibtn:disabled{opacity:.28;cursor:not-allowed;pointer-events:none}
+
+/* ── SETLISTS ── */
+.sl-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:10px;display:flex;align-items:center;gap:14px;transition:border-color .15s;cursor:pointer}
+.sl-card:hover{border-color:var(--accent)}
+.sl-icon{width:42px;height:42px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.sl-info{flex:1;min-width:0}
+.sl-title{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sl-meta{font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
+.sl-desc{font-size:11px;color:var(--muted);margin-top:3px;font-style:italic}
+.sl-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+
+/* ── DETAIL ── */
+.detail-desc{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:12px;color:var(--muted);font-style:italic}
+.songs-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.songs-hdr h2{font-size:15px;font-weight:600}
+.song-row{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;transition:border-color .15s}
+.song-row:hover{border-color:#363e60}
+.snum{width:28px;height:28px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--yellow);flex-shrink:0}
+.sinfo{flex:1;min-width:0}
+.stitle{font-size:14px;font-weight:600}
+.smeta{font-size:11px;color:var(--muted);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+.prog-sec{margin-top:22px}
+.prog-sec h2{font-size:15px;font-weight:600;margin-bottom:12px}
+.prog-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px}
+.prog-card-l{font-size:13px;font-weight:600}
+.prog-card-r{font-size:11px;color:var(--muted)}
+
+/* ── TEAM PAGE ── */
+.team-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:8px}
+.member-row{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+.m-av{width:36px;height:36px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent);flex-shrink:0}
+.m-info{flex:1;min-width:0}
+.m-name{font-size:13px;font-weight:600}
+.m-part{font-size:11px;color:var(--muted);margin-top:2px}
+.m-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.amd-toggle{padding:4px 10px;border-radius:6px;border:1px solid;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+.amd-toggle.on{background:#064e3b;border-color:var(--accent2);color:var(--accent2)}
+.amd-toggle.off{background:transparent;border-color:var(--border);color:var(--muted)}
+.amd-toggle.off:hover{border-color:var(--accent2);color:var(--accent2)}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;width:420px;max-width:90vw}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:18px}
+.mfield{margin-bottom:14px}
+.mfield label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px}
+.mfield input,.mfield textarea,.mfield select{width:100%;background:#08090f;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px}
+.mfield input:focus,.mfield textarea:focus{outline:none;border-color:var(--accent)}
+.mfield textarea{resize:vertical;min-height:70px}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+
+/* ── MD/CHOIR ENGINE ── */
+.transport{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.speed-grp{display:flex;background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.spd{padding:6px 10px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;transition:all .15s}
+.spd.on{background:var(--accent);color:#fff}
+.pitch-ctrl{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px 12px;margin-left:auto}
+.pitch-ctrl label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.pitch-ctrl input[type=range]{width:76px;accent-color:var(--accent)}
+.pitch-val{font-size:11px;font-family:monospace;color:var(--accent);min-width:32px;text-align:right}
+.loop-wrap{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.loop-hdr{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.loop-lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.loop-badge{font-size:10px;padding:2px 8px;border-radius:20px;background:var(--accent);color:#fff;font-weight:600}
+.loop-badge.off{background:var(--panel);color:var(--muted);border:1px solid var(--border)}
+.loop-times{display:flex;gap:12px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.ltf{display:flex;align-items:center;gap:5px}
+.ltdot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.ltlbl{font-size:10px;color:var(--muted)}
+.ltval{font-size:11px;font-family:monospace;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:5px;padding:2px 7px;min-width:50px;text-align:center}
+.loop-reset{font-size:10px;color:var(--muted);background:transparent;border:1px solid var(--border);border-radius:5px;padding:3px 8px;cursor:pointer}
+.loop-reset:hover{border-color:var(--accent);color:var(--accent)}
+.tl-outer{position:relative;height:56px;border-radius:8px;background:#08090f;border:1px solid var(--border)}
+.timeline-block{width:100%}
+.speed-row{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.speed-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;flex-shrink:0}
+.speed-slider{flex:1;accent-color:var(--accent);height:3px}
+.speed-val{font-size:12px;font-family:monospace;color:var(--accent);min-width:38px;text-align:right;font-weight:600;flex-shrink:0}
+.speed-marks{display:flex;justify-content:space-between;margin-bottom:6px;padding:0 2px}
+.speed-mark{font-size:10px;color:var(--muted);cursor:pointer;padding:2px 4px;border-radius:4px;transition:all .15s;user-select:none}
+.speed-mark:hover{color:var(--accent)}
+.speed-mark-on{color:var(--accent);font-weight:700}
+.tl-hint{font-size:10px;color:var(--muted);margin-top:6px}
+.reverb-bar{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 16px;margin-bottom:14px}
+.reverb-bar label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+.reverb-bar input[type=range]{flex:1;accent-color:var(--accent2)}
+.reverb-pct{font-size:12px;font-family:monospace;color:var(--accent2);min-width:36px;text-align:right}
+.glabel{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:12px 0 7px;display:flex;align-items:center;gap:6px}
+.gdot{width:6px;height:6px;border-radius:50%}
+.track{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px 10px;margin-bottom:6px;transition:border-color .15s}
+.track:hover{border-color:#363e60}
+.track.muted-tr{opacity:.38}
+.tcolor{width:3px;height:36px;border-radius:2px;flex-shrink:0}
+.tname{width:74px;font-size:11px;font-weight:600;flex-shrink:0;line-height:1.2}
+.waveform{flex:1;height:36px;background:#08090f;border-radius:6px;border:1px solid var(--border);overflow:hidden;cursor:pointer;position:relative;min-width:0}
+.waveform:hover{border-color:var(--accent)}
+.wv-canvas{width:100%;height:100%;display:block}
+.wv-empty{font-size:10px;color:var(--muted);font-style:italic;position:absolute;left:10px;top:50%;transform:translateY(-50%)}
+.pb{width:2px;border-radius:1px;background:var(--green);animation:bdance .5s ease-in-out infinite alternate}
+@keyframes bdance{from{height:2px}to{height:14px}}
+.vol-wrap{display:flex;align-items:center;gap:4px;width:88px;flex-shrink:0}
+.vol-wrap input[type=range]{width:64px;accent-color:var(--accent)}
+.pan-wrap{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;width:38px}
+.pan-knob{width:28px;height:28px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);position:relative;cursor:pointer;user-select:none;touch-action:none}
+.pan-knob:hover{border-color:var(--accent)}
+.pan-needle{position:absolute;width:2px;height:10px;background:var(--accent);border-radius:1px;left:50%;top:4px;transform-origin:50% 100%}
+.pan-lbl{font-size:9px;font-family:monospace;color:var(--muted)}
+.tbtns{display:flex;gap:2px;flex-shrink:0}
+.xbtn{width:26px;height:26px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;transition:all .15s;flex-shrink:0}
+.xbtn:hover{background:var(--border);color:var(--text)}
+.xbtn.on-m{background:#450a0a;border-color:var(--red);color:var(--red)}
+.xbtn.on-s{background:#422006;border-color:var(--yellow);color:var(--yellow)}
+.xbtn.on-rec{background:#450a0a;border-color:var(--red);color:var(--red);animation:rpulse 1s infinite}
+.xbtn:disabled{opacity:.28;cursor:not-allowed;pointer-events:none}
+@keyframes rpulse{0%,100%{opacity:1}50%{opacity:.5}}
+.yt-row{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:6px}
+.yt-input{flex:1;background:#08090f;border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-size:12px}
+.yt-input:focus{outline:none;border-color:var(--accent)}
+.choir-transport{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.choir-play{padding:8px 20px;border-radius:8px;border:none;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.choir-play.cp{background:#064e3b;color:var(--green)}
+.choir-play.cs{background:#450a0a;color:var(--red)}
+.choir-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.fcard{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:9px}
+.fcard.fc-solo{border-color:var(--accent)}
+.fcard.fc-mute{opacity:.4}
+.fc-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.vfader-wrap{position:relative;width:36px;height:130px;display:flex;align-items:center;justify-content:center}
+.vfader-bg{position:absolute;width:4px;height:100%;background:var(--border);border-radius:2px;left:50%;transform:translateX(-50%)}
+.vfader-fill{position:absolute;bottom:0;width:4px;border-radius:2px;left:50%;transform:translateX(-50%)}
+input.vslider{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;appearance:none;width:36px;height:130px;background:transparent;cursor:pointer;position:absolute;opacity:0}
+.vpct{font-size:10px;font-family:monospace;color:var(--muted)}
+.eq-panel{width:calc(100% + 4px);margin-left:-2px;overflow:hidden;max-height:0;transition:max-height .25s ease,opacity .2s ease;opacity:0}
+.eq-panel.open{max-height:120px;opacity:1}
+.eq-inner{padding:10px 6px 4px;border-top:1px solid var(--border);margin-top:4px}
+.eq-row{display:flex;align-items:center;gap:5px;margin-bottom:6px}
+.eqlbl{font-size:9px;color:var(--muted);width:18px;text-transform:uppercase;flex-shrink:0}
+.eq-row input[type=range]{flex:1;accent-color:var(--accent)}
+.eqnum{font-size:9px;font-family:monospace;color:var(--accent);width:26px;text-align:right;flex-shrink:0}
+.eq-btn{padding:3px 7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:all .15s}
+.eq-btn:hover{border-color:var(--accent);color:var(--accent)}
+.eq-btn.eq-on{border-color:var(--accent);color:var(--accent);background:#1c1a40}
+.eq-dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.fbtns{display:flex;gap:4px}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--border)}
+.sdot.on{background:var(--green)}
+</style>
+</head>
+<body>
+
+<div id="screen"></div>
+<div id="modal-root"></div>
+
+<script>
+// ══════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════
+const DB = {
+  // choir members (MD manages this list)
+  members: [
+    {id:'m1', name:'Sarah Mensah',   initials:'SM', part:'Soprano', isAMD:false},
+    {id:'m2', name:'Kofi Asante',    initials:'KA', part:'Tenor',   isAMD:false},
+    {id:'m3', name:'Abena Boateng',  initials:'AB', part:'Alto',    isAMD:true},
+    {id:'m4', name:'David Owusu',    initials:'DO', part:'Bass',    isAMD:false},
+  ],
+  setlists:[
+    {id:'sl1',title:'Sunday June 29 — Month End',date:'June 28, 2026',status:'draft',desc:'',songs:[]},
+    {id:'sl2',title:'Sunday June 22 — Evening Praise',date:'June 21, 2026',status:'published',desc:'Special evening worship night',
+      songs:[{id:'s1',title:'Great Is Thy Faithfulness',key:'Bb',bpm:72,practiced:0},{id:'s2',title:'How Great Is Our God',key:'G',bpm:68,practiced:0}]},
+    {id:'sl3',title:'Sunday June 15 — Morning Service',date:'June 14, 2026',status:'published',desc:'First service of the summer season',
+      songs:[{id:'s3',title:'Great Is Thy Faithfulness',key:'Bb',bpm:72,practiced:0},{id:'s4',title:'How Great Is Our God',key:'G',bpm:68,practiced:0},{id:'s5',title:'Amazing Grace (My Chains Are Gone)',key:'C',bpm:76,practiced:0}]},
+  ]
+};
+
+// MD credentials (hardcoded — only one MD)
+const MD_PIN = '1234';
+
+// ══════════════════════════════════════
+//  SESSION
+// ══════════════════════════════════════
+const SESSION = {
+  user: null,   // {id, name, initials, part, role:'md'|'amd'|'choir'}
+  page: 'setlists',
+  currentSetlistId: null,
+  currentSongId: null,
+  mode: 'md',
+  // audio state
+  isPlaying:false,isPaused:false,isLooping:false,choirPlaying:false,
+  pitchShift:0,speed:1,globalReverb:0,loopStart:0,loopEnd:1,songDuration:0,
+  playheadPos:0,playheadTimer:null,
+  recording:{},mediaRecorders:{},waveData:{},audioCtx:null,audioNodes:{},reverbWetGain:null,currentReverb:null,
+  panAngles:{song:0,soprano_l:-63,soprano_r:63,alto_l:-45,alto_r:45,tenor_l:-54,tenor_r:54},
+  tracks:{
+    song:      {vol:.85,muted:false,solo:false,hasAudio:false,ytUrl:'',color:'#10b981',label:'Song',audioBuffer:null},
+    soprano_l: {vol:.85,muted:false,solo:false,hasAudio:false,color:'#a78bfa',label:'Soprano 1',audioBuffer:null},
+    soprano_r: {vol:.85,muted:false,solo:false,hasAudio:false,color:'#c4b5fd',label:'Soprano 2',audioBuffer:null},
+    alto_l:    {vol:.85,muted:false,solo:false,hasAudio:false,color:'#2dd4bf',label:'Alto 1',audioBuffer:null},
+    alto_r:    {vol:.85,muted:false,solo:false,hasAudio:false,color:'#5eead4',label:'Alto 2',audioBuffer:null},
+    tenor_l:   {vol:.85,muted:false,solo:false,hasAudio:false,color:'#fbbf24',label:'Tenor 1',audioBuffer:null},
+    tenor_r:   {vol:.85,muted:false,solo:false,hasAudio:false,color:'#fde68a',label:'Tenor 2',audioBuffer:null},
+  },
+  choir:{
+    song:    {vol:.85,muted:false,solo:false,bass:0,mid:0,treble:0,hasAudio:false,color:'#10b981',label:'Song',eqOpen:false},
+    soprano: {vol:.85,muted:false,solo:false,bass:0,mid:0,treble:0,hasAudio:false,color:'#a78bfa',label:'Soprano',eqOpen:false},
+    alto:    {vol:.85,muted:false,solo:false,bass:0,mid:0,treble:0,hasAudio:false,color:'#2dd4bf',label:'Alto',eqOpen:false},
+    tenor:   {vol:.85,muted:false,solo:false,bass:0,mid:0,treble:0,hasAudio:false,color:'#fbbf24',label:'Tenor',eqOpen:false},
+  }
+};
+
+function role(){ return SESSION.user?.role||'choir'; }
+function isMD(){ return role()==='md'; }
+function isAMD(){ return role()==='amd'; }
+function isChoir(){ return role()==='choir'; }
+function canManageSetlists(){ return isMD(); }
+function canManageSongs(){ return isMD(); }
+function canUploadTrack(key){ return isMD()||(isAMD()&&key!=='song'); }
+function canRecordTrack(key){ return isMD()||(isAMD()&&key!=='song'); }
+function canManageTeam(){ return isMD(); }
+
+// ══════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════
+let loginType = 'choir'; // 'md' | 'choir'
+
+function renderLogin(){
+  document.getElementById('screen').innerHTML=`
+  <div class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">Harmonie<span>MD</span></div>
+      <div class="login-sub">Faith Christian Center International · Worship Platform</div>
+      <div class="login-type-row">
+        <div class="ltype${loginType==='choir'?' on':''}" onclick="setLoginType('choir')">
+          <div class="ltype-icon">🎤</div>
+          <div class="ltype-name">Choir Member</div>
+          <div class="ltype-desc">Access setlists & harmonies · Practice mode</div>
+        </div>
+        <div class="ltype${loginType==='md'?' on':''}" onclick="setLoginType('md')">
+          <div class="ltype-icon">🎼</div>
+          <div class="ltype-name">Music Director</div>
+          <div class="ltype-desc">Full access · Manage team & setlists</div>
+        </div>
+      </div>
+      <div id="login-fields"></div>
+      <div class="login-err" id="login-err"></div>
+      <button class="login-btn" onclick="doLogin()">Sign In</button>
+      <div class="login-hint">Demo: MD PIN = 1234 · Choir members select your name</div>
+    </div>
+  </div>`;
+  renderLoginFields();
+}
+
+function setLoginType(t){
+  loginType=t;
+  document.querySelectorAll('.ltype').forEach((el,i)=>el.classList.toggle('on',(i===0&&t==='choir')||(i===1&&t==='md')));
+  renderLoginFields();
+  document.getElementById('login-err').textContent='';
+}
+
+function renderLoginFields(){
+  const el=document.getElementById('login-fields');
+  if(loginType==='choir'){
+    el.innerHTML=`
+    <div class="lfield"><label>Your name</label>
+      <select id="choir-member">
+        ${DB.members.map(m=>`<option value="${m.id}">${m.name} — ${m.part}</option>`).join('')}
+      </select>
+    </div>`;
+  } else {
+    el.innerHTML=`
+    <div class="lfield"><label>MD PIN</label>
+      <input type="password" id="md-pin" placeholder="Enter PIN" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>`;
+  }
+}
+
+function doLogin(){
+  document.getElementById('login-err').textContent='';
+  if(loginType==='md'){
+    const pin=document.getElementById('md-pin').value;
+    if(pin!==MD_PIN){document.getElementById('login-err').textContent='Incorrect PIN.';return;}
+    SESSION.user={id:'md',name:'Nene Sackey',initials:'NS',part:'Music Director',role:'md'};
+  } else {
+    const mid=document.getElementById('choir-member').value;
+    const member=DB.members.find(m=>m.id===mid);
+    if(!member){document.getElementById('login-err').textContent='Please select your name.';return;}
+    SESSION.user={...member, role: member.isAMD?'amd':'choir'};
+  }
+  startApp();
+}
+
+function logout(){
+  SESSION.user=null; stopPlay();
+  document.getElementById('screen').innerHTML='';
+  renderLogin();
+}
+
+// ══════════════════════════════════════
+//  APP SHELL
+// ══════════════════════════════════════
+function startApp(){
+  document.getElementById('screen').innerHTML=`
+  <div class="app-shell" id="app-shell">
+    <div class="topbar">
+      <div class="logo" onclick="goPage('setlists')">Harmonie<span>MD</span></div>
+      <div class="vline"></div>
+      <div class="breadcrumb" id="breadcrumb"></div>
+      <div class="topbar-right">
+        <div class="tabs" id="mode-tabs" style="display:none">
+          <button class="tab on" id="tab-md" onclick="switchMode('md')">🎛 MD Mode</button>
+          <button class="tab" id="tab-choir" onclick="switchMode('choir')">🎤 Choir Mode</button>
+        </div>
+        ${isMD()?`<button class="btn" style="font-size:11px" onclick="goPage('team')">👥 Team</button>`:''}
+        <span class="role-pill ${role()}">${isMD()?'Music Director':isAMD()?'Asst. MD':'Choir Member'}</span>
+        <div class="user-av">${SESSION.user.initials}</div>
+        <span class="user-nm">${SESSION.user.name}</span>
+        <button class="signout-btn" onclick="logout()">Sign out</button>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>`;
+  goPage('setlists');
+}
+
+// ══════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════
+function goPage(page,sid,sgid){
+  SESSION.page=page;SESSION.currentSetlistId=sid||null;SESSION.currentSongId=sgid||null;
+  if(page!=='song') stopPlay();
+  // Choir members default to choir view; MD/AMD default to MD mode
+  if(page==='song'){
+    if(!isMD()&&!isAMD()) SESSION.mode='choir';
+    else if(SESSION.mode==='choir'&&isMD()) SESSION.mode='md';
+  }
+  render();
+}
+function currentSetlist(){return DB.setlists.find(s=>s.id===SESSION.currentSetlistId);}
+function currentSong(){const sl=currentSetlist();return sl?sl.songs.find(s=>s.id===SESSION.currentSongId):null;}
+function currentSongIndex(){const sl=currentSetlist();if(!sl)return -1;return sl.songs.findIndex(s=>s.id===SESSION.currentSongId);}
+function prevSong(){
+  const sl=currentSetlist();const i=currentSongIndex();
+  if(i>0){stopPlay();SESSION.currentSongId=sl.songs[i-1].id;render();}
+}
+function nextSong(){
+  const sl=currentSetlist();const i=currentSongIndex();
+  if(i<sl.songs.length-1){stopPlay();SESSION.currentSongId=sl.songs[i+1].id;render();}
+}
+function switchMode(m){
+  // choir members never see MD mode
+  if(!isMD()&&!isAMD()&&m==='md') return;
+  SESSION.mode=m;render();
+}
+
+// ══════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════
+function render(){
+  updateTopbar();
+  const el=document.getElementById('content'); if(!el)return;
+  if(SESSION.page==='setlists')      el.innerHTML=renderSetlists();
+  else if(SESSION.page==='detail')   el.innerHTML=renderDetail();
+  else if(SESSION.page==='team')     el.innerHTML=renderTeam();
+  else if(SESSION.page==='song'){
+    const showMD = isMD()||isAMD();
+    if(!showMD) {
+      el.innerHTML=renderChoirPlayer();
+      requestAnimationFrame(()=>{drawTimeline();updateMarkerPositions();updateLoopTimeLabels();drawAllTrackWaveforms();});
+    } else {
+      el.innerHTML=SESSION.mode==='md'?renderMD():renderChoir();
+      requestAnimationFrame(()=>{drawTimeline();updateMarkerPositions();updateLoopTimeLabels();drawAllTrackWaveforms();});
+    }
+  }
+}
+
+function updateTopbar(){
+  const tabs=document.getElementById('mode-tabs'); if(!tabs)return;
+  const bc=document.getElementById('breadcrumb');
+  const sl=currentSetlist(); const song=currentSong();
+  // only MD and AMD get mode tabs
+  const showTabs=(isMD()||isAMD())&&SESSION.page==='song';
+  tabs.style.display=showTabs?'flex':'none';
+  if(showTabs){
+    document.getElementById('tab-md').className='tab'+(SESSION.mode==='md'?' on':'');
+    document.getElementById('tab-choir').className='tab'+(SESSION.mode==='choir'?' on':'');
+  }
+  if(SESSION.page==='setlists')
+    bc.innerHTML=`<span class="bc-cur">Setlists</span>`;
+  else if(SESSION.page==='detail')
+    bc.innerHTML=`<span class="bc-link" onclick="goPage('setlists')">Setlists</span><span class="bc-sep">›</span><span class="bc-cur">${sl?.title||''}</span>`;
+  else if(SESSION.page==='team')
+    bc.innerHTML=`<span class="bc-link" onclick="goPage('setlists')">Setlists</span><span class="bc-sep">›</span><span class="bc-cur">Team</span>`;
+  else if(SESSION.page==='song')
+    bc.innerHTML=`<span class="bc-link" onclick="goPage('setlists')">Setlists</span><span class="bc-sep">›</span><span class="bc-link" onclick="goPage('detail','${SESSION.currentSetlistId}')">${sl?.title||''}</span><span class="bc-sep">›</span><span class="bc-cur">${song?.title||''}</span>`;
+}
+
+// ══════════════════════════════════════
+//  SETLISTS PAGE
+// ══════════════════════════════════════
+function renderSetlists(){
+  return `
+  <div class="page-hdr">
+    <div><h1>Setlists</h1><p>Manage your service setlists</p></div>
+    <div class="page-hdr-r">
+      ${canManageSetlists()
+        ?`<button class="btn btn-primary" onclick="showNewSetlistModal()">＋ New Setlist</button>`
+        :`<span class="lock-hint">🔒 Only the MD can create setlists</span>`}
+    </div>
+  </div>
+  ${DB.setlists.length===0
+    ?`<div style="text-align:center;padding:60px 20px;color:var(--muted)"><div style="font-size:32px;margin-bottom:12px">🎼</div><p style="font-size:14px;font-weight:600;color:var(--text)">No setlists yet</p><p style="font-size:12px;margin-top:4px">Your Music Director will create one soon</p></div>`
+    :DB.setlists.map(sl=>`
+  <div class="sl-card" onclick="goPage('detail','${sl.id}')">
+    <div class="sl-icon">🎼</div>
+    <div class="sl-info">
+      <div class="sl-title">${sl.title} <span class="badge ${sl.status==='published'?'badge-pub':'badge-draft'}">${sl.status==='published'?'Published':'Draft'}</span></div>
+      <div class="sl-meta"><span>📅 ${sl.date}</span><span>🎵 ${sl.songs.length} song${sl.songs.length!==1?'s':''}</span></div>
+      ${sl.desc?`<div class="sl-desc">${sl.desc}</div>`:''}
+    </div>
+    <div class="sl-actions" onclick="event.stopPropagation()">
+      ${canManageSetlists()?`
+        <button class="ibtn" onclick="togglePublish('${sl.id}')" title="${sl.status==='published'?'Unpublish':'Publish'}">${sl.status==='published'?'👁':'🚫'}</button>
+        <button class="ibtn red" onclick="deleteSetlist('${sl.id}')" title="Delete">🗑</button>`:''}
+      <button class="btn btn-teal" onclick="event.stopPropagation();goPage('detail','${sl.id}')">Open ›</button>
+    </div>
+  </div>`).join('')}`;
+}
+
+// ══════════════════════════════════════
+//  DETAIL PAGE
+// ══════════════════════════════════════
+function renderDetail(){
+  const sl=currentSetlist(); if(!sl) return`<p>Not found.</p>`;
+  return `
+  <div class="page-hdr">
+    <div><h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${sl.title} <span class="badge ${sl.status==='published'?'badge-pub':'badge-draft'}">${sl.status==='published'?'Published':'Draft'}</span></h1><p>${sl.date}</p></div>
+    <div class="page-hdr-r">
+      ${canManageSetlists()?`
+        <button class="btn" onclick="togglePublish('${sl.id}')">${sl.status==='published'?'🚫 Unpublish':'✅ Publish'}</button>
+        <button class="btn" onclick="showEditSetlistModal('${sl.id}')">✏️ Edit</button>`:''}
+    </div>
+  </div>
+  ${sl.desc?`<div class="detail-desc">${sl.desc}</div>`:''}
+  <div class="songs-hdr">
+    <h2>Songs (${sl.songs.length})</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${canManageSongs()?`<button class="btn btn-primary" onclick="showAddSongModal('${sl.id}')">＋ Add Song</button>`:`<span class="lock-hint">🔒 MD only</span>`}
+      ${sl.songs.length>0?`<button class="btn btn-teal" onclick="goPage('song','${sl.id}','${sl.songs[0].id}')">🎤 Choir View</button>`:''}
+    </div>
+  </div>
+  ${sl.songs.length===0
+    ?`<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:24px;margin-bottom:8px">🎵</div><p>${canManageSongs()?'Add your first song above':'No songs added yet'}</p></div>`
+    :sl.songs.map((song,i)=>`
+  <div class="song-row">
+    <div class="snum">${i+1}</div>
+    <div class="sinfo">
+      <div class="stitle">${song.title}</div>
+      <div class="smeta"><span>Key of ${song.key}</span><span>${song.bpm} BPM</span><span>👤 ${song.practiced} practiced</span></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-shrink:0">
+      ${canManageSongs()?`<button class="ibtn red" onclick="deleteSong('${sl.id}','${song.id}')" title="Remove">🗑</button>`:''}
+      <button class="btn btn-teal" onclick="goPage('song','${sl.id}','${song.id}')">🎧 Open</button>
+    </div>
+  </div>`).join('')}
+  <div class="prog-sec">
+    <h2>Practice Progress</h2>
+    ${sl.songs.map(s=>`<div class="prog-card">
+      <div class="prog-card-l">${s.title}</div>
+      <div class="prog-card-r">${s.practiced} member${s.practiced!==1?'s':''} · ${s.practiced>0?'Active':'No activity yet'}</div>
+    </div>`).join('')}
+  </div>`;
+}
+
+// ══════════════════════════════════════
+//  TEAM PAGE (MD only)
+// ══════════════════════════════════════
+function renderTeam(){
+  if(!isMD()) return`<p>Access denied.</p>`;
+  return `
+  <div class="page-hdr">
+    <div><h1>Team</h1><p>Manage choir members and permissions</p></div>
+    <div class="page-hdr-r"><button class="btn btn-primary" onclick="showAddMemberModal()">＋ Add Member</button></div>
+  </div>
+  <div style="background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:20px;font-size:12px;color:var(--muted)">
+    🎤 <strong style="color:var(--accent2)">Assistant MD</strong> privilege allows a choir member to record and upload vocal harmony tracks. Toggle it on any member below.
+  </div>
+  ${DB.members.map(m=>`
+  <div class="member-row">
+    <div class="m-av">${m.initials}</div>
+    <div class="m-info">
+      <div class="m-name">${m.name}</div>
+      <div class="m-part">${m.part}${m.isAMD?' · <span style="color:var(--accent2)">Assistant MD</span>':''}</div>
+    </div>
+    <div class="m-actions">
+      <button class="amd-toggle ${m.isAMD?'on':'off'}" onclick="toggleAMD('${m.id}')">
+        ${m.isAMD?'✅ Asst. MD':'＋ Make Asst. MD'}
+      </button>
+      <button class="ibtn red" onclick="removeMember('${m.id}')" title="Remove">🗑</button>
+    </div>
+  </div>`).join('')}`;
+}
+
+function toggleAMD(mid){
+  const m=DB.members.find(x=>x.id===mid);
+  m.isAMD=!m.isAMD;
+  // if this member is currently logged in, update their session role live
+  if(SESSION.user?.id===mid) SESSION.user.role=m.isAMD?'amd':'choir';
+  render();
+}
+function removeMember(mid){
+  if(!confirm('Remove this member?'))return;
+  DB.members=DB.members.filter(m=>m.id!==mid);
+  render();
+}
+
+// ══════════════════════════════════════
+//  MD MODE
+// ══════════════════════════════════════
+function renderMD(){
+  const song=currentSong();
+  function trackRow(key){
+    const t=SESSION.tracks[key];
+    const playing=SESSION.isPlaying&&!t.muted&&!SESSION.isPaused;
+    const canUp=canUploadTrack(key);
+    const canRec=canRecordTrack(key);
+    const locked=!canUp&&!isMD();
+    return `<div class="track${t.muted?' muted-tr':''}" id="tr-${key}">
+      <div class="tcolor" style="background:${t.color}"></div>
+      <div class="tname">${t.label}</div>
+      <div class="waveform" onclick="${canUp?`trigUpload('${key}')`:''}" style="cursor:${canUp?'pointer':'default'}">
+        ${t.hasAudio?waveHTML(key,t.color,playing):`<span class="wv-empty">${locked?'🔒 MD managed':'Click to upload'}</span>`}
+      </div>
+      <div class="vol-wrap">
+        <span style="font-size:12px;color:var(--muted)">🔊</span>
+        <input type="range" min="0" max="1" step="0.01" value="${t.vol}" oninput="SESSION.tracks['${key}'].vol=parseFloat(this.value);if(SESSION.audioNodes['${key}'])SESSION.audioNodes['${key}'].gain.gain.value=parseFloat(this.value)">
+      </div>
+      ${makePanKnob(key)}
+      <div class="tbtns">
+        <button class="xbtn${t.muted?' on-m':''}" onclick="togT('${key}','muted')" title="Mute">M</button>
+        <button class="xbtn${t.solo?' on-s':''}" onclick="togT('${key}','solo')" title="Solo">S</button>
+        <button class="xbtn" onclick="${canUp?`trigUpload('${key}')`:''}" title="${canUp?'Upload':'🔒 MD only'}" ${!canUp?'disabled':''}>⬆</button>
+        <button class="xbtn${SESSION.recording[key]?' on-rec':''}" onclick="${canRec?`toggleRec('${key}')`:''}" title="${canRec?'Record':'🔒 MD only'}" ${!canRec?'disabled':''}>⏺</button>
+      </div>
+      <input type="file" id="f-${key}" accept="audio/*" style="display:none" onchange="fileIn('${key}',this)">
+    </div>`;
+  }
+  return `
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+    <button class="btn" onclick="goPage('detail','${SESSION.currentSetlistId}')">← Back</button>
+    ${song?`<span style="font-size:14px;font-weight:600">${song.title}</span><span style="font-size:11px;color:var(--muted)">Key of ${song.key} · ${song.bpm} BPM</span>`:''}
+    ${!isMD()?`<span class="lock-hint" style="margin-left:auto">${isAMD()?'🎤 Asst. MD — vocal tracks only':'👁 View only'}</span>`:''}
+  </div>
+  <div class="transport">
+    ${!SESSION.isPlaying?`<button class="btn bplay" onclick="startPlay()">▶ Play all</button>`
+      :SESSION.isPaused?`<button class="btn bplay" onclick="resumePlay()">▶ Resume</button>`
+      :`<button class="btn bpause" onclick="pausePlay()">⏸ Pause</button>`}
+    ${SESSION.isPlaying?`<button class="btn bstop" onclick="stopPlay()">■ Stop</button>`:''}
+    <button class="btn${SESSION.isLooping?' bloop':''}" onclick="toggleLoop()">↩ Loop ${SESSION.isLooping?'ON':'OFF'}</button>
+    <div class="pitch-ctrl">
+      <label>Song Pitch</label>
+      <input type="range" min="-6" max="6" step="1" value="${SESSION.pitchShift}" oninput="SESSION.pitchShift=parseInt(this.value);document.getElementById('pv').textContent=(parseInt(this.value)>0?'+':'')+parseInt(this.value)+'st';if(SESSION.audioNodes['song'])SESSION.audioNodes['song'].rateParam.setTargetAtTime(Math.pow(2,SESSION.pitchShift/12)*SESSION.speed,SESSION.audioCtx.currentTime,0.02);">
+      <span class="pitch-val" id="pv">${SESSION.pitchShift>0?'+':''}${SESSION.pitchShift}st</span>
+    </div>
+  </div>
+  ${sharedTimeline(SESSION.songDuration||60)}
+  <div class="reverb-bar">
+    <label>🎚 Vocal Reverb</label>
+    <input type="range" min="0" max="1" step="0.01" value="${SESSION.globalReverb}" oninput="SESSION.globalReverb=parseFloat(this.value);if(SESSION.reverbWetGain)SESSION.reverbWetGain.gain.setTargetAtTime(SESSION.globalReverb*1.8,SESSION.audioCtx.currentTime,0.05);document.getElementById('rvb-pct').textContent=Math.round(parseFloat(this.value)*100)+'%'">
+    <span class="reverb-pct" id="rvb-pct">${Math.round(SESSION.globalReverb*100)}%</span>
+    <span style="font-size:10px;color:var(--muted)">· Soprano · Alto · Tenor only</span>
+  </div>
+  <div class="glabel"><div class="gdot" style="background:var(--song)"></div>Song Track${!isMD()?` <span style="font-size:9px;color:var(--muted)">🔒 MD managed</span>`:''}</div>
+  <div class="yt-row">
+    <span style="color:var(--red);font-size:16px">▶</span>
+    <input class="yt-input" placeholder="Paste YouTube URL (optional)…" value="${SESSION.tracks.song.ytUrl}" ${!isMD()?'disabled':''} oninput="SESSION.tracks.song.ytUrl=this.value">
+    ${SESSION.tracks.song.ytUrl&&isMD()?`<button class="btn" onclick="SESSION.tracks.song.ytUrl='';render()">✕</button>`:''}
+  </div>
+  ${SESSION.tracks.song.ytUrl?`<div class="track" style="opacity:.4"><div class="tcolor" style="background:var(--song)"></div><div class="tname">Song</div><div style="flex:1;font-size:10px;color:var(--muted);padding:0 8px;font-style:italic">Using YouTube — upload disabled</div></div>`:trackRow('song')}
+  <div class="glabel"><div class="gdot" style="background:var(--soprano)"></div>Soprano <span style="color:var(--soprano);font-size:9px;margin-left:2px">L + R</span></div>
+  ${trackRow('soprano_l')}${trackRow('soprano_r')}
+  <div class="glabel"><div class="gdot" style="background:var(--alto)"></div>Alto <span style="color:var(--alto);font-size:9px;margin-left:2px">L + R</span></div>
+  ${trackRow('alto_l')}${trackRow('alto_r')}
+  <div class="glabel"><div class="gdot" style="background:var(--tenor)"></div>Tenor <span style="color:var(--tenor);font-size:9px;margin-left:2px">L + R</span></div>
+  ${trackRow('tenor_l')}${trackRow('tenor_r')}`;
+}
+
+// ══════════════════════════════════════
+//  SHARED CHOIR VIEW (all roles)
+// ══════════════════════════════════════
+
+// shared fcard — canUpload true for MD/AMD only
+function buildFcard(key, canUpload){
+  const c=SESSION.choir[key];
+  const hasEQ=c.bass!==0||c.mid!==0||c.treble!==0;
+  return `<div class="fcard${c.solo?' fc-solo':''}${c.muted?' fc-mute':''}" id="fc-${key}">
+    <div class="fc-name" style="color:${c.color}">${c.label}</div>
+    <div class="vfader-wrap">
+      <div class="vfader-bg"></div>
+      <div class="vfader-fill" id="vf-${key}" style="height:${Math.round(c.vol*100)}%;background:${c.color}"></div>
+      <input class="vslider" type="range" min="0" max="1" step="0.01" value="${c.vol}" oninput="updateChoirVol('${key}',parseFloat(this.value));document.getElementById('vf-${key}').style.height=Math.round(parseFloat(this.value)*100)+'%';document.getElementById('vp-${key}').textContent=Math.round(parseFloat(this.value)*100)+'%'">
+    </div>
+    <div class="vpct" id="vp-${key}">${Math.round(c.vol*100)}%</div>
+    <div class="fbtns">
+      <button class="xbtn${c.muted?' on-m':''}" onclick="togC('${key}','muted')" title="Mute">M</button>
+      <button class="xbtn${c.solo?' on-s':''}" onclick="togC('${key}','solo')" title="Solo">S</button>
+      ${canUpload?`<button class="xbtn" onclick="document.getElementById('cf-${key}').click()" title="Upload">⬆</button>`:''}
+      <button class="eq-btn${c.eqOpen?' eq-on':''}" id="eq-btn-${key}" onclick="toggleEQ('${key}')">EQ${hasEQ?` <div class="eq-dot"></div>`:''}</button>
+    </div>
+    <div class="eq-panel${c.eqOpen?' open':''}" id="eq-panel-${key}">
+      <div class="eq-inner">
+        ${['treble','mid','bass'].map((b,i)=>{const l=['Hi','Mid','Lo'][i];return`<div class="eq-row"><div class="eqlbl">${l}</div><input type="range" min="-12" max="12" step="1" value="${c[b]}" oninput="SESSION.choir['${key}']['${b}']=parseInt(this.value);document.getElementById('eq-${b}-${key}').textContent=(parseInt(this.value)>0?'+':'')+parseInt(this.value)"><div class="eqnum" id="eq-${b}-${key}">${c[b]>0?'+':''}${c[b]}</div></div>`;}).join('')}
+      </div>
+    </div>
+    <div class="sdot${c.hasAudio?' on':''}"></div>
+    ${canUpload?`<input type="file" id="cf-${key}" accept="audio/*" style="display:none" onchange="SESSION.choir['${key}'].hasAudio=true;render()">`:''}`
+    +`</div>`;
+}
+
+function toggleLoop(){
+  SESSION.isLooping=!SESSION.isLooping;
+  if(SESSION.isPlaying&&!SESSION.isPaused&&SESSION.audioCtx){
+    const ctx=SESSION.audioCtx;
+    const dur=SESSION.songDuration||60;
+    const ls=SESSION.loopStart*dur, le=SESSION.loopEnd*dur;
+    const elapsed=(ctx.currentTime-SESSION.playStartTime)*SESSION.speed;
+    let currentOffset;
+    if(!SESSION.isLooping){
+      // was looping — find where in the loop we are
+      const ld=Math.max(0.01,le-ls);
+      currentOffset=ls+(elapsed%ld);
+    } else {
+      currentOffset=Math.min(SESSION.playStartOffset+elapsed, dur-0.01);
+    }
+    doSeek(currentOffset);
+  }
+  render();
+  requestAnimationFrame(()=>{drawTimeline();updateMarkerPositions();updateLoopTimeLabels();drawAllTrackWaveforms();});
+}
+
+function markPracticed(songId){
+  if(!SESSION.practicedSongs) SESSION.practicedSongs={};
+  SESSION.practicedSongs[songId]=true;
+  // also bump the count on the song object so MD sees it
+  const sl=currentSetlist();
+  if(sl){const s=sl.songs.find(x=>x.id===songId);if(s)s.practiced=(s.practiced||0)+1;}
+  render();
+}
+
+function buildChoirView(canUpload){
+  const sl=currentSetlist();
+  const song=currentSong();
+  const idx=currentSongIndex();
+  const songs=sl?sl.songs:[];
+  const hasPrev=idx>0;
+  const hasNext=idx<songs.length-1;
+  const dur=SESSION.songDuration||60;
+  if(!SESSION.practicedSongs) SESSION.practicedSongs={};
+  const isPracticed=song&&SESSION.practicedSongs[SESSION.currentSongId];
+
+  return `
+  <!-- SONG NAVIGATOR -->
+  <div style="background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="goPage('detail','${SESSION.currentSetlistId}')" style="flex-shrink:0">← Setlist</button>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${song?.title||'No song'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap">
+          ${song?`<span>Key of ${song.key}</span><span>${song.bpm} BPM</span>`:''}
+          <span style="color:var(--accent2)">${idx+1} of ${songs.length}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+        <button class="btn" onclick="prevSong()" ${!hasPrev?'disabled':''} style="padding:6px 10px">◀</button>
+        <button class="btn" onclick="nextSong()" ${!hasNext?'disabled':''} style="padding:6px 10px">▶</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+      ${songs.map((s,i)=>`<button onclick="if('${s.id}'!=='${SESSION.currentSongId}'){stopPlay();SESSION.currentSongId='${s.id}';render();}" style="padding:4px 10px;border-radius:20px;border:1px solid ${s.id===SESSION.currentSongId?'var(--accent)':'var(--border)'};background:${s.id===SESSION.currentSongId?'var(--accent)':'transparent'};color:${s.id===SESSION.currentSongId?'#fff':'var(--muted)'};font-size:11px;cursor:pointer;white-space:nowrap;font-family:inherit">${i+1}. ${s.title}</button>`).join('')}
+    </div>
+  </div>
+
+  <!-- PLAYER -->
+  <div style="background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ${!SESSION.isPlaying
+        ?`<button class="btn bplay" onclick="startPlay()" style="padding:7px 18px;font-size:13px">▶ Play</button>`
+        :SESSION.isPaused
+          ?`<button class="btn bplay" onclick="resumePlay()" style="padding:7px 18px;font-size:13px">▶ Resume</button>`
+          :`<button class="btn bpause" onclick="pausePlay()" style="padding:7px 18px;font-size:13px">⏸ Pause</button>`}
+      ${SESSION.isPlaying?`<button class="btn bstop" onclick="stopPlay()">■ Stop</button>`:''}
+      <button class="btn${SESSION.isLooping?' bloop':''}" onclick="toggleLoop()">↩ Loop ${SESSION.isLooping?'ON':'OFF'}</button>
+    </div>
+    <div style="margin-top:12px">${sharedTimeline(dur)}</div>
+  </div>
+
+  <!-- PRACTICED (choir + AMD only, not MD) -->
+  ${!isMD()?`<div style="background:${isPracticed?'#064e3b':'var(--panel)'};border:1px solid ${isPracticed?'var(--green)':'var(--border)'};border-radius:10px;padding:12px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;transition:all .2s">
+    <div style="font-size:20px">${isPracticed?'✅':'🎵'}</div>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:13px;font-weight:600;color:${isPracticed?'var(--green)':'var(--text)'}">${isPracticed?'Marked as practiced':'Done practicing?'}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">${isPracticed?'Your MD can see this':'Let your MD know you worked on it'}</div>
+    </div>
+    ${!isPracticed?`<button class="btn btn-teal" onclick="markPracticed('${SESSION.currentSongId}')">✓ Mark Practiced</button>`:''}
+  </div>`:''}
+
+  <!-- MIXER -->
+  <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:10px">Mixer</div>
+  <div class="choir-grid">${Object.keys(SESSION.choir).map(k=>buildFcard(k,canUpload)).join('')}</div>`;
+}
+
+function renderChoirPlayer(){ return buildChoirView(false); }
+
+// ══════════════════════════════════════
+//  CHOIR MODE (AMD/MD tab)
+// ══════════════════════════════════════
+function renderChoir(){ return buildChoirView(isMD()||isAMD()); }
+
+// ══════════════════════════════════════
+//  MODALS
+// ══════════════════════════════════════
+function showModal(h){document.getElementById('modal-root').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)closeModal()">${h}</div>`;}
+function closeModal(){document.getElementById('modal-root').innerHTML='';}
+function showNewSetlistModal(){
+  showModal(`<div class="modal"><h3>New Setlist</h3>
+    <div class="mfield"><label>Title</label><input id="sl-title" placeholder="Sunday — Morning Service"></div>
+    <div class="mfield"><label>Date</label><input id="sl-date" placeholder="June 29, 2026"></div>
+    <div class="mfield"><label>Description (optional)</label><textarea id="sl-desc" placeholder="Notes…"></textarea></div>
+    <div class="modal-btns"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="createSetlist()">Create</button></div>
+  </div>`);
+}
+function createSetlist(){
+  const t=document.getElementById('sl-title').value.trim();if(!t)return;
+  DB.setlists.unshift({id:'sl'+Date.now(),title:t,date:document.getElementById('sl-date').value.trim()||'TBD',status:'draft',desc:document.getElementById('sl-desc').value.trim(),songs:[]});
+  closeModal();render();
+}
+function showEditSetlistModal(id){
+  const sl=DB.setlists.find(s=>s.id===id);
+  showModal(`<div class="modal"><h3>Edit Setlist</h3>
+    <div class="mfield"><label>Title</label><input id="sl-title" value="${sl.title}"></div>
+    <div class="mfield"><label>Date</label><input id="sl-date" value="${sl.date}"></div>
+    <div class="mfield"><label>Description</label><textarea id="sl-desc">${sl.desc}</textarea></div>
+    <div class="modal-btns"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSetlist('${id}')">Save</button></div>
+  </div>`);
+}
+function saveSetlist(id){
+  const sl=DB.setlists.find(s=>s.id===id);
+  sl.title=document.getElementById('sl-title').value.trim()||sl.title;
+  sl.date=document.getElementById('sl-date').value.trim()||sl.date;
+  sl.desc=document.getElementById('sl-desc').value.trim();
+  closeModal();render();
+}
+function showAddSongModal(slId){
+  showModal(`<div class="modal"><h3>Add Song</h3>
+    <div class="mfield"><label>Title</label><input id="sg-title" placeholder="Amazing Grace"></div>
+    <div class="mfield"><label>Key</label><input id="sg-key" placeholder="C, Bb, G…"></div>
+    <div class="mfield"><label>BPM</label><input id="sg-bpm" type="number" placeholder="72"></div>
+    <div class="modal-btns"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addSong('${slId}')">Add</button></div>
+  </div>`);
+}
+function addSong(slId){
+  const t=document.getElementById('sg-title').value.trim();if(!t)return;
+  DB.setlists.find(s=>s.id===slId).songs.push({id:'s'+Date.now(),title:t,key:document.getElementById('sg-key').value.trim()||'?',bpm:parseInt(document.getElementById('sg-bpm').value)||0,practiced:0});
+  closeModal();render();
+}
+function showAddMemberModal(){
+  showModal(`<div class="modal"><h3>Add Team Member</h3>
+    <div class="mfield"><label>Full Name</label><input id="m-name" placeholder="Sarah Mensah"></div>
+    <div class="mfield"><label>Voice Part</label>
+      <select id="m-part"><option>Soprano</option><option>Alto</option><option>Tenor</option><option>Bass</option><option>Keys</option><option>Drums</option><option>Guitar</option></select>
+    </div>
+    <div class="modal-btns"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addMember()">Add</button></div>
+  </div>`);
+}
+function addMember(){
+  const name=document.getElementById('m-name').value.trim();if(!name)return;
+  const initials=name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  DB.members.push({id:'m'+Date.now(),name,initials,part:document.getElementById('m-part').value,isAMD:false});
+  closeModal();render();
+}
+function togglePublish(id){const sl=DB.setlists.find(s=>s.id===id);sl.status=sl.status==='published'?'draft':'published';render();}
+function deleteSetlist(id){if(!confirm('Delete this setlist?'))return;DB.setlists=DB.setlists.filter(s=>s.id!==id);render();}
+function deleteSong(slId,sid){DB.setlists.find(s=>s.id===slId).songs=DB.setlists.find(s=>s.id===slId).songs.filter(s=>s.id!==sid);render();}
+function togT(k,p){
+  SESSION.tracks[k][p]=!SESSION.tracks[k][p];
+  // apply mute/solo live to running audio without restarting
+  if(p==='muted'||p==='solo') applyMuteSoloLive();
+  render();
+}
+function togC(k,p){
+  // choir faders map to the same underlying tracks
+  // song=song, soprano=soprano_l+soprano_r, alto=alto_l+alto_r, tenor=tenor_l+tenor_r
+  SESSION.choir[k][p]=!SESSION.choir[k][p];
+  const trackKeys = {song:['song'],soprano:['soprano_l','soprano_r'],alto:['alto_l','alto_r'],tenor:['tenor_l','tenor_r']};
+  if(p==='muted'||p==='solo'){
+    (trackKeys[k]||[]).forEach(tk=>{SESSION.tracks[tk][p]=SESSION.choir[k][p];});
+    applyMuteSoloLive();
+  }
+  render();
+}
+
+function updateChoirVol(k, val){
+  SESSION.choir[k].vol=val;
+  const trackKeys={song:['song'],soprano:['soprano_l','soprano_r'],alto:['alto_l','alto_r'],tenor:['tenor_l','tenor_r']};
+  (trackKeys[k]||[]).forEach(tk=>{
+    SESSION.tracks[tk].vol=val;
+    if(SESSION.audioNodes[tk]&&!SESSION.tracks[tk].muted)
+      SESSION.audioNodes[tk].gain.gain.setTargetAtTime(val, SESSION.audioCtx.currentTime, 0.02);
+  });
+}
+function setSpeed(s){
+  SESSION.speed=s;
+  // Update all running nodes live
+  if(SESSION.audioCtx){
+    Object.entries(SESSION.audioNodes).forEach(([key,node])=>{
+      if(node.rateParam){
+        const rate=(key==='song'?Math.pow(2,SESSION.pitchShift/12):1)*s;
+        node.rateParam.setTargetAtTime(rate,SESSION.audioCtx.currentTime,0.02);
+      }
+    });
+  }
+  render();
+}
+function applyMuteSoloLive(){
+  if(!SESSION.audioCtx) return;
+  const hasSolo=Object.values(SESSION.tracks).some(t=>t.solo);
+  Object.entries(SESSION.audioNodes).forEach(([key,node])=>{
+    const track=SESSION.tracks[key];
+    const silenced=track.muted||(hasSolo&&!track.solo);
+    node.gain.gain.setTargetAtTime(silenced?0:track.vol, SESSION.audioCtx.currentTime, 0.02);
+  });
+}
+function toggleEQ(k){
+  SESSION.choir[k].eqOpen=!SESSION.choir[k].eqOpen;
+  // toggle without full re-render — just flip the panel class
+  const panel=document.getElementById('eq-panel-'+k);
+  if(panel) panel.classList.toggle('open',SESSION.choir[k].eqOpen);
+  const btn=document.getElementById('eq-btn-'+k);
+  if(btn) btn.classList.toggle('eq-on',SESSION.choir[k].eqOpen);
+}
+function trigUpload(k){document.getElementById('f-'+k)?.click();}
+
+// ══════════════════════════════════════
+//  WAVEFORM
+// ══════════════════════════════════════
+function generateWaveData(k){
+  // Generate symmetric mirrored waveform data (pairs of amplitude values)
+  const d=[];
+  for(let i=0;i<80;i++){
+    // Use smoother random with some frequency variation to look like real audio
+    const base=0.15+Math.random()*0.7;
+    const amp=base*Math.sin(i*0.3+Math.random()*0.5)*0.3+base*0.7;
+    d.push(Math.max(0.05,Math.min(1,amp)));
+  }
+  SESSION.waveData[k]=d;
+}
+function waveHTML(k,color,playing){
+  if(!SESSION.waveData[k]) return `<span class="wv-empty">Click to upload</span>`;
+  // Return a canvas — drawTrackWaveform() will paint it after render
+  return `<canvas class="wv-canvas" id="wvc-${k}"></canvas>`;
+}
+function drawTrackWaveform(k){
+  const canvas=document.getElementById('wvc-'+k);
+  if(!canvas) return;
+  const W=canvas.offsetWidth, H=canvas.offsetHeight;
+  if(!W||!H) return;
+  canvas.width=W; canvas.height=H;
+  const ctx2=canvas.getContext('2d');
+  ctx2.clearRect(0,0,W,H);
+  const d=SESSION.waveData[k];
+  const t=SESSION.tracks[k];
+  if(!d||!t) return;
+  const color=t.color;
+  const playing=SESSION.isPlaying&&!SESSION.isPaused&&!t.muted;
+  // Background
+  ctx2.fillStyle='#08090f';
+  ctx2.fillRect(0,0,W,H);
+  // Waveform bars — mirrored top and bottom, filling full height
+  const barW=Math.max(1,(W/d.length)*0.7);
+  const gap=(W/d.length)*0.3;
+  const cx=H/2;
+  for(let i=0;i<d.length;i++){
+    const x=i*(W/d.length);
+    const amp=d[i]*(H/2)*0.92; // 92% of half-height so it doesn't clip
+    ctx2.fillStyle=color;
+    ctx2.globalAlpha=playing?0.85:0.55;
+    // Top bar (going up from center)
+    ctx2.fillRect(x,cx-amp,barW,amp);
+    // Bottom bar (mirror)
+    ctx2.fillRect(x,cx,barW,amp);
+  }
+  ctx2.globalAlpha=1;
+  // Playhead line — only when playing or parked after seek
+  const pos=SESSION.playheadPos;
+  if((SESSION.isPlaying||pos>0)&&SESSION.songDuration>0){
+    const px=pos*W;
+    ctx2.strokeStyle='rgba(255,255,255,0.9)';
+    ctx2.lineWidth=1.5;
+    ctx2.beginPath();ctx2.moveTo(px,0);ctx2.lineTo(px,H);ctx2.stroke();
+  }
+}
+function drawAllTrackWaveforms(){
+  Object.keys(SESSION.tracks).forEach(k=>{
+    if(SESSION.tracks[k].hasAudio) drawTrackWaveform(k);
+  });
+}
+
+// ══════════════════════════════════════
+//  TIMELINE
+// ══════════════════════════════════════
+// ── SHARED TIMELINE ────────────────────────────────────────────────────────
+function sharedTimeline(dur){
+  const spd=SESSION.speed;
+  const spdStr=spd===1?'1×':spd.toFixed(2)+'×';
+  return `<div class="timeline-block">
+    <div class="speed-row">
+      <span class="speed-label">Speed</span>
+      <input type="range" class="speed-slider" min="0.5" max="1.5" step="0.05" value="${spd}"
+        oninput="setSpeed(parseFloat(this.value));document.getElementById('spd-val').textContent=parseFloat(this.value)===1?'1×':parseFloat(this.value).toFixed(2)+'×'">
+      <span class="speed-val" id="spd-val">${spdStr}</span>
+    </div>
+    <div class="speed-marks">
+      ${[0.5,0.75,1,1.25,1.5].map(v=>`<span class="speed-mark${Math.abs(SESSION.speed-v)<0.01?' speed-mark-on':''}"
+        onclick="setSpeed(${v});document.getElementById('spd-val').textContent='${v===1?'1×':v.toFixed(2)+'×'}';document.querySelector('.speed-slider').value=${v}">${v===1?'1×':v.toFixed(2)+'×'}</span>`).join('')}
+    </div>
+    <div class="tl-outer" id="tl-outer" onclick="seekTimeline(event)" style="cursor:pointer;margin-top:8px">
+      <canvas id="tl-canvas" style="width:100%;height:56px;display:block;border-radius:7px"></canvas>
+      ${SESSION.isLooping?`
+      <div id="m-start" style="position:absolute;top:0;bottom:0;left:0;width:2px;cursor:ew-resize;z-index:10" onmousedown="startMarkerDrag(event,'start')" onclick="event.stopPropagation()">
+        <div style="position:absolute;top:0;bottom:0;width:2px;background:#34d399"></div>
+        <div style="position:absolute;top:3px;left:-5px;width:14px;height:14px;border-radius:3px;border:1.5px solid #34d399;background:var(--bg);color:#34d399;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;user-select:none">S</div>
+      </div>
+      <div id="m-end" style="position:absolute;top:0;bottom:0;right:0;width:2px;cursor:ew-resize;z-index:10" onmousedown="startMarkerDrag(event,'end')" onclick="event.stopPropagation()">
+        <div style="position:absolute;top:0;bottom:0;width:2px;background:#f87171"></div>
+        <div style="position:absolute;top:3px;left:-5px;width:14px;height:14px;border-radius:3px;border:1.5px solid #f87171;background:var(--bg);color:#f87171;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;user-select:none">E</div>
+      </div>`:''}
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:5px;flex-wrap:wrap;gap:8px">
+      <div class="tl-hint">${SESSION.isLooping?`Drag <span style="color:#34d399;font-weight:600">S</span> <span style="color:#f87171;font-weight:600">E</span> to set loop · `:''}Click to seek</div>
+      ${SESSION.isLooping?`<div class="loop-times">
+        <div class="ltf"><div class="ltdot" style="background:#34d399"></div><div class="ltlbl">Start</div><div class="ltval" id="lv-start">${fmtTime(SESSION.loopStart*dur)}</div></div>
+        <div class="ltf"><div class="ltdot" style="background:#f87171"></div><div class="ltlbl">End</div><div class="ltval" id="lv-end">${fmtTime(SESSION.loopEnd*dur)}</div></div>
+        <button class="loop-reset" onclick="resetLoopMarkers()">Reset</button>
+      </div>`:''}
+    </div>
+  </div>`;
+}
+
+function seekFromTrack(e){
+  // Seek based on click position within the track waveform canvas
+  const canvas=e.currentTarget.querySelector('canvas');
+  if(!canvas||!SESSION.songDuration) return;
+  const rect=canvas.getBoundingClientRect();
+  const frac=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+  const dur=SESSION.songDuration;
+  const ls=SESSION.loopStart*dur, le=SESSION.loopEnd*dur;
+  const seekTo=SESSION.isLooping?Math.max(ls,Math.min(le-0.01,frac*dur)):Math.min(frac*dur,dur-0.01);
+  doSeek(seekTo);
+}
+
+function seekTimeline(e){
+  const outer=document.getElementById('tl-outer'); if(!outer) return;
+  const rect=outer.getBoundingClientRect();
+  const frac=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+  const dur=SESSION.songDuration||60;
+  const ls=SESSION.loopStart*dur, le=SESSION.loopEnd*dur;
+  const seekTo=SESSION.isLooping
+    ? Math.max(ls,Math.min(le-0.01,frac*dur))
+    : Math.min(frac*dur, dur-0.01);
+  doSeek(seekTo);
+}
+
+function doSeek(seekTo){
+  const dur=SESSION.songDuration||60;
+  SESSION.playheadPos=seekTo/dur;
+
+  // Always kill the old timer — we're resetting the clock
+  clearInterval(SESSION.playheadTimer);
+  SESSION.playheadTimer=null;
+
+  if(SESSION.isPlaying&&!SESSION.isPaused&&SESSION.audioCtx){
+    const ctx=SESSION.audioCtx;
+    const ls=SESSION.loopStart*dur, le=SESSION.loopEnd*dur;
+
+    // Stop all running sources cleanly
+    Object.values(SESSION.audioNodes).forEach(n=>{
+      try{n.source.onended=null; n.source.stop();}catch(e){}
+    });
+    SESSION.audioNodes={};
+
+    // Start all tracks from new position
+    for(const [key,track] of Object.entries(SESSION.tracks)){
+      if(!track.audioBuffer||track.muted) continue;
+      startTrackNode(ctx,key,track,seekTo,ls,le,SESSION.currentReverb);
+    }
+
+    // Reset the clock — this is the VLC-style fix
+    SESSION.playStartTime=ctx.currentTime;
+    SESSION.playStartOffset=seekTo;
+
+    // Restart the playhead timer fresh
+    SESSION.playheadTimer=setInterval(()=>{
+      if(!SESSION.isPlaying||SESSION.isPaused) return;
+      const elapsed=(SESSION.audioCtx.currentTime-SESSION.playStartTime)*SESSION.speed;
+      const dur2=SESSION.songDuration||60;
+      if(SESSION.isLooping){
+        const ls2=SESSION.loopStart*dur2, le2=SESSION.loopEnd*dur2;
+        const ld=Math.max(0.01,le2-ls2);
+        const posInLoop=((SESSION.playStartOffset-ls2)+elapsed)%ld;
+        SESSION.playheadPos=(ls2+posInLoop)/dur2;
+      } else {
+        SESSION.playheadPos=Math.min(1,(SESSION.playStartOffset+elapsed)/dur2);
+      }
+      drawTimeline();
+      drawAllTrackWaveforms();
+    },50);
+  } else {
+    // Not playing — just park the playhead visually
+    SESSION.playStartOffset=seekTo;
+  }
+
+  drawTimeline();
+  drawAllTrackWaveforms();
+}
+
+function fmtTime(s){const m=Math.floor(s/60),sec=Math.floor(s%60),ms=Math.floor((s%1)*10);return`${m}:${String(sec).padStart(2,'0')}.${ms}`;}
+function drawTimeline(){
+  const canvas=document.getElementById('tl-canvas');if(!canvas)return;
+  const W=canvas.offsetWidth,H=canvas.offsetHeight;canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,W,H);
+  const dur=SESSION.songDuration||60;
+  const wd=SESSION.waveData['song'];
+  // Background
+  ctx.fillStyle='#08090f';ctx.fillRect(0,0,W,H);
+  // Waveform — mirrored, fills full height, matches track style
+  if(wd){
+    const cx=H/2;
+    const barW=Math.max(1,(W/wd.length)*0.72);
+    for(let i=0;i<wd.length;i++){
+      const x=i*(W/wd.length);
+      const amp=wd[i]*(H/2)*0.92;
+      ctx.fillStyle='#10b981';
+      ctx.globalAlpha=SESSION.isPlaying&&!SESSION.isPaused?0.8:0.55;
+      ctx.fillRect(x,cx-amp,barW,amp);   // top
+      ctx.fillRect(x,cx,barW,amp);        // bottom mirror
+    }
+    ctx.globalAlpha=1;
+  } else {
+    ctx.fillStyle='#6b7694';ctx.font='11px system-ui';ctx.textAlign='center';
+    ctx.fillText('Upload song to activate timeline',W/2,H/2+4);
+  }
+  // Loop region shading — only when loop is ON
+  if(SESSION.isLooping){
+    const sx=SESSION.loopStart*W,ex=SESSION.loopEnd*W;
+    ctx.fillStyle='rgba(124,106,247,0.15)';ctx.fillRect(sx,0,ex-sx,H);
+    ctx.fillStyle='rgba(124,106,247,0.6)';ctx.fillRect(sx,0,ex-sx,2);ctx.fillRect(sx,H-2,ex-sx,2);
+  }
+  // Time tick marks
+  const ti=dur>120?30:dur>60?15:dur>30?10:5;
+  ctx.strokeStyle='rgba(42,48,80,0.8)';ctx.lineWidth=1;
+  ctx.fillStyle='#4a5578';ctx.font='9px monospace';ctx.textAlign='center';
+  for(let t=0;t<=dur;t+=ti){
+    const x=Math.round((t/dur)*W);
+    ctx.beginPath();ctx.moveTo(x,H-8);ctx.lineTo(x,H);ctx.stroke();
+    if(t>0&&t<dur)ctx.fillText(fmtTime(t),x,H-10);
+  }
+  // Playhead — always visible once parked or playing
+  const px=SESSION.playheadPos*W;
+  if(px>0||SESSION.isPlaying){
+    ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,H);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.9)';
+    ctx.beginPath();ctx.moveTo(px-5,0);ctx.lineTo(px+5,0);ctx.lineTo(px,7);ctx.closePath();ctx.fill();
+  }
+}
+function updateMarkerPositions(){const o=document.getElementById('tl-outer');if(!o)return;const W=o.offsetWidth;const sm=document.getElementById('m-start'),em=document.getElementById('m-end');if(sm)sm.style.left=(SESSION.loopStart*W-1)+'px';if(em)em.style.left=(SESSION.loopEnd*W-1)+'px';}
+function updateLoopTimeLabels(){const dur=SESSION.songDuration||60;const sv=document.getElementById('lv-start'),ev=document.getElementById('lv-end');if(sv)sv.textContent=fmtTime(SESSION.loopStart*dur);if(ev)ev.textContent=fmtTime(SESSION.loopEnd*dur);}
+function resetLoopMarkers(){SESSION.loopStart=0;SESSION.loopEnd=1;updateMarkerPositions();drawTimeline();updateLoopTimeLabels();}
+let markerDrag=null;
+function startMarkerDrag(e,which){
+  e.preventDefault();e.stopPropagation();
+  const wrap=document.getElementById('tl-outer');
+  function onMove(ev){const rect=wrap.getBoundingClientRect();let frac=Math.max(0,Math.min(1,(ev.clientX-rect.left)/wrap.offsetWidth));if(which==='start')SESSION.loopStart=Math.min(frac,SESSION.loopEnd-.02);else SESSION.loopEnd=Math.max(frac,SESSION.loopStart+.02);updateMarkerPositions();drawTimeline();updateLoopTimeLabels();}
+  function onUp(){window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);}
+  window.addEventListener('mousemove',onMove);window.addEventListener('mouseup',onUp);
+}
+
+// ══════════════════════════════════════
+//  AUDIO
+// ══════════════════════════════════════
+function getCtx(){if(!SESSION.audioCtx)SESSION.audioCtx=new(window.AudioContext||window.webkitAudioContext)();return SESSION.audioCtx;}
+function stopAllAudio(){clearInterval(SESSION.playheadTimer);Object.values(SESSION.audioNodes).forEach(n=>{try{n.source.stop()}catch(e){}});SESSION.audioNodes={};SESSION.reverbWetGain=null;SESSION.currentReverb=null;}
+function buildReverb(ctx){
+  // Clean convolution-style reverb using a synthesized impulse response
+  // No feedback loops — just a one-shot IR convolver which cannot produce static
+  const sr=ctx.sampleRate;
+  const len=Math.floor(sr*2.2); // 2.2 second tail
+  const ir=ctx.createBuffer(2,len,sr);
+  for(let ch=0;ch<2;ch++){
+    const d=ir.getChannelData(ch);
+    for(let i=0;i<len;i++){
+      // Exponential decay envelope × low-passed noise
+      // Pre-delay of ~20ms before reverb kicks in
+      const predelay=Math.floor(sr*0.02);
+      if(i<predelay){d[i]=0;continue;}
+      const t=(i-predelay)/(len-predelay);
+      // Two decay curves blended: early fast + late slow
+      const env=0.5*Math.exp(-t*8)+0.5*Math.exp(-t*3);
+      // Band-limited noise (avoid harsh high freq)
+      d[i]=(Math.random()*2-1)*env*(ch===0?1:-1)*0.15;
+    }
+    // Simple LP smoothing pass to kill harshness
+    for(let i=1;i<len;i++) d[i]=d[i]*0.4+d[i-1]*0.6;
+  }
+  const convolver=ctx.createConvolver();
+  convolver.buffer=ir;
+  convolver.normalize=true;
+
+  // High-pass the reverb output to cut mud below 200Hz
+  const hp=ctx.createBiquadFilter();
+  hp.type='highpass'; hp.frequency.value=200; hp.Q.value=0.5;
+  convolver.connect(hp);
+
+  return {input:convolver, output:hp};
+}
+
+async function playAllTracks(startOffset){
+  stopAllAudio();
+  const ctx=getCtx();
+  if(ctx.state==='suspended') await ctx.resume();
+  const hasSolo=Object.values(SESSION.tracks).some(t=>t.solo);
+  const dur=SESSION.songDuration||60;
+  const ls=SESSION.loopStart*dur, le=SESSION.loopEnd*dur;
+
+  // Build shared reverb bus
+  const reverb=buildReverb(ctx);
+  const reverbWetGain=ctx.createGain();
+  reverbWetGain.gain.value=SESSION.globalReverb;
+  reverb.output.connect(reverbWetGain);
+  reverbWetGain.connect(ctx.destination);
+  SESSION.reverbWetGain=reverbWetGain;
+  SESSION.currentReverb=reverb;
+
+  // Where in the track do we start (for hot-add alignment)
+  const offset = (startOffset!==undefined) ? startOffset : (SESSION.isLooping ? ls : 0);
+
+  for(const [key,track] of Object.entries(SESSION.tracks)){
+    if(!track.audioBuffer||track.muted||(hasSolo&&!track.solo)) continue;
+    startTrackNode(ctx, key, track, offset, ls, le, reverb);
+  }
+
+  SESSION.playStartTime=ctx.currentTime;
+  SESSION.playStartOffset=offset;
+  clearInterval(SESSION.playheadTimer);
+  SESSION.playheadTimer=setInterval(()=>{
+    if(!SESSION.isPlaying||SESSION.isPaused) return;
+    const elapsed=(SESSION.audioCtx.currentTime-SESSION.playStartTime)*SESSION.speed;
+    const dur2=SESSION.songDuration||60;
+    if(SESSION.isLooping){
+      const ls2=SESSION.loopStart*dur2, le2=SESSION.loopEnd*dur2;
+      const ld=Math.max(0.01,le2-ls2);
+      const posInLoop=((SESSION.playStartOffset-ls2)+elapsed)%ld;
+      SESSION.playheadPos=(ls2+posInLoop)/dur2;
+    } else {
+      SESSION.playheadPos=Math.min(1,(SESSION.playStartOffset+elapsed)/dur2);
+    }
+    drawTimeline();
+    drawAllTrackWaveforms();
+  },50);
+}
+
+function startTrackNode(ctx, key, track, offset, ls, le, reverb){
+  // Stop existing node for this track if any
+  if(SESSION.audioNodes[key]){
+    try{SESSION.audioNodes[key].source.stop();}catch(e){}
+  }
+  const source=ctx.createBufferSource();
+  source.buffer=track.audioBuffer;
+  const clampedOffset=Math.min(offset, track.audioBuffer.duration-0.01);
+  if(SESSION.isLooping){
+    source.loop=true;
+    source.loopStart=ls;
+    source.loopEnd=Math.min(le,track.audioBuffer.duration);
+  }
+  source.playbackRate.value=(key==='song'?Math.pow(2,SESSION.pitchShift/12):1)*SESSION.speed;
+  const gain=ctx.createGain();
+  gain.gain.value=track.muted?0:track.vol;
+  const panner=ctx.createStereoPanner();
+  panner.pan.value=panAngleToVal(SESSION.panAngles[key]||0);
+  source.connect(gain);
+  gain.connect(panner);
+  panner.connect(ctx.destination);
+  if(key!=='song'&&reverb){
+    const send=ctx.createGain(); send.gain.value=0.8;
+    gain.connect(send); send.connect(reverb.input);
+  }
+  source.start(0, SESSION.isLooping ? (clampedOffset<ls?ls:clampedOffset) : clampedOffset);
+  SESSION.audioNodes[key]={source,gain,panner,rateParam:source.playbackRate};
+  source.onended=()=>{
+    if(!SESSION.isLooping){
+      SESSION.isPlaying=false;
+      clearInterval(SESSION.playheadTimer);
+      render();
+    }
+  };
+}
+async function loadAudioBuffer(k,file){const ctx=getCtx();const ab=await file.arrayBuffer();try{const buf=await ctx.decodeAudioData(ab);SESSION.tracks[k].audioBuffer=buf;if(k==='song'){SESSION.songDuration=buf.duration;SESSION.loopStart=0;SESSION.loopEnd=1;}return buf;}catch(e){console.warn(e);}}
+async function startPlay(){
+  SESSION.isPlaying=true;SESSION.isPaused=false;
+  await playAllTracks();
+  render();
+}
+function pausePlay(){SESSION.isPaused=true;if(SESSION.audioCtx)SESSION.audioCtx.suspend();render();}
+function resumePlay(){SESSION.isPaused=false;if(SESSION.audioCtx)SESSION.audioCtx.resume();render();}
+function stopPlay(){SESSION.isPlaying=false;SESSION.isPaused=false;SESSION.playheadPos=0;stopAllAudio();if(SESSION.page==='song')render();}
+async function fileIn(k,input){
+  if(!input.files[0])return;
+  await loadAudioBuffer(k,input.files[0]);
+  generateWaveData(k);
+  SESSION.tracks[k].hasAudio=true;
+  // If currently playing, hot-add this track at the current playback position
+  if(SESSION.isPlaying&&!SESSION.isPaused&&SESSION.audioCtx){
+    const ctx=SESSION.audioCtx;
+    const elapsed=(ctx.currentTime-SESSION.playStartTime)*SESSION.speed;
+    const dur=SESSION.songDuration||60;
+    const ls=SESSION.loopStart*dur, le=SESSION.loopEnd*dur;
+    let currentOffset;
+    if(SESSION.isLooping){
+      const ld=le-ls;
+      currentOffset=ls+(elapsed%ld);
+    } else {
+      currentOffset=Math.min(SESSION.playStartOffset+elapsed, dur-0.01);
+    }
+    startTrackNode(ctx, k, SESSION.tracks[k], currentOffset, ls, le, SESSION.currentReverb);
+  }
+  render();
+}
+function toggleRec(k){
+  if(!canRecordTrack(k))return;
+  if(SESSION.recording[k]){
+    SESSION.mediaRecorders[k]?.stop();
+    return; // onstop handles state + render
+  }
+  navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(stream=>{
+    const mimeType=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+    const mr=new MediaRecorder(stream,{mimeType});
+    const chunks=[];
+    mr.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+    mr.onstop=async()=>{
+      SESSION.recording[k]=false;
+      stream.getTracks().forEach(t=>t.stop());
+      if(!chunks.length){render();return;}
+      const blob=new Blob(chunks,{type:mimeType});
+      const file=new File([blob],k+'-rec.webm',{type:mimeType});
+      await loadAudioBuffer(k,file);
+      generateWaveData(k);
+      SESSION.tracks[k].hasAudio=true;
+      render();
+    };
+    mr.start(100);
+    SESSION.mediaRecorders[k]=mr;
+    SESSION.recording[k]=true;
+    render();
+  }).catch(err=>{
+    console.warn('Mic error:',err);
+    alert('Microphone access required. Please allow it in your browser settings.');
+  });
+}
+
+// ══════════════════════════════════════
+//  PAN KNOB
+// ══════════════════════════════════════
+function panAngleToVal(a){return parseFloat((a/90).toFixed(2));}
+function panLabel(a){if(Math.abs(a)<5)return'C';return(a<0?'L':'R')+Math.abs(Math.round(a));}
+function makePanKnob(k){
+  const a=SESSION.panAngles[k]||0;const col=a<-4?'#a78bfa':a>4?'#fbbf24':'#6b7694';
+  return `<div class="pan-wrap"><div class="pan-knob" onmousedown="startPan(event,'${k}')" ontouchstart="startPanT(event,'${k}')"><div class="pan-needle" id="pn-${k}" style="transform:translateX(-50%) rotate(${a}deg)"></div></div><div class="pan-lbl" id="pl-${k}" style="color:${col}">${panLabel(a)}</div></div>`;
+}
+let panDrag=null;
+function startPan(e,k){e.preventDefault();panDrag={k,sy:e.clientY,sa:SESSION.panAngles[k]||0};window.addEventListener('mousemove',doPan);window.addEventListener('mouseup',endPan);}
+function startPanT(e,k){e.preventDefault();panDrag={k,sy:e.touches[0].clientY,sa:SESSION.panAngles[k]||0};window.addEventListener('touchmove',doPanT,{passive:false});window.addEventListener('touchend',endPan);}
+function doPan(e){if(!panDrag)return;applyPan(panDrag.k,Math.max(-90,Math.min(90,panDrag.sa+(panDrag.sy-e.clientY)*1.5)));}
+function doPanT(e){e.preventDefault();if(!panDrag)return;applyPan(panDrag.k,Math.max(-90,Math.min(90,panDrag.sa+(panDrag.sy-e.touches[0].clientY)*1.5)));}
+function applyPan(k,angle){SESSION.panAngles[k]=Math.round(angle);const n=document.getElementById('pn-'+k),l=document.getElementById('pl-'+k);if(n)n.style.transform=`translateX(-50%) rotate(${angle}deg)`;if(l){l.textContent=panLabel(angle);l.style.color=angle<-4?'#a78bfa':angle>4?'#fbbf24':'#6b7694';}if(SESSION.audioNodes[k])SESSION.audioNodes[k].panner.pan.value=panAngleToVal(angle);}
+function endPan(){panDrag=null;window.removeEventListener('mousemove',doPan);window.removeEventListener('mouseup',endPan);window.removeEventListener('touchmove',doPanT);window.removeEventListener('touchend',endPan);}
+
+// ══════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════
+renderLogin();
+</script>
+</body>
+</html>
