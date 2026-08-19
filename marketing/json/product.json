@@ -1,0 +1,388 @@
+{
+  "$comment": "HarmonieMD developer handoff. Consumable directly by a landing-page builder. IMPORTANT: testimonials_placeholders are FABRICATED and must be replaced or removed before publishing. Any {{TOKEN}} is a placeholder awaiting real data.",
+  "product_name": "HarmonieMD",
+  "tagline": "The rehearsal studio built for choirs.",
+  "tagline_variants": [
+    "Every part. Every singer. In sync.",
+    "Walk into rehearsal already knowing your part.",
+    "Multi-track harmony rehearsal and recording, built for worship teams."
+  ],
+  "platform": {
+    "shipping": ["Windows desktop"],
+    "note": "Do not advertise platforms that have not shipped. Update before publishing."
+  },
+
+  "brand": {
+    "mission": "Give every worship singer the ability to walk into rehearsal already knowing their part.",
+    "vision": "A world where any choir, in any church, of any size or budget, can rehearse with the tools that used to belong only to professional studios.",
+    "usp": "The rehearsal studio built for choirs — where every singer gets their own part, and every take lands in time.",
+    "personality": ["professional not corporate", "confident not loud", "reverent not preachy", "precise", "generous"],
+    "voice": "Clear, warm, technically credible. Speaks to a volunteer alto and a working audio engineer without patronising either.",
+    "values": [
+      "The singer comes first",
+      "Precision is respect",
+      "Nothing is ever thrown away",
+      "Works when the WiFi doesn't",
+      "Generosity compounds"
+    ],
+    "avoid": ["hype words", "fake urgency", "invented metrics", "denominational assumptions", "exclamation marks in body copy"]
+  },
+
+  "colors": {
+    "surfaces": {
+      "bg": "#0a0e17",
+      "bg_gradient": "radial-gradient(1200px 600px at 50% -10%, #16203a 0%, #0a0e17 60%)",
+      "surface": "#111726",
+      "panel": "#151d30",
+      "panel2": "#1c2740",
+      "panel3": "#233150"
+    },
+    "borders": { "border": "#26324e", "border_soft": "#1d2740", "border_strong": "#33436a" },
+    "text": { "primary": "#eef1fb", "dim": "#c3ccea", "muted": "#7788ad", "muted2": "#5a6a8f" },
+    "accent": {
+      "primary": "#6d7cff",
+      "primary_hi": "#8b97ff",
+      "primary_lo": "#5563e8",
+      "glow": "rgba(109,124,255,.35)",
+      "secondary": "#3ee0c8",
+      "secondary_lo": "#16b8a0"
+    },
+    "parts": { "song": "#22c55e", "soprano": "#a78bfa", "alto": "#2dd4bf", "tenor": "#fbbf24" },
+    "status": { "red": "#ff6b6b", "yellow": "#fbbf24", "green": "#3ee089" },
+    "mode": "dark-only",
+    "accessibility_warning": "muted (#7788ad) on panel (#151d30) is borderline for small body text. Verify WCAG AA before shipping."
+  },
+
+  "fonts": {
+    "ui": { "family": "Inter", "weights": [400, 500, 600, 700, 800], "base_size": "13px", "tracking": "-0.01em" },
+    "mono": { "family": "JetBrains Mono", "usage": "All timecodes, durations and measured numeric values" },
+    "marketing_scale": {
+      "hero": "64-80px / 800 / -0.03em",
+      "h2": "40-48px / 700",
+      "h3": "24px / 600",
+      "body": "17-18px / 400 / 1.6",
+      "caption": "13px"
+    }
+  },
+
+  "design_tokens": {
+    "radius": { "default": "10px", "large": "16px", "clip": "5px", "pill": "20px" },
+    "spacing_base": 4,
+    "spacing_scale": [4, 8, 12, 16, 20, 24, 32, 48, 64, 96],
+    "shadows": {
+      "sm": "0 1px 2px rgba(0,0,0,.4)",
+      "md": "0 4px 16px rgba(0,0,0,.35)",
+      "lg": "0 12px 40px rgba(0,0,0,.5)",
+      "glow": "0 0 0 1px rgba(109,124,255,.35), 0 4px 20px rgba(109,124,255,.25)"
+    },
+    "easing": "cubic-bezier(.4, 0, .2, 1)",
+    "durations_ms": { "micro": 150, "default": 200, "section": 400 },
+    "icon_style": "Lucide-style stroke, 2px, round caps, 24x24 viewBox, currentColor"
+  },
+
+  "features": [
+    { "id": "choir-mode", "name": "Choir Mode", "priority": "P0", "audience": "singer",
+      "headline": "A mixer any singer can use",
+      "benefit": "Hear your own line, loud and alone, as many times as you need.",
+      "description": "Four-channel mixer (Song, Soprano, Alto, Tenor) with volume, mute, solo and 3-band EQ per channel, plus a global vocal reverb bus at 15% by default.",
+      "screenshot": "05-choir-mode.png" },
+
+    { "id": "md-mode", "name": "MD Mode multi-track editor", "priority": "P0", "audience": "director",
+      "headline": "A real studio that understands choirs",
+      "benefit": "Produce a full harmony arrangement without booking studio time.",
+      "description": "Seven lanes (Song, Soprano 1/2, Alto 1/2, Tenor 1/2) on a zoomable timeline. Eight tools, clip split/trim/fade/gain/normalise/reverse/crossfade, grid snapping, BPM detection, metronome, per-clip lock, numeric inspector.",
+      "screenshot": "04-md-editor.png" },
+
+    { "id": "recording", "name": "Sample-accurate overdub recording", "priority": "P0", "audience": "director",
+      "headline": "Record harmonies that land in time",
+      "benefit": "Your take is in time. No manual nudging.",
+      "description": "AudioWorklet capture inside the playback AudioContext clock, transport snapshotted at record-start, speed/pitch/loop normalised before anchoring, dropped quanta zero-filled, speech-processing filters disabled for music-quality capture.",
+      "screenshot": "04-md-editor.png" },
+
+    { "id": "calibration", "name": "Automatic latency calibration", "priority": "P0", "audience": "director",
+      "headline": "Measured, not guessed",
+      "benefit": "Recordings land on the beat on any hardware.",
+      "description": "Emits 2kHz bursts, records them acoustically through speaker and mic, detects onsets via short-time energy envelope with peak-relative backtracking, medians across pulses with outlier rejection, subtracts acoustic flight time. Verified 0ms error at 20/45/87/150/300ms. Persists across restarts.",
+      "marketing_line": "Most apps estimate your latency. We measure it.",
+      "screenshot": "TODO-calibration-success.png" },
+
+    { "id": "comping", "name": "Non-destructive take comping", "priority": "P1", "audience": "director",
+      "headline": "Never lose a take",
+      "benefit": "Take 3 worse than take 2? Switch back in one click.",
+      "description": "Every recording creates a numbered take. Overlapping earlier takes are deactivated, never deleted; drawn faded, skipped by the scheduler, switchable from the inspector. Persists locally immediately and syncs on Save.",
+      "screenshot": "04-md-editor.png" },
+
+    { "id": "explore", "name": "Explore public library", "priority": "P0", "audience": "everyone",
+      "headline": "Arrangements from teams everywhere",
+      "benefit": "Learn from arrangements other teams have already built.",
+      "description": "Card grid with cover art, category, key, tempo, team, creator and star ratings. Search and category filtering. Fully browsable and playable without an account.",
+      "screenshot": "01-explore-guest.png" },
+
+    { "id": "guest-mode", "name": "Guest mode", "priority": "P1", "audience": "visitor",
+      "headline": "Try it before you tell us who you are",
+      "benefit": "Play any public song with full harmony control, no signup.",
+      "description": "Signed-out visitors land on Explore and can open the full player. Account required only to join/create a team or to rate.",
+      "screenshot": "09-explore-player.png" },
+
+    { "id": "setlists", "name": "Setlists", "priority": "P1", "audience": "director",
+      "headline": "Sunday, organised",
+      "benefit": "One place your whole team checks.",
+      "description": "Draft/published states, service date, MD notes, ordered songs, section-leader assignment, member RSVP, per-song practice counts.",
+      "screenshot": "03-setlist-detail.png" },
+
+    { "id": "library", "name": "Song Library", "priority": "P1", "audience": "director",
+      "headline": "Your team's permanent catalogue",
+      "benefit": "Every song you've ever built, in one place.",
+      "description": "Key, tempo, waveform thumbnails from stored peak data (no audio download), setlist memberships, public/private toggle, per-track upload with drag-and-drop.",
+      "screenshot": "06-library.png" },
+
+    { "id": "local-first", "name": "Local-first audio", "priority": "P1", "audience": "everyone",
+      "headline": "Works when the WiFi doesn't",
+      "benefit": "Rehearsal doesn't depend on the church network.",
+      "description": "Audio cached in IndexedDB on first download; later plays are instant and offline. Recordings live entirely on-device across restarts and upload only on explicit Save. Explicit 'Check for updates' instead of automatic round-trips.",
+      "screenshot": null },
+
+    { "id": "practice-tracking", "name": "Practice tracking", "priority": "P2", "audience": "director",
+      "headline": "See who's ready",
+      "benefit": "Know who practised before rehearsal starts.",
+      "description": "Singers tap Mark Practiced; per-song practice counts surface on the setlist.",
+      "screenshot": "03-setlist-detail.png" },
+
+    { "id": "roles", "name": "Team management & roles", "priority": "P2", "audience": "director",
+      "headline": "Delegate without handing over the keys",
+      "benefit": "Assistant MDs can record vocals but can't touch the main song track.",
+      "description": "Join-code onboarding, approval queue, and three roles (Music Director, Assistant MD, Choir Member) enforced at the database level.",
+      "screenshot": "07-team-plans.png" },
+
+    { "id": "billing", "name": "Plans & billing", "priority": "P2", "audience": "director",
+      "headline": "Grows with your team",
+      "benefit": "You only pay for seats, never features.",
+      "description": "Stripe Checkout with webhook activation. Member cap enforced by a database trigger.",
+      "screenshot": "07-team-plans.png" },
+
+    { "id": "devices", "name": "Audio device selection", "priority": "P2", "audience": "director",
+      "headline": "Use your interface",
+      "benefit": "Works with USB mics and audio interfaces.",
+      "description": "Explicit input/output device pickers, persisted across sessions.",
+      "screenshot": null },
+
+    { "id": "tempo-tools", "name": "Tempo & pitch tools", "priority": "P2", "audience": "everyone",
+      "headline": "Slow it down until it locks",
+      "benefit": "Practise hard passages at your own speed.",
+      "description": "Playback 0.5x-1.5x, song-track pitch shift +/-6 semitones, automatic BPM detection, metronome.",
+      "screenshot": "05-choir-mode.png" },
+
+    { "id": "notices", "name": "Notices", "priority": "P3", "audience": "everyone",
+      "headline": "Team announcements",
+      "benefit": "Everyone sees the same message.",
+      "description": "Team announcements with priority levels.",
+      "screenshot": "10-notices.png" },
+
+    { "id": "profiles", "name": "Profiles", "priority": "P3", "audience": "everyone",
+      "headline": "Your profile",
+      "benefit": "Photo, bio and voice part.",
+      "description": "Avatar upload, bio, voice part, and password change.",
+      "screenshot": "08-profile.png" }
+  ],
+
+  "screenshots": [
+    { "file": "01-explore-guest.png",  "w": 1424, "h": 892, "priority": "P0", "title": "Explore — public arrangement library", "caption": "Start listening before you sign up.", "alt": "HarmonieMD Explore page showing a grid of published song arrangements with cover art, categories and star ratings", "device": "MacBook Pro 16", "captured": true },
+    { "file": "02-setlists.png",       "w": 1424, "h": 892, "priority": "P2", "title": "Setlists overview", "caption": "Every service, organised.", "alt": "HarmonieMD setlists page listing upcoming services with published and draft badges", "device": "MacBook Pro 16", "captured": true },
+    { "file": "03-setlist-detail.png", "w": 1424, "h": 892, "priority": "P1", "title": "Setlist detail with leaders and notes", "caption": "Sunday, organised.", "alt": "A HarmonieMD setlist showing ordered songs, assigned section leaders and music director notes", "device": "MacBook Pro 16", "captured": true },
+    { "file": "04-md-editor.png",      "w": 1584, "h": 972, "priority": "P0", "title": "MD Mode multi-track editor", "caption": "A real multi-track studio that understands choirs.", "alt": "HarmonieMD multi-track editor showing seven colour-coded vocal tracks with waveforms, an armed tenor lane ready to record, and a full editing toolbar", "device": "MacBook Pro 16", "captured": true, "crop_hint": "Crop to top ~70% — lanes end around y=660" },
+    { "file": "05-choir-mode.png",     "w": 1424, "h": 972, "priority": "P0", "title": "Choir Mode practice mixer", "caption": "Your part. Your mix. As many times as you need.", "alt": "HarmonieMD Choir Mode showing four vocal faders, per-part waveform strips and a playback timeline", "device": "iPad Pro or MacBook", "captured": true },
+    { "file": "06-library.png",        "w": 1424, "h": 892, "priority": "P1", "title": "Song Library", "caption": "Your team's permanent catalogue.", "alt": "HarmonieMD song library listing songs with keys, tempos and waveform previews", "device": "MacBook Pro 16", "captured": true },
+    { "file": "07-team-plans.png",     "w": 1424, "h": 892, "priority": "P2", "title": "Team & plan management", "caption": "Grows with your team.", "alt": "HarmonieMD team page showing the current plan, member usage and roster", "device": "MacBook Pro 16", "captured": true },
+    { "file": "08-profile.png",        "w": 1424, "h": 892, "priority": "P3", "title": "Member profile", "caption": "Your profile.", "alt": "HarmonieMD profile page with photo, voice part and bio fields", "device": "MacBook Pro 16", "captured": true },
+    { "file": "09-explore-player.png", "w": 1424, "h": 972, "priority": "P1", "title": "Explore song player", "caption": "Every arrangement, playable by anyone.", "alt": "HarmonieMD public song player showing cover art, star rating and the harmony mixer", "device": "MacBook Pro 16", "captured": true },
+    { "file": "10-notices.png",        "w": 1424, "h": 892, "priority": "P3", "title": "Team notices", "caption": "Everyone sees the same message.", "alt": "HarmonieMD notices page showing team announcements", "device": "MacBook Pro 16", "captured": true },
+    { "file": "TODO-calibration-progress.png", "priority": "P0", "title": "Sync calibration in progress", "caption": "Measuring your hardware.", "captured": false },
+    { "file": "TODO-calibration-success.png",  "priority": "P0", "title": "Calibration complete", "caption": "Measured 92ms — excellent.", "captured": false },
+    { "file": "TODO-take-stack.png",           "priority": "P1", "title": "Take stack inspector", "caption": "Every take, kept.", "captured": false },
+    { "file": "TODO-drag-drop.png",            "priority": "P2", "title": "Drag and drop upload", "caption": "Drop a file on a lane.", "captured": false },
+    { "file": "TODO-mobile-explore.png",       "priority": "P2", "title": "Explore on mobile", "caption": "Browse anywhere.", "captured": false },
+    { "file": "TODO-empty-state.png",          "priority": "P3", "title": "Empty library", "caption": "Start here.", "captured": false }
+  ],
+
+  "animations": [
+    { "id": "hero-waveform-split", "priority": "P0", "tool": "GSAP or Lottie", "duration_s": 4, "loop": true,
+      "description": "A single waveform draws left to right, splits into four colour-coded layers that fan apart, then three dim while one stays bright — visualising 'solo your part'." },
+    { "id": "section-reveals", "priority": "P0", "tool": "Framer Motion", "description": "Sections fade up 24px over 400ms, staggered 80ms, triggered once on scroll." },
+    { "id": "choir-fader-demo", "priority": "P0", "tool": "WebM loop", "duration_s": 10, "description": "Faders animate into position staggered 60ms; soloing dims sibling cards to 40%." },
+    { "id": "calibration-explainer", "priority": "P0", "tool": "Lottie", "duration_s": 6, "description": "Pulse leaves a speaker, arcs through air, returns to a mic; a counter locks in with a green check." },
+    { "id": "md-recording-demo", "priority": "P1", "tool": "WebM loop", "duration_s": 12, "description": "Playhead sweeps, record arms, a take lands and fades into the lane." },
+    { "id": "take-switch-crossfade", "priority": "P1", "tool": "CSS or Framer Motion", "duration_ms": 200, "description": "Waveform cross-fades between takes." },
+    { "id": "explore-card-hover", "priority": "P1", "tool": "CSS", "description": "Border to accent, cover scales 1.04x, play button rises." },
+    { "id": "background-bloom-drift", "priority": "P2", "tool": "CSS", "duration_s": 20, "description": "Slow-drifting radial indigo bloom." }
+  ],
+
+  "assets": {
+    "brand": ["logo-full.svg", "logo-mark.svg", "logo-white.svg", "logo-mono.svg", "app-icon-1024.png", "favicon.svg", "favicon.ico", "apple-touch-icon.png"],
+    "mockups": ["macbook-pro-16-dark.png", "dell-xps-15.png", "ipad-pro-12.9.png", "iphone-15-pro.png"],
+    "backgrounds": ["indigo-bloom-2400x1200.png", "noise-512-tileable.png", "waveform-lines.svg", "grid-pattern.svg"],
+    "illustrations": ["four-layer-waveform.svg", "satb-diagram.svg", "offline-diagram.svg", "latency-loopback-diagram.svg", "take-stack-diagram.svg"],
+    "social": ["og-image-1200x630.png", "twitter-card-1200x675.png", "linkedin-1200x627.png", "instagram-1080.png", "story-1080x1920.png"],
+    "video": ["hero-loop.webm", "choir-demo.webm", "md-demo.webm", "trailer-30s.mp4", "walkthrough-60s.mp4", "teaser-9x16.mp4"],
+    "photography": ["singer-at-home.jpg", "choir-rehearsal.jpg", "director-recording.jpg", "hands-on-mixer.jpg"]
+  },
+
+  "copy": {
+    "hero": {
+      "headline": "Walk into rehearsal already knowing your part.",
+      "headline_variants": ["Every part. Every singer. In sync.", "The rehearsal studio built for choirs.", "Stop teaching notes at rehearsal."],
+      "subheadline": "HarmonieMD gives every singer their own harmony track — soloed, slowed down, and loopable — so your rehearsal hour goes to worship instead of teaching notes.",
+      "trust_line": "Free for teams up to 5 · Works offline · No credit card"
+    },
+    "problem": {
+      "heading": "Sunday comes whether or not the altos learned their part.",
+      "body": "Your team is volunteers. Midweek rehearsal is the only hour you share. And it gets spent teaching notes — because there was no way to learn them at home. A voice note has no isolation. A YouTube link has no parts. A Drive folder has no structure. And nobody's installing a DAW."
+    },
+    "how_it_works": [
+      { "step": 1, "title": "Build the setlist", "body": "Add songs, assign leaders, publish to your team." },
+      { "step": 2, "title": "Add the parts", "body": "Upload each harmony, or record them in the built-in studio." },
+      { "step": 3, "title": "Everyone practises", "body": "Each singer solos their part, slows it down, loops it." },
+      { "step": 4, "title": "Show up ready", "body": "You can see who practised before rehearsal starts." }
+    ],
+    "benefits_before_after": [
+      { "before": "Rehearsal spent teaching notes", "after": "Rehearsal spent on blend and worship" },
+      { "before": "\"Can you send me the alto part again?\"", "after": "One library, one source of truth" },
+      { "before": "Hoping people practised", "after": "Knowing who practised" },
+      { "before": "Booking studio time to record parts", "after": "Recording them on a laptop, in sync" },
+      { "before": "Losing the good take", "after": "Every take kept forever" }
+    ],
+    "final_cta": {
+      "heading": "Your next rehearsal could sound different.",
+      "body": "Free for teams up to five. Nothing to lose but the first forty minutes of rehearsal."
+    }
+  },
+
+  "cta_text": {
+    "primary": "Download for Windows",
+    "primary_sub": "Free for teams up to 5",
+    "secondary": "Explore arrangements",
+    "secondary_sub": "No account needed",
+    "tertiary": "See pricing"
+  },
+
+  "navigation": [
+    { "label": "Features", "href": "#features" },
+    { "label": "Explore", "href": "#explore" },
+    { "label": "Pricing", "href": "#pricing" },
+    { "label": "FAQ", "href": "#faq" },
+    { "label": "Download", "href": "#download", "style": "primary" }
+  ],
+
+  "footer": {
+    "columns": [
+      { "title": "Product", "links": ["Features", "Explore", "Pricing", "Download", "Changelog"] },
+      { "title": "Resources", "links": ["Getting started", "Recording guide", "Sync calibration", "FAQ", "Support"] },
+      { "title": "Company", "links": ["About", "Contact", "Blog"] },
+      { "title": "Legal", "links": ["Privacy", "Terms", "Cookies"] }
+    ],
+    "tagline": "HarmonieMD — the rehearsal studio built for worship teams.",
+    "copyright": "© {{YEAR}} HarmonieMD. All rights reserved."
+  },
+
+  "ui_sections": [
+    { "order": 1,  "id": "nav",         "sticky": true },
+    { "order": 2,  "id": "hero",        "screenshot": "04-md-editor.png", "cta": "both" },
+    { "order": 3,  "id": "trust-bar" },
+    { "order": 4,  "id": "problem" },
+    { "order": 5,  "id": "solution-overview", "asset": "four-layer-waveform.svg" },
+    { "order": 6,  "id": "feature-choir-mode", "screenshot": "05-choir-mode.png", "layout": "image-right" },
+    { "order": 7,  "id": "feature-md-mode",    "screenshot": "04-md-editor.png",  "layout": "image-left", "cta": true },
+    { "order": 8,  "id": "feature-calibration","asset": "latency-loopback-diagram.svg", "layout": "image-right" },
+    { "order": 9,  "id": "feature-comping",    "screenshot": "TODO-take-stack.png", "layout": "image-left" },
+    { "order": 10, "id": "how-it-works" },
+    { "order": 11, "id": "explore", "screenshot": "01-explore-guest.png", "cta": true },
+    { "order": 12, "id": "comparison-table" },
+    { "order": 13, "id": "testimonials", "warning": "PLACEHOLDER ONLY — replace with real quotes or delete" },
+    { "order": 14, "id": "pricing", "screenshot": "07-team-plans.png" },
+    { "order": 15, "id": "faq", "cta": true },
+    { "order": 16, "id": "final-cta" },
+    { "order": 17, "id": "footer" }
+  ],
+
+  "pricing": {
+    "currency": "USD",
+    "billing_period": "month",
+    "note": "Member caps are enforced by a database trigger. Downgrading never removes existing members.",
+    "plans": [
+      { "id": "free", "name": "Free", "price": 0,  "members": 5,  "best_for": "Small teams getting started", "features": ["Full multi-track studio", "Recording & comping", "Offline playback", "Explore publishing"], "cta": "Download free", "highlight": false },
+      { "id": "pro",  "name": "Pro",  "price": 29, "members": 15, "best_for": "Growing worship teams",       "features": ["Everything in Free", "Up to 15 members"], "cta": "Upgrade to Pro",  "highlight": true },
+      { "id": "team", "name": "Team", "price": 49, "members": 30, "best_for": "Full choirs & large ministries", "features": ["Everything in Pro", "Up to 30 members"], "cta": "Upgrade to Team", "highlight": false }
+    ]
+  },
+
+  "faqs": [
+    { "q": "Do I need musical training to use it?", "a": "No. If you can move a volume slider, you can use Choir Mode." },
+    { "q": "Does my whole team need to pay?", "a": "No. One subscription covers your whole team. Members join free with your code." },
+    { "q": "Does it work offline?", "a": "Yes. Songs download to the device once and play without a connection. You only need internet to get new songs or share recordings." },
+    { "q": "What do I need to record?", "a": "A laptop and any microphone — including the built-in one. Run the one-time sync calibration first and takes will land in time. For best results use wired headphones; Bluetooth adds large and variable delay." },
+    { "q": "Can I use my audio interface?", "a": "Yes. Input and output devices are selectable in the app." },
+    { "q": "What if I re-record and the first take was better?", "a": "Every take is kept. Switch back whenever you like." },
+    { "q": "Is my music private?", "a": "Yes. Songs are private to your team by default. Only songs you explicitly publish appear on Explore." },
+    { "q": "Can people see our arrangements?", "a": "Only if you choose to publish them." },
+    { "q": "What happens if I go over my member limit?", "a": "You'll be prompted to upgrade. Existing members are never removed." },
+    { "q": "Is there a free plan?", "a": "Yes — up to 5 members, with full features." },
+    { "q": "Which platforms do you support?", "a": "Windows desktop today. {{UPDATE_BEFORE_PUBLISH}}" }
+  ],
+
+  "testimonials_placeholders": {
+    "WARNING": "FABRICATED. Do not publish. Replace with real permissioned quotes or remove the section entirely.",
+    "items": [
+      { "quote": "[PLACEHOLDER] We used to spend the first forty minutes of rehearsal teaching parts. Now we spend it worshipping.", "name": "[Name]", "role": "Music Director", "org": "[Church]", "location": "[City]" },
+      { "quote": "[PLACEHOLDER] I can finally hear my own line. I stopped guessing.", "name": "[Name]", "role": "Soprano", "org": "[Church]", "location": "[City]" },
+      { "quote": "[PLACEHOLDER] I recorded all six harmony parts for a new song in an evening, at my kitchen table.", "name": "[Name]", "role": "Worship Pastor", "org": "[Church]", "location": "[City]" }
+    ]
+  },
+
+  "seo": {
+    "title": "HarmonieMD — Rehearsal & Multi-Track Studio for Worship Teams",
+    "description": "Give every singer their own harmony part. Solo it, slow it down, loop it. Multi-track recording with automatic sync calibration, non-destructive takes, and offline playback. Free for teams up to 5.",
+    "og_title": "Walk into rehearsal already knowing your part.",
+    "og_description": "The rehearsal studio built for church choirs. Every harmony part on its own track — soloed, slowed, loopable. Free for teams up to 5.",
+    "og_image": "og-image-1200x630.png",
+    "twitter_card": "summary_large_image",
+    "keywords": ["choir rehearsal app", "worship team software", "harmony practice app", "SATB practice tracks", "multitrack recording for choirs", "church music director software", "vocal part trainer", "choir practice tracks", "worship setlist app"],
+    "schema_type": "SoftwareApplication"
+  },
+
+  "accessibility": {
+    "target": "WCAG 2.2 AA",
+    "requirements": [
+      "Verify muted text contrast on panel backgrounds before shipping",
+      "Full keyboard navigation with a visible 2px accent focus ring at 2px offset",
+      "Honour prefers-reduced-motion with static end states",
+      "Descriptive alt text on every image",
+      "Captions and transcripts on all video",
+      "One h1, semantic landmarks, logical heading order",
+      "Never encode meaning in colour alone — part colours always carry a text label"
+    ]
+  },
+
+  "image_prompts": {
+    "hero_background": "Abstract dark navy audio-technology background, deep near-black #0a0e17 base with a soft indigo #6d7cff radial glow emanating from top center, subtle horizontal waveform lines at very low opacity, faint teal #3ee0c8 accent light from the lower right, clean minimal composition with generous empty space in the center for product placement, premium software marketing aesthetic, cinematic soft lighting, ultra high resolution, no text, no logos --ar 16:9",
+    "four_layer_waveform": "Minimalist illustration of four parallel audio waveforms stacked vertically on a deep navy background, top waveform emerald green, second soft purple, third teal, fourth warm amber, each waveform a smooth mirrored envelope with a brighter core line, subtle glow around each, clean vector style, generous spacing between layers, premium audio software aesthetic, dark background #0a0e17, no text --ar 16:9",
+    "latency_diagram": "Clean technical illustration on deep navy background showing a laptop speaker on the left emitting a glowing indigo sound pulse that arcs through the air to a microphone on the right, the arc drawn as a soft luminous curve with small measurement tick marks along it, minimal line-art style with indigo #6d7cff and teal #3ee0c8 accents, premium technical diagram aesthetic, dark background, no text labels --ar 16:9",
+    "singer_at_home": "Candid documentary photograph of a young woman wearing over-ear headphones singing while looking at a laptop screen at a kitchen table, warm natural window light from the left, soft shallow depth of field, laptop screen glowing softly cool blue, cozy home interior slightly blurred in background, authentic and unposed, natural skin tones, editorial lifestyle photography, shot on 50mm f1.8 --ar 3:2",
+    "choir_rehearsal": "Documentary photograph of a small diverse church choir of eight people mid-rehearsal in a modern church hall, singers holding tablets and folders, warm afternoon light through tall windows, genuine expressions of concentration and joy, natural candid moment, shallow depth of field, editorial photojournalism style, warm color grading --ar 3:2",
+    "director_recording": "Photograph of a man in his late thirties at a desk with an open laptop, a USB condenser microphone on a boom arm, and closed-back headphones around his neck, home studio setting with acoustic panels softly out of focus behind him, moody low-key lighting with cool screen glow on his face, professional but homely, cinematic, shot on 35mm --ar 16:9",
+    "laptop_mockup": "Photorealistic modern 16-inch laptop with a dark aluminum body, floating at a very slight three-quarter angle, screen facing viewer and completely blank pure black ready for a screenshot composite, deep navy background with an indigo radial glow behind the device, soft studio key light from upper left, long soft shadow beneath, subtle reflection on the surface below, premium product photography, ultra sharp, no branding on the device --ar 16:9",
+    "tablet_mockup": "Photorealistic tablet in landscape orientation held at a slight angle, screen blank pure black ready for compositing, resting against a warm wooden surface, dark moody background with soft indigo rim light, shallow depth of field, premium product photography, no branding --ar 4:3",
+    "app_icon": "App icon design, rounded square, deep navy to indigo gradient background, centered symbol of three stacked audio waveform bars in emerald green, soft purple, and warm amber, arranged to suggest harmony and layering, minimal geometric vector style, subtle inner glow, premium software icon aesthetic, flat with slight depth, no text --ar 1:1",
+    "og_image": "Wide premium software marketing banner, deep near-black navy background with indigo radial glow, large empty area on the left third for headline text, on the right a floating dark laptop displaying an abstract multi-track audio waveform interface with green purple teal and amber colored tracks, soft cinematic lighting, long shadows, high-end SaaS aesthetic --ar 1200:630",
+    "feature_icons": "Set of nine minimal line icons on transparent background, 2px uniform stroke weight, rounded caps and joins, indigo color, subjects: audio waveform, vertical mixer fader, microphone, stacked layers, cloud with a download arrow, checkmark in a circle, globe, calendar with a music note, group of people. Consistent geometric style, 24x24 grid, clean vector --ar 1:1",
+    "section_divider": "Very subtle abstract horizontal band, deep navy, faint indigo waveform line running across the center dissolving into particles at both ends, extremely minimal, mostly empty dark space, premium software section divider, no text --ar 21:9",
+    "social_square": "Square social media graphic, deep navy background with indigo glow from the top, centered composition featuring four stacked colored audio waveforms in green purple teal amber, large empty space at the bottom third for text overlay, premium minimal design --ar 1:1",
+    "3d_hero": "Abstract 3D render of four translucent glass panels floating in layered parallax formation in dark space, each panel faintly tinted a different color — emerald, purple, teal, amber — edges catching indigo rim light, subtle depth of field, volumetric lighting, premium Apple keynote aesthetic, deep navy background, octane render quality --ar 16:9"
+  },
+
+  "content_warnings": {
+    "no_fabricated_metrics": "The product is pre-launch. Do not publish user counts, church counts, or song counts.",
+    "no_fake_testimonials": "Every testimonial in this file is a placeholder.",
+    "no_unshipped_platforms": "Only Windows desktop has shipped.",
+    "no_unverified_competitor_claims": "Competitive positioning targets categories of alternative, not asserted feature claims about named products. Verify before naming anyone.",
+    "screenshot_content": "Screenshots use seeded demo content — real UI, representative data. Never caption them as real customer data."
+  }
+}
