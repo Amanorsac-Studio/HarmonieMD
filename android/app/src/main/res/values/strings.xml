@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HarmonieMD</string>
+    <string name="title_activity_main">HarmonieMD</string>
+    <string name="package_name">com.harmoniemd.app</string>
+    <string name="custom_url_scheme">com.harmoniemd.app</string>
+</resources>

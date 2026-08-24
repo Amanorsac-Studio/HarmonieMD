@@ -26,6 +26,25 @@ release/
 supabase/.temp/
 supabase/.branches/
 
+# ── Capacitor / mobile ──
+# The android/ and ios/ project folders ARE committed (they hold real config
+# such as permissions and Info.plist), but their build output is not.
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/res/xml/config.xml
+ios/App/build/
+ios/App/Pods/
+ios/App/Podfile.lock
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+*.xcuserstate
+xcuserdata/
+DerivedData/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
