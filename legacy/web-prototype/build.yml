@@ -1,0 +1,188 @@
+name: Build apps
+
+# Builds every platform on GitHub's runners. macOS and Linux builds happen on
+# hosted runners, so no Mac hardware is needed locally — Apple requires macOS
+# to compile for macOS/iOS and this is how that requirement is satisfied.
+#
+# Trigger manually from the Actions tab, or push a version tag (e.g. v1.0.0)
+# to build everything and attach the artifacts to a GitHub Release.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  # ────────────────────────────────────────────────────────────────
+  windows:
+    name: Windows (installer + portable)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package with electron-builder
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HarmonieMD-windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+          if-no-files-found: error
+
+  # ────────────────────────────────────────────────────────────────
+  macos:
+    name: macOS (universal .dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Unsigned build. Signing/notarising needs a paid Apple Developer
+      # account; add CSC_LINK + CSC_KEY_PASSWORD secrets to enable it.
+      # Without signing, users must right-click → Open on first launch.
+      - name: Package with electron-builder
+        run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HarmonieMD-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+
+  # ────────────────────────────────────────────────────────────────
+  linux:
+    name: Linux (AppImage + deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Package with electron-builder
+        run: npx electron-builder --linux --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HarmonieMD-linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+
+  # ────────────────────────────────────────────────────────────────
+  android:
+    name: Android (debug APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run build
+      - name: Sync web build into the Android project
+        run: npx cap sync android
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      # Debug APK only — a Play Store release needs an upload keystore.
+      # Add KEYSTORE_BASE64 / KEYSTORE_PASSWORD secrets and switch to
+      # assembleRelease when you're ready to publish.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HarmonieMD-android
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  # ────────────────────────────────────────────────────────────────
+  ios:
+    name: iOS / iPadOS (unsigned .app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Sync web build into the Xcode project
+        run: npx cap sync ios
+      # Builds for the simulator, which needs no signing certificate.
+      # A device .ipa requires a paid Apple Developer account and
+      # provisioning profiles — see docs/BUILDING.md.
+      - name: Build for simulator
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Zip the .app
+        working-directory: ios/App/build/Build/Products/Debug-iphonesimulator
+        run: zip -r HarmonieMD-ios-simulator.zip App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HarmonieMD-ios-simulator
+          path: ios/App/build/Build/Products/Debug-iphonesimulator/*.zip
+          if-no-files-found: error
+
+  # ────────────────────────────────────────────────────────────────
+  release:
+    name: Attach to GitHub Release
+    needs: [windows, macos, linux, android, ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
+          draft: true
+          generate_release_notes: true
+          body: |
+            ## Downloads
+
+            | Platform | File |
+            |---|---|
+            | Windows | `.exe` installer, or the portable build |
+            | macOS | `.dmg` (universal — Intel and Apple Silicon) |
+            | Linux | `.AppImage` or `.deb` |
+            | Android | `.apk` (debug build) |
+            | iOS | simulator build only |
+
+            > **macOS:** this build is unsigned, so the first launch needs
+            > right-click → Open. Signing requires an Apple Developer account.
+            >
+            > **iOS:** installing on a physical device or shipping to the App
+            > Store requires a paid Apple Developer account.

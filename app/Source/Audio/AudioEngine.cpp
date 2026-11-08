@@ -1,0 +1,487 @@
+#include "AudioEngine.h"
+
+namespace hmd
+{
+AudioEngine::AudioEngine()
+{
+    writerThread.startThread();
+}
+
+AudioEngine::~AudioEngine()
+{
+    stopRecording();
+    devices.removeAudioCallback (this);
+    devices.closeAudioDevice();
+    writerThread.stopThread (2000);
+}
+
+juce::String AudioEngine::initialise (const juce::String& savedStateXml)
+{
+    std::unique_ptr<juce::XmlElement> state;
+    if (savedStateXml.isNotEmpty())
+        state = juce::parseXML (savedStateXml);
+
+    auto error = devices.initialise (1, 2, state.get(), true);
+    devices.addAudioCallback (this);
+    if (auto* d = devices.getCurrentAudioDevice())
+        currentRate = d->getCurrentSampleRate();
+    return error;
+}
+
+juce::String AudioEngine::saveState() const
+{
+    if (auto xml = devices.createStateXml())
+        return xml->toString();
+    return {};
+}
+
+bool AudioEngine::hasOutput() const
+{
+    auto* d = devices.getCurrentAudioDevice();
+    return d != nullptr && d->getActiveOutputChannels().countNumberOfSetBits() > 0;
+}
+
+bool AudioEngine::hasInput() const
+{
+    auto* d = devices.getCurrentAudioDevice();
+    return d != nullptr && d->getActiveInputChannels().countNumberOfSetBits() > 0;
+}
+
+juce::String AudioEngine::deviceDescription() const
+{
+    auto* d = devices.getCurrentAudioDevice();
+    if (d == nullptr)
+        return "No audio device";
+    return d->getName() + " · "_u + juce::String (d->getCurrentSampleRate() / 1000.0, 1) + " kHz · "_u
+         + juce::String (d->getCurrentBufferSizeSamples()) + " samples";
+}
+
+// ---------------------------------------------------------------------------
+// Tracks
+// ---------------------------------------------------------------------------
+std::vector<float> AudioEngine::computePeaks (const float* data, int numSamples, double rate)
+{
+    const int step = juce::jmax (1, (int) (rate / 100.0));
+    std::vector<float> peaks;
+    peaks.reserve ((size_t) (numSamples / step + 1));
+    for (int i = 0; i < numSamples; i += step)
+    {
+        float p = 0.0f;
+        for (int j = i; j < juce::jmin (numSamples, i + step); ++j)
+            p = juce::jmax (p, std::abs (data[j]));
+        peaks.push_back (p);
+    }
+    return peaks;
+}
+
+int AudioEngine::addTrack (const juce::String& name, const juce::AudioBuffer<float>& mono, double sourceRate,
+                           juce::Colour colour, juce::int64 offsetSamples, bool isTake, const juce::File& file)
+{
+    auto t = std::make_unique<Track>();
+    const double rate = currentRate.load();
+
+    if (std::abs (sourceRate - rate) > 1.0 && mono.getNumSamples() > 0)
+    {
+        const double ratio = sourceRate / rate;
+        const int outLen = (int) (mono.getNumSamples() / ratio);
+        t->data.setSize (1, outLen);
+        juce::LagrangeInterpolator interp;
+        interp.process (ratio, mono.getReadPointer (0), t->data.getWritePointer (0), outLen);
+    }
+    else
+    {
+        t->data.makeCopyOf (mono);
+    }
+
+    t->info.name = name;
+    t->info.colour = colour;
+    t->info.offset = offsetSamples;
+    t->info.length = t->data.getNumSamples();
+    t->info.isTake = isTake;
+    t->info.file = file;
+    t->info.peaks = computePeaks (t->data.getReadPointer (0), t->data.getNumSamples(), rate);
+
+    const juce::ScopedLock sl (lock);
+    tracks.push_back (std::move (t));
+    return (int) tracks.size() - 1;
+}
+
+void AudioEngine::clearTracks()
+{
+    std::vector<std::unique_ptr<Track>> old;
+    {
+        const juce::ScopedLock sl (lock);
+        old.swap (tracks);
+        loadedSessionKey = {};
+    }
+}
+
+int AudioEngine::numTracks() const
+{
+    const juce::ScopedLock sl (lock);
+    return (int) tracks.size();
+}
+
+AudioEngine::TrackInfo AudioEngine::trackInfo (int index) const
+{
+    const juce::ScopedLock sl (lock);
+    if (juce::isPositiveAndBelow (index, (int) tracks.size()))
+        return tracks[(size_t) index]->info;
+    return {};
+}
+
+void AudioEngine::setGain (int index, float gain)
+{
+    const juce::ScopedLock sl (lock);
+    if (juce::isPositiveAndBelow (index, (int) tracks.size()))
+        tracks[(size_t) index]->info.gain = gain;
+}
+
+void AudioEngine::setMute (int index, bool m)
+{
+    const juce::ScopedLock sl (lock);
+    if (juce::isPositiveAndBelow (index, (int) tracks.size()))
+        tracks[(size_t) index]->info.mute = m;
+}
+
+void AudioEngine::setSolo (int index, bool s)
+{
+    const juce::ScopedLock sl (lock);
+    if (juce::isPositiveAndBelow (index, (int) tracks.size()))
+        tracks[(size_t) index]->info.solo = s;
+}
+
+// ---------------------------------------------------------------------------
+// Transport
+// ---------------------------------------------------------------------------
+void AudioEngine::play()
+{
+    if (playing)
+        return;
+    const double rate = currentRate.load();
+    const auto beat = (juce::int64) (rate * 60.0 / juce::jmax (30.0, bpm.load()));
+    const auto countIn = clickOn.load() ? beat * beatsPerBarValue.load() * countInBars.load() : 0;
+    position = position.load() - countIn;
+    playing = true;
+}
+
+void AudioEngine::stop()
+{
+    playing = false;
+    if (position.load() < 0)
+        position = 0;
+    if (recording)
+        stopRecording();
+}
+
+void AudioEngine::setPositionSeconds (double seconds)
+{
+    position = (juce::int64) (juce::jmax (0.0, seconds) * currentRate.load());
+}
+
+double AudioEngine::positionSeconds() const
+{
+    return (double) position.load() / currentRate.load();
+}
+
+double AudioEngine::lengthSeconds() const
+{
+    const juce::ScopedLock sl (lock);
+    juce::int64 end = 0;
+    for (auto& t : tracks)
+        end = juce::jmax (end, t->info.offset + t->info.length);
+    return (double) end / currentRate.load();
+}
+
+void AudioEngine::setLoop (double startSeconds, double endSeconds)
+{
+    const double rate = currentRate.load();
+    loopStart = (juce::int64) (startSeconds * rate);
+    loopEnd = (juce::int64) (endSeconds * rate);
+    loopEnabled = endSeconds > startSeconds;
+}
+
+void AudioEngine::clearLoop() { loopEnabled = false; }
+
+std::pair<double, double> AudioEngine::loopRange() const
+{
+    const double rate = currentRate.load();
+    return { (double) loopStart.load() / rate, (double) loopEnd.load() / rate };
+}
+
+void AudioEngine::setClick (bool enabled, double newBpm, int newBeatsPerBar)
+{
+    clickOn = enabled;
+    bpm = juce::jlimit (30.0, 260.0, newBpm);
+    beatsPerBarValue = juce::jlimit (1, 12, newBeatsPerBar);
+}
+
+std::pair<int, int> AudioEngine::barBeat() const
+{
+    const double rate = currentRate.load();
+    const auto beatLen = rate * 60.0 / juce::jmax (30.0, bpm.load());
+    const auto beats = (juce::int64) std::floor ((double) juce::jmax ((juce::int64) 0, position.load()) / beatLen);
+    const int bpb = beatsPerBarValue.load();
+    return { (int) (beats / bpb) + 1, (int) (beats % bpb) + 1 };
+}
+
+// ---------------------------------------------------------------------------
+// Recording
+// ---------------------------------------------------------------------------
+bool AudioEngine::startRecording (const juce::File& destination, juce::String& error)
+{
+    if (! hasInput())
+    {
+        error = "No audio input is available. Choose an input in Settings > Audio.";
+        return false;
+    }
+
+    stopRecording();
+    destination.getParentDirectory().createDirectory();
+    destination.deleteFile();
+
+    std::unique_ptr<juce::OutputStream> stream (destination.createOutputStream());
+    if (stream == nullptr)
+    {
+        error = "Couldn't create the take file.";
+        return false;
+    }
+
+    juce::WavAudioFormat wav;
+    auto* writer = wav.createWriterFor (stream.get(), currentRate.load(), 1, 24, {}, 0);
+    if (writer == nullptr)
+    {
+        error = "Couldn't create a WAV writer.";
+        return false;
+    }
+    stream.release(); // the writer owns it now
+
+    {
+        const juce::ScopedLock sl (writerLock);
+        threadedWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (writer, writerThread, 32768);
+        recordFile = destination;
+        recordStartSample = juce::jmax ((juce::int64) 0, position.load());
+    }
+
+    recording = true;
+    if (! playing)
+        play();
+    return true;
+}
+
+void AudioEngine::stopRecording()
+{
+    if (! recording.exchange (false))
+        return;
+
+    juce::File finished;
+    juce::int64 start = 0;
+    {
+        const juce::ScopedLock sl (writerLock);
+        threadedWriter.reset();   // flushes and closes the file
+        finished = recordFile;
+        start = recordStartSample;
+    }
+
+    // Place the take where the player actually played it.
+    const auto latencySamples = (juce::int64) (latencyMs.load() * currentRate.load() / 1000.0);
+    const auto offset = start - latencySamples;
+
+    if (onTakeFinished)
+    {
+        auto cb = onTakeFinished;
+        juce::MessageManager::callAsync ([cb, finished, offset] { cb (finished, offset); });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Latency test
+// ---------------------------------------------------------------------------
+bool AudioEngine::startLatencyTest (std::function<void (latency::Result)> done)
+{
+    if (! hasInput() || ! hasOutput() || latencyActive)
+        return false;
+
+    const double rate = currentRate.load();
+    probe = latency::makeProbe (rate);
+    capture.setSize (1, (int) (rate * 1.0));
+    capture.clear();
+    captureWritePos = 0;
+    probeStart = (int) (rate * 0.1);
+    latencyDone = std::move (done);
+    stop();
+    latencyActive = true;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Audio thread
+// ---------------------------------------------------------------------------
+void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
+{
+    currentRate = device->getCurrentSampleRate();
+}
+
+void AudioEngine::audioDeviceStopped() {}
+
+void AudioEngine::renderTracks (float* const* outputs, int numOutputs, int start, int numSamples, juce::int64 pos)
+{
+    bool anySolo = false;
+    for (auto& t : tracks)
+        anySolo = anySolo || t->info.solo;
+
+    for (auto& t : tracks)
+    {
+        const auto& info = t->info;
+        if (info.mute || (anySolo && ! info.solo) || info.gain <= 0.0f)
+            continue;
+
+        const auto* src = t->data.getReadPointer (0);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const auto s = pos + i - info.offset;
+            if (s < 0 || s >= info.length)
+                continue;
+            const float v = src[s] * info.gain;
+            for (int ch = 0; ch < numOutputs; ++ch)
+                if (outputs[ch] != nullptr)
+                    outputs[ch][start + i] += v;
+        }
+    }
+}
+
+void AudioEngine::renderClick (float* const* outputs, int numOutputs, int start, int numSamples, juce::int64 pos)
+{
+    const double rate = currentRate.load();
+    const double beatLen = rate * 60.0 / juce::jmax (30.0, bpm.load());
+    const int bpb = beatsPerBarValue.load();
+    const int clickLen = (int) (rate * 0.03);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto p = pos + i;
+        // Position within the current beat, valid for negative (count-in) positions too.
+        const double beats = (double) p / beatLen;
+        const auto beatIndex = (juce::int64) std::floor (beats);
+        const auto into = (int) ((beats - (double) beatIndex) * beatLen);
+        if (into >= clickLen)
+            continue;
+
+        const bool accent = ((beatIndex % bpb) + bpb) % bpb == 0;
+        const double hz = accent ? 1600.0 : 1000.0;
+        const double env = std::exp (-(double) into / (rate * 0.008));
+        const float v = (float) (0.35 * env * std::sin (juce::MathConstants<double>::twoPi * hz * into / rate));
+        for (int ch = 0; ch < numOutputs; ++ch)
+            if (outputs[ch] != nullptr)
+                outputs[ch][start + i] += v;
+    }
+}
+
+void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, int numInputs,
+                                                    float* const* outputs, int numOutputs, int numSamples,
+                                                    const juce::AudioIODeviceCallbackContext&)
+{
+    for (int ch = 0; ch < numOutputs; ++ch)
+        if (outputs[ch] != nullptr)
+            juce::FloatVectorOperations::clear (outputs[ch], numSamples);
+
+    const float* in = (numInputs > 0 && inputs[0] != nullptr) ? inputs[0] : nullptr;
+
+    // Input meter
+    if (in != nullptr)
+    {
+        float peak = 0.0f;
+        for (int i = 0; i < numSamples; ++i)
+            peak = juce::jmax (peak, std::abs (in[i]));
+        inputPeak = juce::jmax (peak, inputPeak.load() * 0.85f);
+    }
+
+    // Latency test owns the device while it runs.
+    if (latencyActive)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const int idx = captureWritePos + i;
+            const int p = idx - probeStart;
+            if (juce::isPositiveAndBelow (p, probe.getNumSamples()))
+                for (int ch = 0; ch < numOutputs; ++ch)
+                    if (outputs[ch] != nullptr)
+                        outputs[ch][i] = probe.getSample (0, p);
+            if (in != nullptr && idx < capture.getNumSamples())
+                capture.setSample (0, idx, in[i]);
+        }
+        captureWritePos += numSamples;
+        if (captureWritePos >= capture.getNumSamples())
+        {
+            latencyActive = false;
+            auto done = latencyDone;
+            auto rec = capture;
+            auto pr = probe;
+            const int start = probeStart;
+            const double rate = currentRate.load();
+            juce::MessageManager::callAsync ([done, rec, pr, start, rate]
+            {
+                auto r = latency::detect (rec.getReadPointer (0), rec.getNumSamples(), pr, start, rate);
+                if (done) done (r);
+            });
+        }
+        return;
+    }
+
+    if (monitoring && in != nullptr)
+        for (int ch = 0; ch < numOutputs; ++ch)
+            if (outputs[ch] != nullptr)
+                juce::FloatVectorOperations::add (outputs[ch], in, numSamples);
+
+    if (! playing)
+        return;
+
+    const juce::ScopedTryLock sl (lock);
+    if (! sl.isLocked())
+        return;
+
+    int done = 0;
+    while (done < numSamples)
+    {
+        auto pos = position.load();
+        int chunk = numSamples - done;
+
+        if (loopEnabled && pos >= 0 && pos < loopEnd.load())
+            chunk = (int) juce::jmin ((juce::int64) chunk, loopEnd.load() - pos);
+
+        if (pos >= 0)
+            renderTracks (outputs, numOutputs, done, chunk, pos);
+        if (clickOn || pos < 0)
+            renderClick (outputs, numOutputs, done, chunk, pos);
+
+        if (recording && in != nullptr && pos >= 0)
+        {
+            const juce::ScopedTryLock wl (writerLock);
+            if (wl.isLocked() && threadedWriter != nullptr)
+            {
+                const float* chans[] = { in + done };
+                threadedWriter->write (chans, chunk);
+            }
+        }
+
+        pos += chunk;
+        if (loopEnabled && ! recording && pos >= loopEnd.load())
+            pos = loopStart.load();
+        position = pos;
+        done += chunk;
+    }
+
+    // Stop at the end unless recording (recording can run past the last track).
+    if (! recording && ! loopEnabled)
+    {
+        juce::int64 end = 0;
+        for (auto& t : tracks)
+            end = juce::jmax (end, t->info.offset + t->info.length);
+        if (end > 0 && position.load() >= end)
+        {
+            playing = false;
+            position = 0;
+        }
+    }
+}
+} // namespace hmd
