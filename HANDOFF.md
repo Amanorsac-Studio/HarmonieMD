@@ -2,6 +2,32 @@
 
 _Last updated: 2026-11-08_
 
+## Scope change (2026-11-08): read this first
+HarmonieMD is growing from a rehearsal and recording app into a **church team
+management app** (similar in scope to Planning Center Services), and the final
+app will be built natively in **JUCE (C++)**, not as HTML/web.
+
+- **New core:** service plans, teams, scheduling volunteers, people, songs,
+  messages, templates, reports, and a service-day run view for leaders.
+  Volunteers get a mobile app with Home, Schedule, Rehearse, Inbox and Me
+  tabs, plus a tablet chart reader.
+- **The original idea stays** as the **Studio** section: multitrack
+  recording, part practice and MD mode. It shares song and setlist data with
+  Rehearse, so recorded stems become practice mixes for volunteers.
+- **Out of scope for now:** giving, public registrations, family check-in.
+- **Visual direction:** warm white `#F7F6F2`, ink `#202724`, evergreen
+  `#204C3B`. Amber means pending, muted red means declined or conflict, and a
+  dashed outline means an open position. Every status also has a text label.
+  Dark surfaces are only for the run view, MD mode and the chart reader.
+- **Mockups:** HTML mockups of all pages (leader desktop, volunteer
+  mobile/tablet, Studio) for review only. They all use one example service:
+  Sunday Gathering, Nov 15. Link: https://claude.ai/artifact/SEdFdS3Tzv7STBAwMQsnhE
+- **Existing React/Electron code** (described below) is now a reference for
+  the audio and latency work, not the product codebase. Nothing in the JUCE
+  app has been scaffolded yet.
+
+The sections below describe the repo as it was before this change.
+
 ## Status
 An earlier handoff said "no app code exists, research stage only." **That is
 out of date.** This repo has a working app (about 7,800 lines in `src/`)
