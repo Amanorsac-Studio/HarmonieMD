@@ -166,22 +166,24 @@ export async function setClipFade(songId, trackKey, clipId, fadeIn, fadeOut) {
   if (isPersisted(clip.id)) await supabase.from('audio_clips').update({ fade_in: fi, fade_out: fo }).eq('id', clip.id)
 }
 
-// ── MUTE (session-level, per clip) ──
-export function toggleClipMute(songId, trackKey, clipId) {
+// ── MUTE (per clip, saved with the clip) ──
+export async function toggleClipMute(songId, trackKey, clipId) {
   const store = useStore.getState()
   const track = store.getSongAudio(songId).tracks[trackKey]
   const clip = track.clips.find(c => c.id === clipId)
   if (!clip) return
   commit(songId, trackKey, [...track.clips.filter(c => c.id !== clipId), { ...clip, muted: !clip.muted }])
+  if (isPersisted(clip.id)) await supabase.from('audio_clips').update({ muted: !clip.muted }).eq('id', clip.id)
 }
 
 // ── LOCK (protects a clip from move/trim/split/delete until unlocked) ──
-export function toggleClipLock(songId, trackKey, clipId) {
+export async function toggleClipLock(songId, trackKey, clipId) {
   const store = useStore.getState()
   const track = store.getSongAudio(songId).tracks[trackKey]
   const clip = track.clips.find(c => c.id === clipId)
   if (!clip) return
   commit(songId, trackKey, [...track.clips.filter(c => c.id !== clipId), { ...clip, locked: !clip.locked }])
+  if (isPersisted(clip.id)) await supabase.from('audio_clips').update({ locked: !clip.locked }).eq('id', clip.id)
 }
 
 // ── NORMALIZE: scale the clip's used region to peak at 0.98 ──

@@ -34,7 +34,7 @@
   --accent2-lo:#16b8a0;
 
   /* ── Track/part colors (kept, slightly enriched) ── */
-  --song:#22c55e;--soprano:#a78bfa;--alto:#2dd4bf;--tenor:#fbbf24;
+  --song:#22c55e;--soprano:#a78bfa;--alto:#2dd4bf;--tenor:#fbbf24;--bass:#fb923c;
 
   /* ── Status ── */
   --red:#ff6b6b;--yellow:#fbbf24;--green:#3ee089;
@@ -272,7 +272,9 @@ button,input,textarea,select{font-family:inherit}
 .yt-input:focus{outline:none;border-color:var(--accent)}
 
 /* ── CHOIR ── */
-.choir-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.choir-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media (max-width:900px){.choir-grid{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:560px){.choir-grid{grid-template-columns:repeat(2,1fr)}}
 .fcard{background:linear-gradient(180deg,var(--panel),var(--surface));border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 10px 13px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:var(--shadow-sm);transition:all .15s}
 .fcard.fc-solo{border-color:var(--accent);box-shadow:var(--shadow-glow)}
 .fcard.fc-mute{opacity:.4}

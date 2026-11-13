@@ -14,6 +14,7 @@ const TRACK_GROUPS = [
   { label: 'Soprano', color: 'var(--soprano)', keys: ['soprano_l', 'soprano_r'] },
   { label: 'Alto', color: 'var(--alto)', keys: ['alto_l', 'alto_r'] },
   { label: 'Tenor', color: 'var(--tenor)', keys: ['tenor_l', 'tenor_r'] },
+  { label: 'Bass', color: 'var(--bass)', keys: ['bass_l', 'bass_r'] },
 ]
 
 export default function MDMode() {

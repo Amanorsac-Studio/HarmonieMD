@@ -8,13 +8,14 @@ import {
   IconCheck, IconMusic, IconRefresh, IconSliders,
 } from './Icons'
 
-const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor']
+const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor', 'bass']
 // Compact per-part strips shown below the main timeline — song is already
 // the main timeline above, so just the harmony parts here.
 const PART_STRIPS = [
   ['soprano_l', 'Soprano', '#a78bfa'],
   ['alto_l', 'Alto', '#2dd4bf'],
   ['tenor_l', 'Tenor', '#fbbf24'],
+  ['bass_l', 'Bass', '#fb923c'],
 ]
 
 function PartStrip({ songId, trackKey, label, color }) {

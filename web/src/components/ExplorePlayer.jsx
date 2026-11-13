@@ -8,7 +8,7 @@ import {
   IconStar, IconUsers, IconRefresh,
 } from './Icons'
 
-const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor']
+const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor', 'bass']
 
 function StarRating({ value, count, mine, onRate, disabled }) {
   const [hover, setHover] = useState(0)

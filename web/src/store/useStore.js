@@ -7,7 +7,7 @@ function genJoinCode(name) {
   return `${prefix}-${rand}`
 }
 
-const TRACK_KEYS = ['song', 'soprano_l', 'soprano_r', 'alto_l', 'alto_r', 'tenor_l', 'tenor_r']
+const TRACK_KEYS = ['song', 'soprano_l', 'soprano_r', 'alto_l', 'alto_r', 'tenor_l', 'tenor_r', 'bass_l', 'bass_r']
 
 const TRACK_META = {
   song:      { color: '#10b981', label: 'Song' },
@@ -17,6 +17,8 @@ const TRACK_META = {
   alto_r:    { color: '#5eead4', label: 'Alto 2' },
   tenor_l:   { color: '#fbbf24', label: 'Tenor 1' },
   tenor_r:   { color: '#fde68a', label: 'Tenor 2' },
+  bass_l:    { color: '#fb923c', label: 'Bass 1' },
+  bass_r:    { color: '#fdba74', label: 'Bass 2' },
 }
 
 const CHOIR_META = {
@@ -24,6 +26,7 @@ const CHOIR_META = {
   soprano: { color: '#a78bfa', label: 'Soprano' },
   alto:    { color: '#2dd4bf', label: 'Alto' },
   tenor:   { color: '#fbbf24', label: 'Tenor' },
+  bass:    { color: '#fb923c', label: 'Bass' },
 }
 
 function freshTracks() {
@@ -50,7 +53,7 @@ function freshSongAudio() {
     waveData: {}, // per-track full-resolution waveform, derived from clips
     loaded: false,
     loading: false,
-    panAngles: { song: 0, soprano_l: -63, soprano_r: 63, alto_l: -45, alto_r: 45, tenor_l: -54, tenor_r: 54 },
+    panAngles: { song: 0, soprano_l: -63, soprano_r: 63, alto_l: -45, alto_r: 45, tenor_l: -54, tenor_r: 54, bass_l: -36, bass_r: 36 },
   }
 }
 

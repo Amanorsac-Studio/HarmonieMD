@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store/useStore'
-import { doSeek, drawMainTimeline } from '../audio/engine'
+import { doSeek, drawMainTimeline, setSpeedLive } from '../audio/engine'
 
 function fmtTime(s) {
   const m = Math.floor(s / 60), sec = Math.floor(s % 60), ms = Math.floor((s % 1) * 10)
@@ -17,8 +17,18 @@ export default function Timeline({ songId }) {
     isPlaying, isPaused, isLooping, speed,
     loopStart, loopEnd, songDuration, playheadPos,
     setSpeed, setLoopStart, setLoopEnd,
-    getSongAudio,
+    getSongAudio, recording,
   } = useStore()
+
+  // Speed changes apply immediately, even mid-song: the engine re-anchors
+  // the transport first so the playhead and any take placement stay exact.
+  // Recording always runs at 1x, so the slider is locked while a take runs.
+  const isRecording = Object.values(recording || {}).some(Boolean)
+  function changeSpeed(v) {
+    if (isRecording) return
+    setSpeedLive(v)
+    setSpeed(v)
+  }
 
   const songAudio = getSongAudio(songId)
   const dur = songDuration || 60
@@ -77,13 +87,14 @@ export default function Timeline({ songId }) {
       <div className="speed-row">
         <span className="speed-label">Speed</span>
         <input type="range" className="speed-slider" min="0.5" max="1.5" step="0.05" value={speed}
-          onChange={e => setSpeed(parseFloat(e.target.value))} />
+          disabled={isRecording} title={isRecording ? 'Speed is fixed at 1× while recording' : 'Practice speed'}
+          onChange={e => changeSpeed(parseFloat(e.target.value))} />
         <span className="speed-val">{spdStr}</span>
       </div>
       <div className="speed-marks">
         {[0.5, 0.75, 1, 1.25, 1.5].map(v => (
           <span key={v} className={`speed-mark${Math.abs(speed - v) < 0.01 ? ' speed-mark-on' : ''}`}
-            onClick={() => setSpeed(v)}>{v === 1 ? '1×' : v.toFixed(2) + '×'}</span>
+            onClick={() => changeSpeed(v)}>{v === 1 ? '1×' : v.toFixed(2) + '×'}</span>
         ))}
       </div>
 

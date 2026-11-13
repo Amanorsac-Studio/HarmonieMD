@@ -30,6 +30,8 @@ const LANES = [
   { key: 'alto_r',    label: 'Alto 2',    color: '#5eead4' },
   { key: 'tenor_l',   label: 'Tenor 1',   color: '#fbbf24' },
   { key: 'tenor_r',   label: 'Tenor 2',   color: '#fde68a' },
+  { key: 'bass_l',    label: 'Bass 1',    color: '#fb923c' },
+  { key: 'bass_r',    label: 'Bass 2',    color: '#fdba74' },
 ]
 
 const LANE_H = 72

@@ -25,8 +25,20 @@ import { CaptureEngine, ArmedMonitor } from './capture/CaptureEngine'
 import { measureRoundTripLatency } from './capture/LatencyCalibrator'
 import {
   attachReverb, setReverbWet, teardownPlayback, scheduleTrackClips,
-  getAllLiveNodes, setTrackVolumeLive, setTrackPanLive, setTrackMuteSoloLive, setPlaybackRateLive,
+  getAllLiveNodes, setTrackVolumeLive, setTrackPanLive, setTrackMuteSoloLive, setPlaybackRateLive, setTrackEqLive,
 } from './playback/PlaybackEngine'
+
+// Track key -> its Choir Mode channel's EQ settings ("alto_l" -> choir.alto).
+function eqFor(songAudio, trackKey) {
+  const ch = songAudio.choir?.[trackKey === 'song' ? 'song' : trackKey.split('_')[0]]
+  return ch ? { bass: ch.bass || 0, mid: ch.mid || 0, treble: ch.treble || 0 } : null
+}
+
+/** Live EQ change from a Choir Mode knob: applies to both of the part's tracks. */
+export function setChannelEqLive(trackKeys, band, db) {
+  if (!audioCtx) return
+  trackKeys.forEach(k => setTrackEqLive(k, band, db, audioCtx))
+}
 
 // Small scheduling lookahead so every source starts exactly on its shared
 // anchor rather than "next quantum, whenever that is".
@@ -159,6 +171,7 @@ export async function ensureSongLoaded(songId) {
           active: row.is_active !== false,
         })
         restored.offset = Number(row.clip_offset) || 0
+        applyRowEdits(restored, row)
         loadedClips.push(restored)
       } catch (e) { console.warn('Failed to decode clip', row.id, e) }
     }
@@ -270,6 +283,7 @@ export async function refreshSongFromCloud(songId) {
         active: row.is_active !== false,
       })
       clip.offset = Number(row.clip_offset) || 0
+      applyRowEdits(clip, row)
       const cur = useStore.getState().getSongAudio(songId).tracks[row.track_key]?.clips || []
       useStore.getState().setTrackClips(songId, row.track_key, [...cur, clip].sort((a, b) => a.startTime - b.startTime))
       changed = true
@@ -332,7 +346,7 @@ export async function playAllTracks(songId, startOffset) {
     const t0 = ctx.currentTime + SCHEDULE_LOOKAHEAD
     for (const [key, track] of Object.entries(tracks)) {
       if (!track.clips || track.clips.length === 0 || track.muted || (hasSolo && !track.solo)) continue
-      scheduleTrackClips(ctx, key, { ...track, isMainSong: key === 'song' }, offset, speed, pitchShift, panAngles[key], reverb, t0)
+      scheduleTrackClips(ctx, key, { ...track, isMainSong: key === 'song', eq: eqFor(songAudio, key) }, offset, speed, pitchShift, panAngles[key], reverb, t0)
     }
 
     state.setPlayStart(t0, offset)
@@ -364,7 +378,7 @@ export function doSeek(songId, seekTo) {
     const t0 = ctx.currentTime + SCHEDULE_LOOKAHEAD
     for (const [key, track] of Object.entries(songAudio.tracks)) {
       if (!track.clips || track.clips.length === 0 || track.muted || (hasSolo && !track.solo)) continue
-      scheduleTrackClips(ctx, key, { ...track, isMainSong: key === 'song' }, clamped, state.speed, state.pitchShift, panAngles[key], reverb, t0)
+      scheduleTrackClips(ctx, key, { ...track, isMainSong: key === 'song', eq: eqFor(songAudio, key) }, clamped, state.speed, state.pitchShift, panAngles[key], reverb, t0)
     }
     state.setPlayStart(t0, clamped)
     startPlayheadTimer(songId, clamped, ls, le)
@@ -472,6 +486,30 @@ async function decodeFile(file) {
   return ctx.decodeAudioData(ab)
 }
 
+// Per-clip edit state saved alongside each clip (migration 007). Reading it
+// back means gain, fades, mute and lock survive a reload and show up on every
+// device; older rows without the columns just get the defaults.
+function applyRowEdits(clip, row) {
+  if (row.gain != null) clip.gain = Number(row.gain)
+  if (row.fade_in != null) clip.fade_in = Number(row.fade_in)
+  if (row.fade_out != null) clip.fade_out = Number(row.fade_out)
+  if (row.muted != null) clip.muted = !!row.muted
+  if (row.locked != null) clip.locked = !!row.locked
+  return clip
+}
+
+function editColumns(clip) {
+  return {
+    gain: clip.gain ?? 1,
+    fade_in: clip.fade_in || 0,
+    fade_out: clip.fade_out || 0,
+    muted: !!clip.muted,
+    locked: !!clip.locked,
+  }
+}
+
+const EDIT_COLUMNS_RE = /gain|fade_in|fade_out|muted|locked/i
+
 export async function uploadClipToStorage(songId, trackKey, file, startTime, duration, peaks, meta = {}) {
   if (!songId) return null
   const ext = file.name.split('.').pop() || 'wav'
@@ -495,8 +533,14 @@ export async function uploadClipToStorage(songId, trackKey, file, startTime, dur
     is_active: meta.active !== false,
     clip_offset: meta.offset ?? 0,
   }
+  const withEdits = { ...withTakes, ...(meta.edits || {}) }
 
-  let { data: row, error: dbErr } = await supabase.from('audio_clips').insert(withTakes).select().single()
+  let { data: row, error: dbErr } = await supabase.from('audio_clips').insert(withEdits).select().single()
+
+  // Edit-state columns (migration 007) not there yet: save without them.
+  if (dbErr && meta.edits && EDIT_COLUMNS_RE.test(dbErr.message || '')) {
+    ;({ data: row, error: dbErr } = await supabase.from('audio_clips').insert(withTakes).select().single())
+  }
 
   // If the takes migration hasn't been run yet, don't lose the recording over
   // it — save the audio without the take columns. Comping still works fully on
@@ -886,7 +930,7 @@ export async function saveSongToCloud(songId) {
           const row = await uploadClipToStorage(
             songId, trackKey, file, clip.startTime, clip.duration,
             clip.peaks || ensureClipPeaks(clip),
-            { takeNumber: clip.takeNumber, active: clip.active, offset: clip.offset }
+            { takeNumber: clip.takeNumber, active: clip.active, offset: clip.offset, edits: editColumns(clip) }
           )
           if (!row) { failed++; continue }
           const latest = useStore.getState().getSongAudio(songId).tracks[trackKey]
@@ -911,6 +955,8 @@ export async function saveSongToCloud(songId) {
           const { error: metaErr } = await supabase.from('audio_clips')
             .update({ is_active: clip.active !== false, take_number: clip.takeNumber ?? 1 })
             .eq('id', clip.id)
+          // Keep edits in step too; ignore if migration 007 hasn't been run.
+          await supabase.from('audio_clips').update(editColumns(clip)).eq('id', clip.id).then(() => {}, () => {})
           // Old schema: stop trying rather than erroring once per clip. The
           // audio is already saved; only shared comping is unavailable.
           if (metaErr && /take_number|is_active|schema cache/i.test(metaErr.message || '')) {

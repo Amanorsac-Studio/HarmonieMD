@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
-import { applyMuteSoloLive, setTrackVolLive } from '../audio/engine'
+import { applyMuteSoloLive, setTrackVolLive, setChannelEqLive } from '../audio/engine'
 
 const TRACK_MAP = {
   song: ['song'],
   soprano: ['soprano_l', 'soprano_r'],
   alto: ['alto_l', 'alto_r'],
   tenor: ['tenor_l', 'tenor_r'],
+  bass: ['bass_l', 'bass_r'],
 }
 
 export default function FaderCard({ songId, choirKey }) {
@@ -84,7 +85,11 @@ export default function FaderCard({ songId, choirKey }) {
             <div key={band} className="eq-row">
               <div className="eqlbl">{lbl}</div>
               <input type="range" min="-12" max="12" step="1" value={c[band]}
-                onChange={e => updateSongChoir(songId, choirKey, { [band]: parseInt(e.target.value) })} />
+                onChange={e => {
+                  const db = parseInt(e.target.value)
+                  updateSongChoir(songId, choirKey, { [band]: db })
+                  setChannelEqLive(TRACK_MAP[choirKey] || [], band, db)
+                }} />
               <div className="eqnum">{c[band] > 0 ? '+' : ''}{c[band]}</div>
             </div>
           ))}

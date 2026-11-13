@@ -50,6 +50,8 @@ const UPLOAD_TRACKS = [
   ['alto_r',    'Alto 2'],
   ['tenor_l',   'Tenor 1'],
   ['tenor_r',   'Tenor 2'],
+  ['bass_l',    'Bass 1'],
+  ['bass_r',    'Bass 2'],
 ]
 
 export default function SongLibrary() {

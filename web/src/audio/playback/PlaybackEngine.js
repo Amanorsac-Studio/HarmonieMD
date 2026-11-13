@@ -80,7 +80,14 @@ export function scheduleTrackClips(ctx, trackId, track, fromPosition, speed, pit
     const panner = ctx.createStereoPanner()
     panner.pan.value = (panAngle || 0) / 90
 
-    source.connect(gain); gain.connect(panner); panner.connect(ctx.destination)
+    // Three-band EQ from the part's Choir Mode knobs (dB, ±12).
+    const eq = track.eq || {}
+    const low = ctx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 250; low.gain.value = eq.bass || 0
+    const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 0.9; mid.gain.value = eq.mid || 0
+    const high = ctx.createBiquadFilter(); high.type = 'highshelf'; high.frequency.value = 4000; high.gain.value = eq.treble || 0
+
+    source.connect(low); low.connect(mid); mid.connect(high); high.connect(gain)
+    gain.connect(panner); panner.connect(ctx.destination)
     if (!track.isMainSong && reverb) {
       const send = ctx.createGain(); send.gain.value = 0.8
       gain.connect(send); send.connect(reverb.input)
@@ -131,7 +138,7 @@ export function scheduleTrackClips(ctx, trackId, track, fromPosition, speed, pit
       console.warn('PlaybackEngine: skipped clip with invalid start', e)
       continue
     }
-    nodeList.push({ source, gain, panner, clipId: clip.id, baseVol })
+    nodeList.push({ source, gain, panner, eq: { bass: low, mid, treble: high }, clipId: clip.id, baseVol })
   }
   liveNodes[trackId] = nodeList
 }
@@ -145,6 +152,9 @@ export function setTrackPanLive(trackId, angle) {
 }
 export function setTrackMuteSoloLive(trackId, silenced, vol, ctx) {
   ;(liveNodes[trackId] || []).forEach(n => n.gain.gain.setTargetAtTime(silenced ? 0 : vol, ctx.currentTime, 0.02))
+}
+export function setTrackEqLive(trackId, band, db, ctx) {
+  ;(liveNodes[trackId] || []).forEach(n => n.eq?.[band]?.gain.setTargetAtTime(db, ctx.currentTime, 0.02))
 }
 export function setPlaybackRateLive(trackId, rate, ctx) {
   ;(liveNodes[trackId] || []).forEach(n => n.source.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.02))
