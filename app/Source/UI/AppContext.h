@@ -2,6 +2,7 @@
 
 #include "../Model/Store.h"
 #include "../Audio/AudioEngine.h"
+#include "../Cloud/CloudStore.h"
 
 namespace hmd
 {
@@ -14,8 +15,13 @@ enum class Route
     // Studio
     StudioRecord, StudioParts, StudioMD,
     // Volunteer
-    VHome, VSchedule, VAssignment, VAvailability, VRehearse, VInbox, VMe, VChartReader
+    VHome, VSchedule, VAssignment, VAvailability, VRehearse, VInbox, VMe, VChartReader,
+    // Worship team (shared with the web app through Supabase)
+    SignIn, Setlists, Setlist, TeamSongs, Explore, CloudStudio
 };
+
+/** Routes of the worship-team app. Everything else is the older local planner. */
+inline bool isCloudRoute (Route r) { return r >= Route::SignIn; }
 
 struct Nav
 {
@@ -28,10 +34,11 @@ struct Nav
 class AppContext
 {
 public:
-    AppContext (Store& s, AudioEngine& a) : store (s), audio (a) {}
+    AppContext (Store& s, AudioEngine& a, cloud::CloudStore& cl) : store (s), audio (a), cloud (cl) {}
 
     Store& store;
     AudioEngine& audio;
+    cloud::CloudStore& cloud;
     Date today = Date::today();
     bool volunteerMode = false;
     juce::String campus;                     // empty = all campuses

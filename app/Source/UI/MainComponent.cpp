@@ -12,6 +12,7 @@ namespace
         if (r == Route::TeamWorkspace) return Route::Teams;
         if (r == Route::PersonProfile) return Route::People;
         if (r == Route::SongDetail)    return Route::Songs;
+        if (r == Route::Setlist)       return Route::Setlists;
         return r;
     }
 
@@ -24,7 +25,7 @@ namespace
 
     bool isVolunteerRoute (Route r)
     {
-        return r >= Route::VHome;
+        return r >= Route::VHome && r <= Route::VChartReader;
     }
 } // namespace
 
@@ -40,13 +41,15 @@ void Sidebar::paint (juce::Graphics& g)
 
 void Sidebar::render (Canvas& c)
 {
+    // Worship-team navigation. The older planner pages are still in the code but not listed.
     const int w = c.width();
+    auto& cloud = ctx.cloud;
     c.icon (Icon::Logo, { 22.0f, 22.0f, 28.0f, 28.0f }, juce::Colours::white, 1.6f);
     c.text ("HARMONIEMD", { 58, 20, w - 60, 32 }, sans (15.0f, Weight::Bold), juce::Colours::white);
-    c.hit ({ 14, 16, w - 28, 40 }, "Today", [this] { ctx.go (Route::Today); }, true, 8.0f);
+    c.hit ({ 14, 16, w - 28, 40 }, "Setlists", [this] { ctx.go (cloud::CloudStore::State::Ready == ctx.cloud.state() ? Route::Setlists : Route::Explore); }, true, 8.0f);
 
     int y = 72;
-    auto item = [&] (Route r, Icon ic, const juce::String& label)
+    auto item = [&] (Route r, Icon ic, const juce::String& label, int index = -1)
     {
         Rectangle<int> row (14, y, w - 28, 42);
         const bool on = sidebarGroup (active) == r;
@@ -56,43 +59,49 @@ void Sidebar::render (Canvas& c)
             c.fill (row.toFloat(), juce::Colours::white.withAlpha (0.07f), 8.0f);
         c.icon (ic, { (float) row.getX() + 12.0f, (float) row.getCentreY() - 10.0f, 20.0f, 20.0f }, on ? juce::Colours::white : onGreen, 1.8f);
         c.text (label, row.withTrimmedLeft (44), sans (16.0f, on ? Weight::Semibold : Weight::Regular), on ? juce::Colours::white : onGreen);
-        c.hit (row, label, [this, r] { ctx.go (r); }, true, 8.0f);
+        c.hit (row, label, [this, r, index] { ctx.go (r, {}, index); }, true, 8.0f);
         y += 44;
     };
 
-    item (Route::Today, Icon::Home, "Today");
-    item (Route::Plans, Icon::Plans, "Plans");
-    item (Route::Calendar, Icon::Calendar, "Calendar");
-    item (Route::Scheduling, Icon::Grid, "Scheduling");
-    item (Route::Teams, Icon::Teams, "Teams");
-    item (Route::People, Icon::Person, "People");
-    item (Route::Songs, Icon::Music, "Songs");
-    item (Route::Messages, Icon::Message, "Messages");
+    const bool member = cloud.state() == cloud::CloudStore::State::Ready;
+    if (member)
+    {
+        if (cloud.team().name.isNotEmpty())
+        {
+            c.text (cloud.team().name.toUpperCase(), { 26, y, w - 40, 18 }, sans (12.0f, Weight::Bold), juce::Colour (0xFFB9D3C6));
+            y += 24;
+        }
+        item (Route::Setlists, Icon::Plans, "Setlists");
+        item (Route::TeamSongs, Icon::Music, "Songs");
+        y += 10;
+    }
+    item (Route::Explore, Icon::Search, "Explore");
 
-    y += 14;
-    c.text ("STUDIO", { 26, y, w - 40, 18 }, sans (12.0f, Weight::Bold), juce::Colour (0xFFB9D3C6));
-    y += 24;
-    item (Route::StudioRecord, Icon::Mic, "Record");
-    item (Route::StudioParts, Icon::Sliders, "Part practice");
-    item (Route::StudioMD, Icon::PlayCircle, "MD mode");
-
-    y = juce::jmax (y + 16, c.height() - 44 * 3 - 84);
-    item (Route::Templates, Icon::Template, "Templates");
-    item (Route::Reports, Icon::Chart, "Reports");
-    item (Route::Settings, Icon::Gear, "Settings");
+    y = juce::jmax (y + 16, c.height() - 44 - 84);
+    item (Route::Settings, Icon::Gear, "Audio settings", 2);
 
     const int fy = c.height() - 70;
     c.hline (fy, 20, w - 20, juce::Colours::white.withAlpha (0.16f));
-    if (auto* me = ctx.mePerson())
+    if (cloud.signedIn())
     {
-        c.avatar ({ 22.0f, (float) fy + 16.0f, 36.0f, 36.0f }, me->initials(), bg, green);
-        c.text (me->name, { 68, fy + 14, w - 80, 20 }, sans (15.0f, Weight::Semibold), juce::Colours::white);
-        c.text ("Switch to volunteer view", { 68, fy + 34, w - 80, 18 }, sans (13.0f), juce::Colour (0xFFC9DDD3));
-        c.hit ({ 14, fy + 8, w - 28, 54 }, "Switch to volunteer view", [this]
+        const auto* me = cloud.me();
+        const auto name = me != nullptr && me->name.isNotEmpty() ? me->name : cloud.email();
+        const auto initials = me != nullptr && me->initials.isNotEmpty() ? me->initials : name.substring (0, 1).toUpperCase();
+        c.avatar ({ 22.0f, (float) fy + 16.0f, 36.0f, 36.0f }, initials, bg, green);
+        c.text (name, { 68, fy + 14, w - 80, 20 }, sans (15.0f, Weight::Semibold), juce::Colours::white);
+        c.text (me != nullptr ? me->roleLabel() : juce::String ("Signed in"), { 68, fy + 34, w - 80, 18 }, sans (13.0f), juce::Colour (0xFFC9DDD3));
+        c.hit ({ 14, fy + 8, w - 28, 54 }, name + " menu", [this]
         {
-            ctx.volunteerMode = true;
-            ctx.go (Route::VHome);
+            choose ({ "Refresh", "Sign out" }, [this] (int i)
+            {
+                if (i == 0) ctx.cloud.reload ([this] (juce::String e) { if (e.isNotEmpty()) ctx.say (e); });
+                if (i == 1) { ctx.cloud.signOut(); ctx.go (Route::SignIn); }
+            });
         }, true, 8.0f);
+    }
+    else
+    {
+        c.button ({ 22, fy + 14, w - 44, 42 }, "Sign in", BtnStyle::DarkPrimary, [this] { ctx.go (Route::SignIn); });
     }
 }
 
@@ -262,7 +271,7 @@ void TopBar::render (Canvas& c)
 // ---------------------------------------------------------------------------
 // MainComponent
 // ---------------------------------------------------------------------------
-MainComponent::MainComponent (Store& store, AudioEngine& audio) : ctx (store, audio)
+MainComponent::MainComponent (Store& store, AudioEngine& audio, cloud::CloudStore& cloudStore) : ctx (store, audio, cloudStore)
 {
     ctx.navigate = [this] (Nav n) { navigate (n); };
     ctx.back = [this] { goBack(); };
@@ -280,12 +289,10 @@ MainComponent::MainComponent (Store& store, AudioEngine& audio) : ctx (store, au
     searchResults.onChosen = [this] { topBar.search.clear(); updateSearch(); };
 
     store.addChangeListener (this);
+    cloudStore.addChangeListener (this);
     setWantsKeyboardFocus (true);
 
-    if (store.data().people.isEmpty())
-        navigate ({ Route::Welcome , {} }, false);
-    else
-        navigate ({ ctx.isLeader() ? Route::Today : Route::VHome , {} }, false);
+    navigate ({ cloudStore.signedIn() ? Route::Setlists : Route::SignIn, {} }, false);
 
     startTimerHz (4);
 }
@@ -293,6 +300,7 @@ MainComponent::MainComponent (Store& store, AudioEngine& audio) : ctx (store, au
 MainComponent::~MainComponent()
 {
     ctx.store.removeChangeListener (this);
+    ctx.cloud.removeChangeListener (this);
 }
 
 void MainComponent::navigate (Nav n, bool pushHistory)
@@ -300,7 +308,7 @@ void MainComponent::navigate (Nav n, bool pushHistory)
     if (n.route == Route::Welcome && ! ctx.church().people.isEmpty() && pushHistory)
         n.route = Route::Today;
 
-    if (! isVolunteerRoute (n.route) && n.route != Route::Welcome && ! ctx.isLeader())
+    if (! isVolunteerRoute (n.route) && ! isCloudRoute (n.route) && n.route != Route::Settings && n.route != Route::Welcome && ! ctx.isLeader())
         n.route = Route::VHome;
 
     if (isVolunteerRoute (n.route))
@@ -338,7 +346,7 @@ void MainComponent::goBack()
 {
     if (history.isEmpty())
     {
-        navigate ({ ctx.volunteerMode ? Route::VHome : Route::Today , {} }, false);
+        navigate ({ ctx.cloud.signedIn() ? Route::Setlists : Route::Explore, {} }, false);
         return;
     }
     auto n = history.getLast();
@@ -373,7 +381,7 @@ void MainComponent::resized()
     const bool leader = ! ctx.volunteerMode && ! full;
 
     sidebar.setVisible (leader && r.getWidth() >= 900);
-    topBar.setVisible (leader);
+    topBar.setVisible (leader && ! isCloudRoute (current.route) && current.route != Route::Settings);
     tabBar.setVisible (vol);
 
     if (sidebar.isVisible())

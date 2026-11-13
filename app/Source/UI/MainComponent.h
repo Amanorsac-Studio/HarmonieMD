@@ -63,7 +63,7 @@ class MainComponent : public juce::Component,
                       private juce::Timer
 {
 public:
-    MainComponent (Store&, AudioEngine&);
+    MainComponent (Store&, AudioEngine&, cloud::CloudStore&);
     ~MainComponent() override;
 
     void navigate (Nav, bool pushHistory = true);

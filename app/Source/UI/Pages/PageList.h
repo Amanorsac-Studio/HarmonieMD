@@ -34,4 +34,11 @@ std::unique_ptr<Page> makeVRehearse (AppContext&, const juce::String& serviceId)
 std::unique_ptr<Page> makeVInbox (AppContext&, const juce::String& threadId);
 std::unique_ptr<Page> makeVMe (AppContext&);
 std::unique_ptr<Page> makeVChartReader (AppContext&, const juce::String& serviceId, int itemIndex);
+std::unique_ptr<Page> makeSignIn (AppContext&);
+std::unique_ptr<Page> makeSetlists (AppContext&);
+std::unique_ptr<Page> makeSetlist (AppContext&, const juce::String& setlistId);
+std::unique_ptr<Page> makeTeamSongs (AppContext&);
+std::unique_ptr<Page> makeExplore (AppContext&);
+/** `id` is "songId" or "songId|setlistId". */
+std::unique_ptr<Page> makeCloudStudio (AppContext&, const juce::String& id);
 } // namespace hmd

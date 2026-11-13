@@ -1,32 +1,31 @@
 # HarmonieMD
 
-Church team management with a rehearsal studio built in. Leaders plan
-services, schedule volunteers and run Sunday. Volunteers see when and where
-they serve, reply to requests and learn the music. The Studio records parts
-and turns them into practice mixes.
+A rehearsal room for worship teams. The music director plans the service and
+records the parts; everyone learns their part (soprano, alto, tenor, bass) at
+home, RSVPs, and marks songs practised.
 
-Native app built with [JUCE](https://juce.com) 8 (C++20). Runs on macOS,
-Windows and Linux.
+Two apps share one Supabase backend, so the team, setlists, songs and takes
+are the same everywhere:
 
-![Today](docs/screenshots/01-today.png)
+- **Web** (`web/`): React app, also wrapped for desktop (Electron) and phones (Capacitor).
+- **Desktop** (`app/`): native [JUCE](https://juce.com) 8 app (C++20) for macOS,
+  Windows and Linux, with low-latency recording.
+
+![Studio](docs/screenshots/06-studio.png)
 
 ## What's in it
 
-**Leaders (desktop)**: Today, Plans, Calendar, Service plan (order, teams,
-resources), Scheduling board with candidates and conflicts, Teams, Team
-workspace, People, Person profile, Songs, Song detail with transposable
-charts, Messages, Templates, Reports with CSV export, Settings, and a
-full-screen service-day run view.
+**Setlists**: service date, times, team call time and location; service order
+with run-sheet times; songs with keys; RSVPs; MD notes; publish to the team.
 
-**Volunteers**: Home with accept/decline, My schedule, Assignment detail
-(with calendar export), Availability, Rehearse with practice mixes, Inbox,
-Me, and a full-screen chart reader.
+**Studio**: nine lanes per song (Song plus SATB left/right) with mute and solo,
+click and count-in, recording on an armed lane with measured latency
+compensation, every take kept (pick the one the team hears), Save to share.
 
-**Studio**: multitrack recording with click, count-in and latency
-compensation, part practice with per-part faders and section looping, and MD
-mode for driving rehearsal from the stage.
+**Charts**: chords over lyrics in any key. **Explore**: public songs from every team.
 
-Screenshots of every page are in [`docs/screenshots`](docs/screenshots).
+Screenshots are in [`docs/screenshots`](docs/screenshots). Database migrations and
+setup are in [`supabase/`](supabase/README.md). Project status is in `HANDOFF.md`.
 
 ## Build
 
@@ -41,10 +40,10 @@ cmake -S app -B app/build -DCMAKE_BUILD_TYPE=Release
 cmake --build app/build --config Release --parallel
 ```
 
-On Linux, install the JUCE dependencies first:
+On Linux, install the JUCE dependencies first (libcurl is for talking to Supabase):
 
 ```bash
-sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev
+sudo apt-get install -y libcurl4-openssl-dev libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev
 ```
 
 To use a JUCE checkout you already have, add `-DHARMONIE_JUCE_DIR=/path/to/JUCE`.
@@ -59,30 +58,37 @@ app/build/HarmonieTests_artefacts/Release/HarmonieTests
 app/build/HarmonieMD_artefacts/Release/HarmonieMD
 ```
 
-Render every page to PNG (used in CI):
+Render the pages to PNG with demo data (used in CI):
 
 ```bash
-app/build/HarmonieMD_artefacts/Release/HarmonieMD --screenshots shots --today 2026-11-10
+app/build/HarmonieMD_artefacts/Release/HarmonieMD --screenshots shots
 ```
 
-`--data <file>` opens a specific church file instead of the default one.
+Check the live project as a guest as well as the unit tests:
+
+```bash
+HMD_LIVE=1 app/build/HarmonieTests_artefacts/Release/HarmonieTests
+```
+
+The web app: `cd web && npm ci && npm run dev`.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `app/Source/Model` | Church data, dates, JSON storage, the example church |
-| `app/Source/Logic` | Scheduling, readiness, planning, transposition, reports |
-| `app/Source/Audio` | Audio engine, latency detection, practice-part synthesis |
-| `app/Source/UI` | Theme, drawing layer, app shell, and one file per group of pages |
-| `app/Tests` | Unit tests for everything in Model, Logic and Audio |
-| `legacy/web-prototype` | The earlier React/Electron prototype, kept for reference |
+| `web/` | The web app (React, Vite, Zustand, Supabase JS, Web Audio) |
+| `app/Source/Cloud` | Desktop Supabase client, cloud data model and store |
+| `app/Source/Audio` | Audio engine (stereo, pan, click, recording), latency detection |
+| `app/Source/UI` | Theme, drawing layer, app shell; `Pages/CloudPages.cpp` is the worship-team app |
+| `app/Source/Model`, `Logic` | Dates, transposition, and the older local planner |
+| `app/Tests` | Unit tests (plus live checks with `HMD_LIVE=1`) |
+| `supabase/` | Migrations shared by both apps, Stripe edge functions |
 
 ## Data
 
-Each computer keeps its church in one JSON file (Settings › Data shows where).
-Export and import move it between computers. There is no server yet, so
-volunteers on other devices don't see changes live. See `HANDOFF.md`.
+Everything lives in the Supabase project. The desktop app keeps a sign-in
+session, a cache of downloaded audio, and unsaved takes in its data folder, so
+recordings are never lost before you press Save.
 
 ## Licences
 

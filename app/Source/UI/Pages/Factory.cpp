@@ -34,6 +34,12 @@ std::unique_ptr<Page> createPage (AppContext& c, const Nav& n)
         case Route::VInbox:        return makeVInbox (c, n.id);
         case Route::VMe:           return makeVMe (c);
         case Route::VChartReader:  return makeVChartReader (c, n.id, n.index);
+        case Route::SignIn:        return makeSignIn (c);
+        case Route::Setlists:      return makeSetlists (c);
+        case Route::Setlist:       return makeSetlist (c, n.id);
+        case Route::TeamSongs:     return makeTeamSongs (c);
+        case Route::Explore:       return makeExplore (c);
+        case Route::CloudStudio:   return makeCloudStudio (c, n.id);
     }
     return makeToday (c);
 }

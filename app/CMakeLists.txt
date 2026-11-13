@@ -41,11 +41,23 @@ set(HARMONIE_CORE_SOURCES
     Source/Logic/Music.cpp
     Source/Logic/Reports.cpp
     Source/Audio/LatencyDetector.cpp
-    Source/Audio/PartSynth.cpp)
+    Source/Audio/PartSynth.cpp
+    Source/Cloud/Supabase.cpp
+    Source/Cloud/CloudTypes.cpp
+    Source/Cloud/CloudStore.cpp)
+
+# HTTPS to Supabase: Windows and macOS use the system network stack; Linux needs libcurl.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(HARMONIE_USE_CURL 1)
+    find_package(CURL REQUIRED)
+else()
+    set(HARMONIE_USE_CURL 0)
+endif()
 
 set(HARMONIE_DEFINITIONS
     JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
+    JUCE_USE_CURL=${HARMONIE_USE_CURL}
+    JUCE_LOAD_CURL_SYMBOLS_LAZILY=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_STRICT_REFCOUNTEDPOINTER=1)
 
@@ -97,6 +109,7 @@ target_link_libraries(HarmonieMD
         juce::juce_audio_utils
         juce::juce_audio_devices
         juce::juce_audio_formats
+        $<$<BOOL:${HARMONIE_USE_CURL}>:CURL::libcurl>
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -113,7 +126,8 @@ target_sources(HarmonieTests PRIVATE
     Tests/ModelTests.cpp
     Tests/SchedulingTests.cpp
     Tests/MusicTests.cpp
-    Tests/AudioTests.cpp)
+    Tests/AudioTests.cpp
+    Tests/CloudTests.cpp)
 
 target_include_directories(HarmonieTests PRIVATE Source)
 target_compile_definitions(HarmonieTests PRIVATE ${HARMONIE_DEFINITIONS})
@@ -124,6 +138,7 @@ target_link_libraries(HarmonieTests
         juce::juce_data_structures
         juce::juce_audio_basics
         juce::juce_audio_formats
+        $<$<BOOL:${HARMONIE_USE_CURL}>:CURL::libcurl>
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)

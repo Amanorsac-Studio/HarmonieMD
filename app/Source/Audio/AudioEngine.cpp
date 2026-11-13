@@ -80,13 +80,24 @@ int AudioEngine::addTrack (const juce::String& name, const juce::AudioBuffer<flo
     auto t = std::make_unique<Track>();
     const double rate = currentRate.load();
 
+    // Mono or stereo; anything wider is folded to its first two channels.
+    const int chans = juce::jlimit (1, 2, mono.getNumChannels());
     if (std::abs (sourceRate - rate) > 1.0 && mono.getNumSamples() > 0)
     {
         const double ratio = sourceRate / rate;
         const int outLen = (int) (mono.getNumSamples() / ratio);
-        t->data.setSize (1, outLen);
-        juce::LagrangeInterpolator interp;
-        interp.process (ratio, mono.getReadPointer (0), t->data.getWritePointer (0), outLen);
+        t->data.setSize (chans, outLen);
+        for (int ch = 0; ch < chans; ++ch)
+        {
+            juce::LagrangeInterpolator interp;
+            interp.process (ratio, mono.getReadPointer (ch), t->data.getWritePointer (ch), outLen);
+        }
+    }
+    else if (mono.getNumChannels() > 2)
+    {
+        t->data.setSize (2, mono.getNumSamples());
+        for (int ch = 0; ch < 2; ++ch)
+            t->data.copyFrom (ch, 0, mono, ch, 0, mono.getNumSamples());
     }
     else
     {
@@ -142,6 +153,20 @@ void AudioEngine::setMute (int index, bool m)
     const juce::ScopedLock sl (lock);
     if (juce::isPositiveAndBelow (index, (int) tracks.size()))
         tracks[(size_t) index]->info.mute = m;
+}
+
+void AudioEngine::setPan (int index, float p)
+{
+    const juce::ScopedLock sl (lock);
+    if (juce::isPositiveAndBelow (index, (int) tracks.size()))
+        tracks[(size_t) index]->info.pan = juce::jlimit (-1.0f, 1.0f, p);
+}
+
+void AudioEngine::setLane (int index, const juce::String& lane)
+{
+    const juce::ScopedLock sl (lock);
+    if (juce::isPositiveAndBelow (index, (int) tracks.size()))
+        tracks[(size_t) index]->info.lane = lane;
 }
 
 void AudioEngine::setSolo (int index, bool s)
@@ -336,16 +361,37 @@ void AudioEngine::renderTracks (float* const* outputs, int numOutputs, int start
         if (info.mute || (anySolo && ! info.solo) || info.gain <= 0.0f)
             continue;
 
-        const auto* src = t->data.getReadPointer (0);
+        // Equal-power pan. A stereo source keeps its own image and the pan acts as balance.
+        const float angle = (info.pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
+        const bool stereoSource = t->data.getNumChannels() > 1;
+        const float gl = stereoSource ? info.gain * juce::jmin (1.0f, 1.0f - info.pan)
+                                      : info.gain * std::cos (angle) * juce::MathConstants<float>::sqrt2;
+        const float gr = stereoSource ? info.gain * juce::jmin (1.0f, 1.0f + info.pan)
+                                      : info.gain * std::sin (angle) * juce::MathConstants<float>::sqrt2;
+        const bool stereoOut = numOutputs >= 2 && outputs[0] != nullptr && outputs[1] != nullptr;
+        const auto* srcL = t->data.getReadPointer (0);
+        const auto* srcR = t->data.getReadPointer (t->data.getNumChannels() > 1 ? 1 : 0);
+
         for (int i = 0; i < numSamples; ++i)
         {
             const auto s = pos + i - info.offset;
             if (s < 0 || s >= info.length)
                 continue;
-            const float v = src[s] * info.gain;
-            for (int ch = 0; ch < numOutputs; ++ch)
-                if (outputs[ch] != nullptr)
-                    outputs[ch][start + i] += v;
+            if (stereoOut)
+            {
+                outputs[0][start + i] += srcL[s] * gl;
+                outputs[1][start + i] += srcR[s] * gr;
+                for (int ch = 2; ch < numOutputs; ++ch)
+                    if (outputs[ch] != nullptr)
+                        outputs[ch][start + i] += (srcL[s] + srcR[s]) * 0.5f * info.gain;
+            }
+            else
+            {
+                const float v = (srcL[s] + srcR[s]) * 0.5f * info.gain;
+                for (int ch = 0; ch < numOutputs; ++ch)
+                    if (outputs[ch] != nullptr)
+                        outputs[ch][start + i] += v;
+            }
         }
     }
 }

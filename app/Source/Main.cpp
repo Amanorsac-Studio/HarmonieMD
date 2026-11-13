@@ -10,53 +10,19 @@ public:
     ScreenshotRunner (MainComponent& m, juce::File dir) : main (m), folder (std::move (dir))
     {
         folder.createDirectory();
-        auto& ch = main.context().church();
-        const auto* sunday = nextService (ch, main.context().today);
-        const auto sid = sunday ? sunday->id : juce::String();
-        int soundSlot = -1, songItem = -1;
-        if (sunday != nullptr)
-        {
-            for (int i = 0; i < sunday->slots.size(); ++i) if (sunday->slots[i].positionId == "pr_sound") { soundSlot = i; break; }
-            for (int i = 0; i < sunday->order.size(); ++i) if (sunday->order[i].kind == OrderItem::Kind::Song) { songItem = i; break; }
-        }
-        int marcusSlot = -1;
-        if (sunday != nullptr)
-            for (int i = 0; i < sunday->slots.size(); ++i) if (sunday->slots[i].personId == "p_marcus") marcusSlot = i;
-        auto nextWeek = servicesBetween (ch, main.context().today.plusDays (7), main.context().today.plusDays (14), "Weekend");
-
-        const int dw = 1440, dh = 900, pw = 430, ph = 932;
+        const int dw = 1440, dh = 900;
         shots = {
-            { "01-today", { Route::Today }, dw, dh, "p_jordan" },
-            { "02-plans", { Route::Plans }, dw, dh, "p_jordan" },
-            { "03-calendar", { Route::Calendar }, dw, dh, "p_jordan" },
-            { "04-service-plan", { Route::ServicePlan, sid }, dw, dh, "p_jordan" },
-            { "05-service-plan-teams", { Route::ServicePlan, sid, 1 }, dw, dh, "p_jordan" },
-            { "06-scheduling", { Route::Scheduling, sid, soundSlot }, dw, dh, "p_jordan" },
-            { "07-teams", { Route::Teams }, dw, dh, "p_jordan" },
-            { "08-team-workspace", { Route::TeamWorkspace, "t_prod" }, dw, dh, "p_jordan" },
-            { "09-people", { Route::People }, dw, dh, "p_jordan" },
-            { "10-person-profile", { Route::PersonProfile, "p_marcus" }, dw, dh, "p_jordan" },
-            { "11-songs", { Route::Songs, "s_atn" }, dw, dh, "p_jordan" },
-            { "12-song-detail", { Route::SongDetail, "s_atn" }, dw, dh, "p_jordan" },
-            { "13-messages", { Route::Messages, "th_worship" }, dw, dh, "p_jordan" },
-            { "14-templates", { Route::Templates }, dw, dh, "p_jordan" },
-            { "15-run-view", { Route::RunView, sid }, dw, dh, "p_jordan" },
-            { "16-reports", { Route::Reports }, dw, dh, "p_jordan" },
-            { "17-settings", { Route::Settings, {}, 1 }, dw, dh, "p_jordan" },
-            { "18-studio-record", { Route::StudioRecord, "s_atn" }, dw, dh, "p_jordan" },
-            { "19-studio-parts", { Route::StudioParts, "s_rog" }, dw, dh, "p_dana" },
-            { "20-studio-md", { Route::StudioMD, sid }, dw, dh, "p_leah" },
-            { "21-v-home", { Route::VHome }, pw, ph, "p_marcus" },
-            { "22-v-schedule", { Route::VSchedule }, pw, ph, "p_marcus" },
-            { "23-v-assignment", { Route::VAssignment, nextWeek.isEmpty() ? sid : nextWeek[0]->id, -2 }, pw, ph, "p_marcus" },
-            { "24-v-availability", { Route::VAvailability }, pw, ph, "p_marcus" },
-            { "25-v-rehearse", { Route::VRehearse, sid }, pw, ph, "p_marcus" },
-            { "26-v-inbox", { Route::VInbox }, pw, ph, "p_marcus" },
-            { "27-v-me", { Route::VMe }, pw, ph, "p_marcus" },
-            { "28-v-chart-reader", { Route::VChartReader, sid, songItem }, 1194, 834, "p_marcus" },
-            { "29-welcome", { Route::Welcome }, dw, dh, "p_jordan" },
+            { "01-sign-in", { Route::SignIn, {} }, dw, dh, "" },
+            { "02-explore-guest", { Route::Explore, {} }, dw, dh, "" },
+            { "03-setlists", { Route::Setlists, {} }, dw, dh, "demo" },
+            { "04-setlist", { Route::Setlist, "l1" }, dw, dh, "demo" },
+            { "05-songs", { Route::TeamSongs, {} }, dw, dh, "demo" },
+            { "06-studio", { Route::CloudStudio, "s1|l1" }, dw, dh, "demo" },
+            { "07-studio-chart", { Route::CloudStudio, "s1|l1|chart" }, dw, dh, "demo" },
+            { "08-explore", { Route::Explore, {} }, dw, dh, "demo" },
+            { "09-audio-settings", { Route::Settings, {}, 2 }, dw, dh, "demo" },
+            { "10-sign-in-small", { Route::SignIn, {} }, 820, 760, "demo" },
         };
-        juce::ignoreUnused (marcusSlot);
         startTimer (50);
     }
 
@@ -77,7 +43,9 @@ private:
         }
         auto& s = shots[(size_t) index++];
         auto& ctx = main.context();
-        ctx.church().currentUserId = s.user;
+        if (s.user == "demo" && ! ctx.cloud.signedIn())
+            ctx.cloud.loadDemo();
+        ctx.church().currentUserId = "p_jordan";
         if (s.nav.route == Route::VAssignment && s.nav.index == -2)
         {
             // Marcus's slot on that service.
@@ -89,7 +57,7 @@ private:
             top->setSize (s.w, s.h);
         main.setSize (s.w, s.h);
         main.navigate (s.nav, false);
-        startTimer (350);
+        startTimer (s.nav.route == Route::CloudStudio || s.nav.route == Route::Explore ? 2500 : 400);
     }
 
     void capture (const Shot& s)
@@ -155,6 +123,11 @@ public:
             }
         }
 
+        // The worship-team data shared with the web app. Kept next to the church file.
+        cloud = std::make_unique<hmd::cloud::CloudStore> (shotIdx >= 0 ? juce::File::createTempFile ("cloud") : dataFile.getParentDirectory());
+        if (shotIdx < 0)
+            cloud->restore();
+
         audio = std::make_unique<hmd::AudioEngine>();
         if (shotIdx < 0)
         {
@@ -163,7 +136,7 @@ public:
             audio->setSoftwareMonitoring (store->data().settings.softwareMonitoring);
         }
 
-        window = std::make_unique<MainWindow> (getApplicationName(), *store, *audio);
+        window = std::make_unique<MainWindow> (getApplicationName(), *store, *audio, *cloud);
         window->main->context().today = today;
 
         if (shotIdx >= 0)
@@ -184,6 +157,7 @@ public:
         screenshots = nullptr;
         window = nullptr;
         audio = nullptr;
+        cloud = nullptr;
         store = nullptr;
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         lookAndFeel = nullptr;
@@ -195,11 +169,11 @@ private:
     class MainWindow : public juce::DocumentWindow
     {
     public:
-        MainWindow (const juce::String& name, hmd::Store& store, hmd::AudioEngine& audio)
+        MainWindow (const juce::String& name, hmd::Store& store, hmd::AudioEngine& audio, hmd::cloud::CloudStore& cloud)
             : DocumentWindow (name, hmd::theme::bg, DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
-            main = new hmd::MainComponent (store, audio);
+            main = new hmd::MainComponent (store, audio, cloud);
             setContentOwned (main, false);
             setResizable (true, true);
             setResizeLimits (420, 640, 4000, 3000);
@@ -215,6 +189,7 @@ private:
     std::unique_ptr<hmd::theme::LookAndFeel> lookAndFeel;
     std::unique_ptr<hmd::Store> store;
     std::unique_ptr<hmd::AudioEngine> audio;
+    std::unique_ptr<hmd::cloud::CloudStore> cloud;
     std::unique_ptr<MainWindow> window;
     std::unique_ptr<hmd::ScreenshotRunner> screenshots;
 };

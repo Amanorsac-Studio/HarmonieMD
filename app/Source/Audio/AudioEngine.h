@@ -35,7 +35,9 @@ public:
         juce::String name;
         juce::Colour colour;
         float gain = 1.0f;
+        float pan = 0.0f;                     // -1 left .. 1 right
         bool mute = false, solo = false, isTake = false;
+        juce::String lane;                    // groups several clips under one mixer lane
         juce::int64 offset = 0, length = 0;   // samples at the engine rate
         std::vector<float> peaks;             // ~one value per 1/100 s, for drawing
         juce::File file;
@@ -49,6 +51,8 @@ public:
     void setGain (int index, float gain);
     void setMute (int index, bool mute);
     void setSolo (int index, bool solo);
+    void setPan (int index, float pan);
+    void setLane (int index, const juce::String& lane);
     juce::String loadedKey() const { return loadedSessionKey; }
     void setLoadedKey (const juce::String& k) { loadedSessionKey = k; }
 

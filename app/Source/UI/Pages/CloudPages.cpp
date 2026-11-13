@@ -1,0 +1,1190 @@
+#include "PageList.h"
+
+// The worship-team app: the same team, setlists, songs and takes as the web app.
+
+namespace hmd
+{
+using namespace ui;
+using cloud::CloudStore;
+
+namespace
+{
+    constexpr int maxW = 1040;
+
+    /** Column the page content sits in. */
+    Rectangle<int> column (Canvas& c)
+    {
+        const int w = juce::jmin (maxW, c.width() - 2 * pad);
+        return { (c.width() - w) / 2, 0, w, c.height() };
+    }
+
+    /** Messages for when the team can't be shown. Returns true if it drew one. */
+    bool teamStateMessage (Canvas& c, AppContext& ctx, int x, int y, int w)
+    {
+        auto& cloud = ctx.cloud;
+        String title, body;
+        switch (cloud.state())
+        {
+            case CloudStore::State::Ready: return false;
+            case CloudStore::State::Loading: title = "Loading your team"_u; body = "Getting setlists and songs from HarmonieMD…"_u; break;
+            case CloudStore::State::SignedOut: title = "Signed out"; body = cloud.lastError().isNotEmpty() ? cloud.lastError() : "Sign in to see your team's setlists."; break;
+            case CloudStore::State::NoTeam: title = "You're not on a team yet"_u; body = "Join your team with its join code, or create a team, in the HarmonieMD web app. Then choose Refresh."; break;
+            case CloudStore::State::Pending: title = "Waiting for approval"; body = "Your music director needs to approve you before you can see " + cloud.team().name + ". You can explore public songs meanwhile."; break;
+            case CloudStore::State::Error: title = "Couldn't load your team"_u; body = cloud.lastError(); break;
+        }
+        c.card ({ x, y, w, 150 });
+        c.text (title, { x + 24, y + 20, w - 48, 30 }, serif (22.0f), ink);
+        c.paragraph (body, x + 24, y + 56, w - 48, sans (15.5f), muted, 2);
+        if (cloud.state() == CloudStore::State::SignedOut)
+            c.button ({ x + 24, y + 98, 120, 38 }, "Sign in", BtnStyle::Primary, [&ctx] { ctx.go (Route::SignIn); });
+        else if (cloud.state() != CloudStore::State::Loading)
+            c.button ({ x + 24, y + 98, 120, 38 }, "Refresh", BtnStyle::Secondary, [&ctx] { ctx.cloud.reload(); });
+        return true;
+    }
+
+    juce::Colour laneColour (const String& key)
+    {
+        if (key == "song") return juce::Colour (0xFF1F8A55);
+        const bool right = key.endsWith ("_r");
+        const auto part = cloud::trackPart (key);
+        if (part == "soprano") return juce::Colour (right ? 0xFF9A8BDB : 0xFF7C6AC9);
+        if (part == "alto")    return juce::Colour (right ? 0xFF3AA79C : 0xFF0F8C80);
+        if (part == "tenor")   return juce::Colour (right ? 0xFFCF9A47 : 0xFFB7791F);
+        if (part == "bass")    return juce::Colour (right ? 0xFFD97C45 : 0xFFC2571A);
+        return muted;
+    }
+
+    void songRow (Canvas& c, AppContext& ctx, const cloud::Song& s, Rectangle<int> row, const String& openId, const String& detail)
+    {
+        if (c.hovered (row))
+            c.fill (row.toFloat(), greenTint, 10.0f);
+        c.hline (row.getBottom() - 1, row.getX(), row.getRight(), lineSoft);
+        c.iconCircle (Icon::Music, { (float) row.getX() + 6.0f, (float) row.getCentreY() - 20.0f, 40.0f, 40.0f }, greenSoft, green);
+        c.text (s.title, { row.getX() + 60, row.getY() + 10, row.getWidth() - 300, 24 }, sans (17.0f, Weight::Semibold), ink);
+        c.text (detail, { row.getX() + 60, row.getY() + 34, row.getWidth() - 300, 20 }, sans (14.0f), muted);
+        int bx = row.getRight() - 16;
+        if (s.key.isNotEmpty() && s.key != "?")
+        {
+            const int kw = juce::jmax (28, Canvas::measure (prettyChord (s.key), sans (13.0f, Weight::Bold)) + 12);
+            bx -= kw;
+            c.keyChip (bx, row.getCentreY(), prettyChord (s.key));
+            bx -= 10;
+        }
+        if (s.hasAudio)
+        {
+            bx -= Canvas::badgeWidth ("Audio");
+            c.badge (bx, row.getCentreY(), Tone::Ok, "Audio");
+        }
+        c.hit (row, "Open " + s.title, [&ctx, openId] { ctx.go (Route::CloudStudio, openId); }, false, 10.0f);
+    }
+} // namespace
+
+// ===========================================================================
+// Sign in
+// ===========================================================================
+class SignInPage : public Page
+{
+public:
+    explicit SignInPage (AppContext& c) : Page (c)
+    {
+        styleEditor (email, "you@church.org");
+        styleEditor (password, "Password");
+        password.setPasswordCharacter ((juce::juce_wchar) 0x2022);
+        email.setText (ctx.cloud.email(), false);
+        email.onReturnKey = [this] { password.grabKeyboardFocus(); };
+        password.onReturnKey = [this] { submit(); };
+        email.setTitle ("Email");
+        password.setTitle ("Password");
+    }
+
+    String title() const override { return "Sign in"; }
+    bool fullScreen() const override { return true; }
+    bool scrolls() const override { return false; }
+
+    void render (Canvas& c) override
+    {
+        const int W = c.width(), H = c.height();
+        c.fill (Rectangle<int> (0, 0, W, H), bg);
+
+        int formX = 0, formW = W;
+        if (W >= 960)
+        {
+            const int panelW = (int) (W * 0.42f);
+            c.fill (Rectangle<int> (0, 0, panelW, H), green);
+            c.icon (Icon::Logo, { 56.0f, 56.0f, 34.0f, 34.0f }, juce::Colours::white, 1.6f);
+            c.text ("HARMONIEMD", { 100, 56, 300, 34 }, sans (16.0f, Weight::Bold), juce::Colours::white);
+            int y = H / 2 - 150;
+            y += c.paragraph ("Your worship team's rehearsal room."_u, 56, y, panelW - 112, serif (40.0f), juce::Colours::white, 3) + 28;
+            for (auto* line : { "Learn your part with the soprano, alto, tenor and bass mixer",
+                                "Record takes the whole team hears, on the web and here",
+                                "Service order, charts and RSVPs in one place" })
+            {
+                c.icon (Icon::Check, { 56.0f, (float) y + 2.0f, 20.0f, 20.0f }, onGreen, 2.0f);
+                y += c.paragraph (line, 88, y, panelW - 144, sans (17.0f), onGreen, 2) + 14;
+            }
+            formX = panelW;
+            formW = W - panelW;
+        }
+
+        const int fw = juce::jmin (400, formW - 64);
+        const int fx = formX + (formW - fw) / 2;
+        int y = juce::jmax (40, H / 2 - 230);
+        y = heading (c, "Sign in", fx, y, fw, 40.0f) + 6;
+        y += c.paragraph ("Use the same email and password as the HarmonieMD web app.", fx, y, fw, sans (16.0f), muted, 2) + 28;
+
+        eyebrow (c, "Email", fx, y, fw);
+        c.place (email, { fx, y + 22, fw, 44 });
+        y += 84;
+        eyebrow (c, "Password", fx, y, fw);
+        c.place (password, { fx, y + 22, fw, 44 });
+        y += 84;
+
+        if (error.isNotEmpty())
+        {
+            const int h = Canvas::paragraphHeight (error, fw - 28, sans (15.0f)) + 20;
+            c.fill (Rectangle<int> (fx, y, fw, h).toFloat(), redBg, 8.0f);
+            c.paragraph (error, fx + 14, y + 10, fw - 28, sans (15.0f), redText);
+            y += h + 14;
+        }
+
+        c.button ({ fx, y, fw, 48 }, busy ? "Signing in…"_u : String ("Sign in"), BtnStyle::Primary, [this] { submit(); }, Icon::None, ! busy);
+        y += 64;
+        c.button ({ fx, y, fw, 44 }, "Explore public songs without signing in", BtnStyle::Secondary, [this] { ctx.go (Route::Explore); }, Icon::Search);
+        y += 64;
+        c.paragraph ("New to HarmonieMD? Create your account and your team in the web app, then sign in here.",
+                     fx, y, fw, sans (14.5f), muted, 3);
+    }
+
+private:
+    void submit()
+    {
+        if (busy) return;
+        const auto e = email.getText().trim();
+        const auto p = password.getText();
+        if (e.isEmpty() || p.isEmpty())
+        {
+            error = "Enter your email and password.";
+            refresh();
+            return;
+        }
+        busy = true;
+        error = {};
+        refresh();
+        ctx.cloud.signIn (e, p, [this, safe = juce::Component::SafePointer<SignInPage> (this)] (String err)
+        {
+            if (safe == nullptr) return;
+            busy = false;
+            if (! ctx.cloud.signedIn())
+            {
+                error = err.isNotEmpty() ? err : String ("Couldn't sign in.");
+                refresh();
+                return;
+            }
+            password.clear();
+            ctx.say ("Signed in");
+            ctx.go (Route::Setlists);
+        });
+    }
+
+    juce::TextEditor email, password;
+    String error;
+    bool busy = false;
+};
+
+// ===========================================================================
+// Setlists
+// ===========================================================================
+class SetlistsPage : public Page
+{
+public:
+    explicit SetlistsPage (AppContext& c) : Page (c) {}
+    String title() const override { return "Setlists"; }
+
+    void render (Canvas& c) override
+    {
+        auto& cloud = ctx.cloud;
+        const auto col = column (c);
+        const int x = col.getX(), w = col.getWidth();
+        int y = 36;
+        eyebrow (c, cloud.team().name.isNotEmpty() ? cloud.team().name : String ("Your team"), x, y, w);
+        y = heading (c, "Setlists", x, y + 18, w - 200) + 18;
+        if (cloud.isMD())
+        {
+            const int bw = Canvas::buttonWidth ("New setlist", Icon::Plus);
+            c.button ({ x + w - bw, 50, bw, 44 }, "New setlist", BtnStyle::Primary, [this] { newSetlist(); }, Icon::Plus);
+        }
+
+        if (teamStateMessage (c, ctx, x, y, w))
+        {
+            c.setContentHeight (y + 200);
+            return;
+        }
+
+        const auto& list = cloud.setlists();
+        if (list.isEmpty())
+        {
+            c.card ({ x, y, w, 120 });
+            c.paragraph (cloud.isMD() ? "No setlists yet. Choose New setlist to plan your next service."
+                                      : "No setlists yet. Your music director will add them here.",
+                         x + 24, y + 24, w - 48, sans (16.0f), muted, 3);
+            c.setContentHeight (y + 160);
+            return;
+        }
+
+        for (auto& s : list)
+        {
+            if (! s.published() && ! cloud.isMD() && ! cloud.canRecord())
+                continue;   // members see published setlists, like the web app
+            Rectangle<int> row (x, y, w, 88);
+            c.card (row, c.hovered (row) ? surface2 : surface);
+            const auto d = Date::fromKey (s.serviceDate.isNotEmpty() ? s.serviceDate : s.date);
+            if ((s.serviceDate.isNotEmpty() || s.date.length() >= 10) && d.year > 1970)
+                dateBlock (c, { x + 18, y + 18, 56, 52 }, d);
+            else
+                c.iconCircle (Icon::Plans, { (float) x + 24.0f, (float) y + 24.0f, 40.0f, 40.0f }, greenSoft, green);
+            c.text (s.title, { x + 94, y + 16, w - 300, 28 }, serif (21.0f), ink);
+            juce::StringArray bits;
+            bits.add (plural (s.songs.size(), "song"));
+            if (s.serviceTimes.size() > 0) bits.add (s.serviceTimes.joinIntoString (" & "));
+            if (s.location.isNotEmpty()) bits.add (s.location);
+            c.text (bits.joinIntoString (" · "_u), { x + 94, y + 48, w - 300, 22 }, sans (15.0f), muted);
+            const auto label = s.published() ? String ("Published") : String ("Draft");
+            const int bw = Canvas::badgeWidth (label);
+            c.badge (x + w - 56 - bw, row.getCentreY(), s.published() ? Tone::Ok : Tone::Draft, label);
+            c.icon (Icon::ChevronRight, { (float) x + w - 40.0f, (float) row.getCentreY() - 10.0f, 20.0f, 20.0f }, muted);
+            const auto id = s.id;
+            c.hit (row, "Open " + s.title, [this, id] { ctx.go (Route::Setlist, id); }, false, 12.0f);
+            y += 100;
+        }
+        c.setContentHeight (y + 40);
+    }
+
+private:
+    void newSetlist()
+    {
+        const auto sunday = Date::today().nextWeekday (0, true);
+        askText ("New setlist", "Members see it once you publish it.", { "Title", "Service date (YYYY-MM-DD)" },
+                 { "Sunday service", sunday.key() }, "Create", [this] (juce::StringArray v)
+        {
+            if (v[0].isEmpty()) return;
+            ctx.cloud.createSetlist (v[0], v[1], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Setlist created")); });
+        });
+    }
+};
+
+// ===========================================================================
+// One setlist: service details, RSVP, service order, songs and team
+// ===========================================================================
+class SetlistPage : public Page
+{
+public:
+    SetlistPage (AppContext& c, const String& id) : Page (c), setlistId (id)
+    {
+        ctx.cloud.loadSetlistDetail (setlistId);
+    }
+
+    String title() const override
+    {
+        auto* s = ctx.cloud.setlist (setlistId);
+        return s != nullptr ? s->title : String ("Setlist");
+    }
+
+    void render (Canvas& c) override
+    {
+        auto& cloud = ctx.cloud;
+        const auto col = column (c);
+        const int x = col.getX(), w = col.getWidth();
+        int y = 26;
+        c.button ({ x - 10, y, 120, 32 }, "Setlists", BtnStyle::Link, [this] { ctx.go (Route::Setlists); }, Icon::ChevronLeft);
+        y += 44;
+
+        auto* s = cloud.setlist (setlistId);
+        if (s == nullptr)
+        {
+            if (! teamStateMessage (c, ctx, x, y, w))
+                c.text ("This setlist isn't available.", { x, y, w, 30 }, sans (17.0f), muted);
+            return;
+        }
+
+        eyebrow (c, s->when(), x, y, w);
+        y = heading (c, s->title, x, y + 18, w - 220) + 8;
+        if (cloud.isMD())
+        {
+            const auto label = s->published() ? String ("Unpublish") : String ("Publish");
+            const int bw = Canvas::buttonWidth (label) + 8;
+            c.button ({ x + w - bw, 82, bw, 42 }, label, s->published() ? BtnStyle::Secondary : BtnStyle::Primary, [this, pub = s->published()]
+            {
+                ctx.cloud.setPublished (setlistId, ! pub, [this, pub] (String e) { ctx.say (e.isNotEmpty() ? e : String (pub ? "Back to draft" : "Published to the team")); });
+            });
+        }
+        c.badge (x, y + 12, s->published() ? Tone::Ok : Tone::Draft, s->published() ? "Published" : "Draft");
+        y += 34;
+
+        // Service details
+        {
+            int cx = x;
+            auto chip = [&] (Icon ic, const String& text)
+            {
+                const int tw = Canvas::measure (text, sans (15.0f)) + 46;
+                c.fill (Rectangle<int> (cx, y, tw, 36).toFloat(), surface, 18.0f);
+                c.outline (Rectangle<int> (cx, y, tw, 36).toFloat(), line, 18.0f);
+                c.icon (ic, { (float) cx + 12.0f, (float) y + 9.0f, 18.0f, 18.0f }, green);
+                c.text (text, { cx + 36, y, tw - 40, 36 }, sans (15.0f), inkSoft);
+                cx += tw + 10;
+            };
+            if (s->serviceTimes.size() > 0) chip (Icon::Clock, "Service " + s->serviceTimes.joinIntoString (" & "));
+            if (s->callTime.isNotEmpty()) chip (Icon::Teams, "Team call " + s->callTime);
+            if (s->location.isNotEmpty()) chip (Icon::Pin, s->location);
+            if (cx > x) y += 50;
+        }
+        if (s->description.isNotEmpty())
+            y += c.paragraph (s->description, x, y, w, sans (16.0f), inkSoft, 4) + 16;
+        if (s->notes.isNotEmpty())
+        {
+            const int h = Canvas::paragraphHeight (s->notes, w - 48, sans (15.5f)) + 52;
+            c.fill (Rectangle<int> (x, y, w, h).toFloat(), amberTint, 10.0f);
+            c.outline (Rectangle<int> (x, y, w, h).toFloat(), amberLine, 10.0f);
+            eyebrow (c, "Notes from the MD", x + 24, y + 14, w - 48, amberText);
+            c.paragraph (s->notes, x + 24, y + 36, w - 48, sans (15.5f), ink);
+            y += h + 18;
+        }
+
+        // RSVP
+        if (cloud.me() != nullptr && ! cloud.isMD())
+        {
+            const auto* mine = cloud.myAttendance (setlistId);
+            const auto status = mine != nullptr ? mine->status : String();
+            Rectangle<int> card (x, y, w, 72);
+            c.card (card, status == "confirmed" ? okBg : status == "declined" ? redBg : surface);
+            c.text (status == "confirmed" ? "You're confirmed for this service"_u
+                    : status == "declined" ? "You've said you can't make it"_u : String ("Will you be at this service?"),
+                    { x + 22, y, w - 360, 72 }, sans (17.0f, Weight::Semibold), ink);
+            c.button ({ x + w - 330, y + 16, 160, 40 }, "I'll be there"_u, status == "confirmed" ? BtnStyle::Primary : BtnStyle::Secondary,
+                      [this] { respond ("confirmed"); }, Icon::Check);
+            c.button ({ x + w - 160, y + 16, 144, 40 }, "Can't make it"_u, status == "declined" ? BtnStyle::Danger : BtnStyle::Secondary,
+                      [this] { respond ("declined"); }, Icon::Cross);
+            y += 92;
+        }
+
+        // Service order
+        const auto& order = cloud.serviceOrder (setlistId);
+        sectionTitle (c, "Service order", x, y, w);
+        y += 44;
+        if (order.isEmpty())
+        {
+            c.paragraph (cloud.isMD() ? "Plan the service order in the web app (welcome, songs, message, response). It shows here and on everyone's phone."
+                                      : "The music director hasn't planned the service order yet.",
+                         x, y, w, sans (15.5f), muted, 2);
+            y += 50;
+        }
+        else
+        {
+            const int start = s->serviceTimes.size() > 0 ? minutesOf (s->serviceTimes[0]) : -1;
+            int t = start >= 0 ? start * 60 : 0;
+            c.card ({ x, y, w, 0 });
+            for (auto& it : order)
+            {
+                if (it.kind == "header")
+                {
+                    c.fill (Rectangle<int> (x, y, w, 40).toFloat(), sunken, 8.0f);
+                    c.text (it.title.toUpperCase(), { x + 18, y, w - 120, 40 }, sans (13.0f, Weight::Bold), inkSoft);
+                    if (start >= 0) c.text (clockText (t / 60), { x + w - 100, y, 84, 40 }, sans (14.0f, Weight::Semibold), muted, juce::Justification::centredRight);
+                    y += 46;
+                    t += it.lengthSec;
+                    continue;
+                }
+                const String notes = [&] { juce::StringArray n; if (it.notes.isNotEmpty()) n.add (it.notes); n.addArray (it.cues); return n.joinIntoString (" · "_u); }();
+                const int rowH = notes.isEmpty() ? 52 : 74;
+                Rectangle<int> row (x, y, w, rowH);
+                c.hline (row.getBottom() - 1, x + 12, x + w - 12, lineSoft);
+                if (start >= 0) c.text (clockText (t / 60), { x + 14, y + 14, 60, 24 }, sans (15.0f, Weight::Semibold), muted);
+                int tx = x + 84;
+                c.text (it.title, { tx, y + 14, w - 400, 24 }, sans (16.5f, Weight::Semibold), ink);
+                if (it.kind == "song" && it.key.isNotEmpty())
+                    c.keyChip (tx + Canvas::measure (it.title, sans (16.5f, Weight::Semibold)) + 12, y + 26, prettyChord (it.key));
+                if (notes.isNotEmpty())
+                    c.text (notes, { tx, y + 40, w - 300, 22 }, sans (14.0f), muted);
+                c.text (it.who, { x + w - 300, y + 14, 200, 24 }, sans (15.0f), inkSoft, juce::Justification::centredRight);
+                c.text (lengthText (it.lengthSec), { x + w - 86, y + 14, 70, 24 }, sans (15.0f, Weight::Semibold), ink, juce::Justification::centredRight);
+                if (it.kind == "song" && it.songId.isNotEmpty())
+                {
+                    const auto open = it.songId + "|" + setlistId;
+                    c.hit (row, "Open " + it.title, [this, open] { ctx.go (Route::CloudStudio, open); }, false, 6.0f);
+                }
+                y += rowH;
+                t += it.lengthSec;
+            }
+            y += 20;
+        }
+
+        // Songs
+        sectionTitle (c, "Songs", x, y, w);
+        y += 44;
+        if (s->songs.isEmpty())
+        {
+            c.paragraph (cloud.isMD() ? "Add songs to this setlist in the web app's Library." : "No songs on this setlist yet.", x, y, w, sans (15.5f), muted, 2);
+            y += 40;
+        }
+        for (auto& ss : s->songs)
+        {
+            auto* song = cloud.song (ss.songId);
+            if (song == nullptr) continue;
+            Rectangle<int> row (x, y, w, 64);
+            String detail;
+            if (song->bpm > 0) detail << String ((int) song->bpm) << " bpm · ";
+            detail << song->timeSig;
+            if (ss.practiced > 0) detail << " · practised " << plural (ss.practiced, "time");
+            songRow (c, ctx, *song, row.withTrimmedRight (180), ss.songId + "|" + setlistId, detail);
+            const bool done = cloud.practiced (ss.songId);
+            const auto songId = ss.songId;
+            c.button ({ x + w - 168, y + 12, 160, 40 }, done ? String ("Practised") : String ("Mark practised"), done ? BtnStyle::ChipOn : BtnStyle::Chip,
+                      [this, songId] { ctx.cloud.markPracticed (setlistId, songId, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); }); },
+                      done ? Icon::Check : Icon::None, ! done);
+            y += 68;
+        }
+        y += 24;
+
+        // Team
+        sectionTitle (c, "Team", x, y, w);
+        y += 44;
+        const auto& att = cloud.attendance (setlistId);
+        if (att.isEmpty())
+        {
+            c.paragraph ("No one has been added to this service yet.", x, y, w, sans (15.5f), muted);
+            y += 36;
+        }
+        for (auto* group : { "confirmed", "invited", "declined" })
+        {
+            const String gs (group);
+            int cx = x;
+            bool any = false;
+            for (auto& a : att)
+            {
+                if (a.status != gs) continue;
+                auto* m = cloud.member (a.memberId);
+                if (m == nullptr) continue;
+                if (! any)
+                {
+                    eyebrow (c, gs == "confirmed" ? "Confirmed" : gs == "declined" ? "Can't make it" : "Not answered yet", x, y, w);
+                    y += 24;
+                    any = true;
+                }
+                const int tw = Canvas::measure (m->name, sans (15.0f)) + 56;
+                if (cx + tw > x + w) { cx = x; y += 46; }
+                c.fill (Rectangle<int> (cx, y, tw, 38).toFloat(), surface, 19.0f);
+                c.outline (Rectangle<int> (cx, y, tw, 38).toFloat(), line, 19.0f);
+                c.avatar ({ (float) cx + 5.0f, (float) y + 5.0f, 28.0f, 28.0f }, m->initials,
+                          gs == "confirmed" ? okBg : gs == "declined" ? redBg : sunken, gs == "confirmed" ? okText : gs == "declined" ? redText : inkSoft);
+                c.text (m->name, { cx + 40, y, tw - 44, 38 }, sans (15.0f), ink);
+                cx += tw + 8;
+            }
+            if (any) y += 56;
+        }
+        c.setContentHeight (y + 40);
+    }
+
+private:
+    void respond (const String& status)
+    {
+        ctx.cloud.respond (setlistId, status, [this, status] (String e)
+        {
+            ctx.say (e.isNotEmpty() ? e : status == "confirmed" ? String ("Thanks, you're down for this service") : String ("Got it, the MD will see you're away"));
+        });
+    }
+
+    String setlistId;
+};
+
+// ===========================================================================
+// Team songs
+// ===========================================================================
+class TeamSongsPage : public Page
+{
+public:
+    explicit TeamSongsPage (AppContext& c) : Page (c) {}
+    String title() const override { return "Songs"; }
+
+    void render (Canvas& c) override
+    {
+        auto& cloud = ctx.cloud;
+        const auto col = column (c);
+        const int x = col.getX(), w = col.getWidth();
+        int y = 36;
+        eyebrow (c, cloud.team().name, x, y, w);
+        y = heading (c, "Songs", x, y + 18, w) + 8;
+        y += c.paragraph ("Every song your team rehearses. Open one to practise your part or record a take.", x, y, w, sans (16.0f), muted, 2) + 20;
+        if (teamStateMessage (c, ctx, x, y, w)) return;
+        if (cloud.library().isEmpty())
+        {
+            c.paragraph ("No songs yet. Add them in the web app's Library.", x, y, w, sans (16.0f), muted);
+            return;
+        }
+        for (auto& s : cloud.library())
+        {
+            String detail;
+            if (s.bpm > 0) detail << String ((int) s.bpm) << " bpm · ";
+            detail << s.timeSig;
+            if (s.isPublic) detail << " · on Explore";
+            if (s.chart.isNotEmpty()) detail << " · chart";
+            songRow (c, ctx, s, { x, y, w, 66 }, s.id, detail);
+            y += 70;
+        }
+        c.setContentHeight (y + 40);
+    }
+};
+
+// ===========================================================================
+// Explore: public songs from every team
+// ===========================================================================
+class ExplorePage : public Page
+{
+public:
+    explicit ExplorePage (AppContext& c) : Page (c)
+    {
+        if (! ctx.cloud.publicLoaded())
+            ctx.cloud.loadPublicSongs ([this, safe = juce::Component::SafePointer<ExplorePage> (this)] (String e)
+            {
+                if (safe != nullptr && e.isNotEmpty()) { error = e; refresh(); }
+            });
+    }
+
+    String title() const override { return "Explore"; }
+
+    void render (Canvas& c) override
+    {
+        auto& cloud = ctx.cloud;
+        const auto col = column (c);
+        const int x = col.getX(), w = col.getWidth();
+        int y = 36;
+        eyebrow (c, "Explore", x, y, w);
+        y = heading (c, "Songs shared by worship teams", x, y + 18, w, 36.0f) + 8;
+        y += c.paragraph ("Listen to each part on its own and sing along. Teams choose which of their songs appear here.", x, y, w, sans (16.0f), muted, 2) + 24;
+
+        if (! cloud.signedIn())
+        {
+            c.fill (Rectangle<int> (x, y, w, 60).toFloat(), greenTint, 10.0f);
+            c.text ("Sign in to see your own team's setlists and record.", { x + 20, y, w - 200, 60 }, sans (15.5f), inkSoft);
+            c.button ({ x + w - 140, y + 10, 124, 40 }, "Sign in", BtnStyle::Primary, [this] { ctx.go (Route::SignIn); });
+            y += 80;
+        }
+
+        if (error.isNotEmpty())
+        {
+            c.paragraph (error, x, y, w, sans (16.0f), redText);
+            c.button ({ x, y + 36, 110, 38 }, "Try again", BtnStyle::Secondary, [this] { error = {}; ctx.cloud.loadPublicSongs(); refresh(); });
+            return;
+        }
+        if (! cloud.publicLoaded())
+        {
+            c.text ("Loading songs…"_u, { x, y, w, 30 }, sans (16.0f), muted);
+            return;
+        }
+        if (cloud.publicSongs().isEmpty())
+        {
+            c.text ("No public songs yet.", { x, y, w, 30 }, sans (16.0f), muted);
+            return;
+        }
+
+        const int cols = w >= 900 ? 3 : w >= 600 ? 2 : 1;
+        const int gap = 16;
+        const int cw = (w - gap * (cols - 1)) / cols;
+        int i = 0;
+        for (auto& s : cloud.publicSongs())
+        {
+            const int cx = x + (i % cols) * (cw + gap);
+            const int cy = y + (i / cols) * (150 + gap);
+            Rectangle<int> card (cx, cy, cw, 150);
+            c.card (card, c.hovered (card) ? surface2 : surface);
+            c.fill (Rectangle<int> (cx, cy, cw, 6).toFloat(), laneColour (i % 2 == 0 ? "song" : "soprano_l").withAlpha (0.8f), 3.0f);
+            c.text (s.title, { cx + 20, cy + 22, cw - 40, 30 }, serif (21.0f), ink);
+            c.text (s.teamName.isNotEmpty() ? s.teamName : s.createdBy, { cx + 20, cy + 54, cw - 40, 20 }, sans (14.5f), muted);
+            int bx = cx + 20;
+            if (s.key.isNotEmpty())
+            {
+                c.keyChip (bx, cy + 104, prettyChord (s.key));
+                bx += juce::jmax (28, Canvas::measure (prettyChord (s.key), sans (13.0f, Weight::Bold)) + 12) + 10;
+            }
+            if (s.bpm > 0)
+                c.text (String ((int) s.bpm) + " bpm", { bx, cy + 92, 80, 24 }, sans (14.5f), inkSoft);
+            if (s.ratingCount > 0)
+                c.text (String (juce::CharPointer_UTF8 ("\xe2\x98\x85 ")) + String (s.avgRating, 1) + " (" + String (s.ratingCount) + ")",
+                        { cx + cw - 120, cy + 92, 100, 24 }, sans (14.5f, Weight::Semibold), amberText, juce::Justification::centredRight);
+            const auto id = s.id;
+            c.hit (card, "Open " + s.title, [this, id] { ctx.go (Route::CloudStudio, id); }, false, 12.0f);
+            ++i;
+        }
+        y += ((i + cols - 1) / cols) * (150 + gap);
+        c.setContentHeight (y + 40);
+    }
+
+private:
+    String error;
+};
+
+// ===========================================================================
+// Studio: the song's nine lanes, practice mixer, takes and recording
+// ===========================================================================
+class CloudStudioPage : public Page, private juce::Timer
+{
+public:
+    CloudStudioPage (AppContext& c, const String& id) : Page (c)
+    {
+        const auto parts = juce::StringArray::fromTokens (id, "|", {});
+        songId = parts[0];
+        setlistId = parts[1];
+        showChart = parts[2] == "chart";
+        formats.registerBasicFormats();
+        for (auto& k : cloud::trackKeys()) lanes[k] = {};
+        if (ctx.cloud.canRecord()) armed = "soprano_l";
+
+        auto& e = ctx.audio;
+        e.stop();
+        e.clearLoop();
+        e.clearTracks();
+        e.setPositionSeconds (0);
+        e.setLoadedKey ("cloud:" + songId);
+        e.setLatencyMs (ctx.church().settings.latencyMs);
+        if (auto* s = ctx.cloud.song (songId))
+        {
+            const int beats = juce::jmax (1, s->timeSig.upToFirstOccurrenceOf ("/", false, false).getIntValue());
+            e.setClick (e.clickEnabled(), s->bpm > 0 ? s->bpm : 72.0, beats == 6 ? 2 : beats);
+        }
+
+        status = "Loading the parts…"_u;
+        ctx.cloud.loadClips (songId, [this, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (String err)
+        {
+            if (safe == nullptr) return;
+            loaded = true;
+            status = err;
+            ensureAudio();
+            refresh();
+        });
+        startTimerHz (20);
+    }
+
+    ~CloudStudioPage() override
+    {
+        stopTimer();
+        auto& e = ctx.audio;
+        if (e.isRecording()) e.stopRecording();
+        e.onTakeFinished = nullptr;
+        e.stop();
+        decodePool.removeAllJobs (true, 5000);
+    }
+
+    String title() const override
+    {
+        auto* s = ctx.cloud.song (songId);
+        return s != nullptr ? s->title : String ("Studio");
+    }
+    bool scrolls() const override { return false; }
+
+    void dataChanged() override
+    {
+        ensureAudio();
+        refresh();
+    }
+
+    void render (Canvas& c) override
+    {
+        auto& cloud = ctx.cloud;
+        auto& e = ctx.audio;
+        const auto* song = cloud.song (songId);
+        const int W = c.width(), H = c.height();
+        if (song == nullptr)
+        {
+            c.text ("This song isn't available.", { 40, 40, W - 80, 30 }, sans (18.0f), muted);
+            c.button ({ 40, 80, 120, 40 }, "Back", BtnStyle::Secondary, [this] { ctx.back(); });
+            return;
+        }
+        const bool canRec = cloud.canRecord() && cloud.songIsMine (songId);
+        const auto clips = cloud.clips (songId);
+
+        // ---- Header and transport
+        const int headH = 92;
+        c.fill (Rectangle<int> (0, 0, W, headH), bg);
+        c.hline (headH - 1, 0, W, line);
+        c.iconButton ({ 16, 24, 44, 44 }, Icon::ChevronLeft, "Back", [this] { ctx.back(); });
+        String meta;
+        if (song->key.isNotEmpty()) meta << prettyChord (song->key) << " · ";
+        if (song->bpm > 0) meta << String ((int) song->bpm) << " bpm · ";
+        meta << song->timeSig;
+        eyebrow (c, meta, 70, 18, 420);
+        c.text (song->title, { 70, 38, juce::jmax (200, W - 820), 36 }, serif (25.0f), ink);
+
+        int x = W - 24;
+        auto chip = [&] (const String& label, bool on, std::function<void()> fn, Icon ic = Icon::None)
+        {
+            const int bw = Canvas::buttonWidth (label, ic) - 8;
+            x -= bw;
+            c.button ({ x, 26, bw, 40 }, label, on ? BtnStyle::ChipOn : BtnStyle::Chip, fn, ic);
+            x -= 8;
+        };
+        chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
+        chip (e.clickEnabled() ? "Click on" : "Click off", e.clickEnabled(), [this]
+        {
+            ctx.audio.setClick (! ctx.audio.clickEnabled(), ctx.audio.clickBpm(), ctx.audio.beatsPerBar());
+            refresh();
+        }, Icon::Metronome);
+        x -= 6;
+        x -= 132;
+        {
+            Rectangle<int> r (x, 20, 132, 54);
+            c.fill (r.toFloat(), ink, 10.0f);
+            const bool countIn = e.isPlaying() && e.inCountIn();
+            const auto [bar, beat] = e.barBeat();
+            c.text (countIn ? String ("Count-in") : studio::timeText (e.positionSeconds(), true), { r.getX(), r.getY() + 6, r.getWidth(), 26 },
+                    sans (22.0f, Weight::Bold), juce::Colours::white, juce::Justification::centred);
+            c.text ("bar " + String (bar) + " · beat "_u + String (beat), { r.getX(), r.getY() + 32, r.getWidth(), 18 },
+                    sans (12.5f), juce::Colour (0xFFC9D1CC), juce::Justification::centred);
+        }
+        x -= 12;
+        if (canRec)
+        {
+            const bool rec = e.isRecording();
+            x -= 52;
+            c.button ({ x, 21, 52, 52 }, {}, rec ? BtnStyle::Danger : BtnStyle::Secondary, [this] { toggleRecord(); }, rec ? Icon::Stop : Icon::Record, true,
+                      rec ? "Stop recording" : "Record a take on " + cloud::trackLabel (armed));
+            if (c.painting() && ! rec)
+                c.icon (Icon::Record, { (float) x + 16.0f, 37.0f, 20.0f, 20.0f }, red);
+            x -= 8;
+        }
+        x -= 52;
+        c.button ({ x, 21, 52, 52 }, {}, BtnStyle::Primary, [this] { ctx.audio.togglePlay(); refresh(); }, e.isPlaying() ? Icon::Pause : Icon::Play, true,
+                  e.isPlaying() ? "Pause" : "Play");
+        x -= 60;
+        c.button ({ x, 21, 52, 52 }, {}, BtnStyle::Secondary, [this] { ctx.audio.setPositionSeconds (0); refresh(); }, Icon::SkipBack, true, "Back to start");
+
+        // ---- Body: lanes (+ chart)
+        const int footH = 80;
+        const int chartW = showChart ? juce::jmin (420, W / 3) : 0;
+        const int bodyW = W - chartW;
+        const int headW = 268;
+        const int laneX = headW, laneW = bodyW - headW;
+        const int top = headH;
+        double total = juce::jmax (30.0, e.lengthSeconds(), e.positionSeconds() + 8.0);
+        for (auto& cl : clips) total = juce::jmax (total, cl.end() + 4.0);
+
+        // Ruler (seconds)
+        c.fill (Rectangle<int> (0, top, bodyW, 28), surface2);
+        c.hline (top + 27, 0, bodyW, line);
+        c.text (canRec ? "Arm a lane, then record" : "Parts", { 16, top, headW - 20, 28 }, sans (12.0f, Weight::Bold), muted);
+        const double step = total > 240 ? 30.0 : total > 90 ? 15.0 : 5.0;
+        for (double t = 0; t <= total; t += step)
+        {
+            const int px = laneX + (int) (t / total * laneW);
+            c.vline (px, top + 16, top + 27, line);
+            c.text (studio::timeText (t), { px + 4, top, 50, 28 }, sans (12.0f), muted);
+        }
+        c.hit ({ laneX, top, laneW, 28 }, "Timeline", [this, laneX, laneW, total]
+        {
+            ctx.audio.setPositionSeconds (juce::jlimit (0.0, total, (getMouseXYRelative().x - laneX) / (double) laneW * total));
+            refresh();
+        });
+
+        const auto& keys = cloud::trackKeys();
+        const int avail = H - top - 28 - footH;
+        const int rowH = juce::jmax (44, avail / keys.size());
+        int y = top + 28;
+        bool anySolo = false;
+        for (auto& [k, l] : lanes) anySolo = anySolo || l.solo;
+        for (auto& key : keys)
+        {
+            auto& lane = lanes[key];
+            const auto colour = laneColour (key);
+            juce::Array<cloud::Clip> laneClips;
+            for (auto& cl : clips) if (cl.trackKey == key) laneClips.add (cl);
+            const bool isArmed = canRec && armed == key;
+
+            Rectangle<int> head (0, y, headW, rowH), area (laneX, y, laneW, rowH);
+            c.fill (head, isArmed ? juce::Colour (0xFFFDF3F1) : surface);
+            c.fill (area, (lane.mute || (anySolo && ! lane.solo)) ? surface2 : juce::Colours::white);
+            c.hline (y + rowH - 1, 0, bodyW, line);
+            c.vline (headW, y, y + rowH, line);
+            c.fill (juce::Rectangle<float> (14.0f, (float) y + rowH * 0.5f - 5.0f, 10.0f, 10.0f), colour, 5.0f);
+            const int textW = headW - (canRec ? 150 : 110);
+            c.text (cloud::trackLabel (key), { 32, y + (rowH >= 56 ? 6 : 2), textW, 22 }, sans (15.0f, Weight::Semibold), ink);
+            if (rowH >= 50)
+            {
+                int activeCount = 0;
+                for (auto& cl : laneClips) if (cl.active) ++activeCount;
+                String sub = laneClips.isEmpty() ? String ("No audio yet")
+                           : laneClips.size() > activeCount ? plural (laneClips.size(), "take")
+                           : pendingCount (laneClips) > 0 ? "Loading…"_u : String ("Ready");
+                c.text (sub, { 32, y + 28, textW, 18 }, sans (12.5f), muted);
+                if (laneClips.size() > activeCount)
+                    c.hit ({ 30, y + 26, textW, 22 }, "Choose take for " + cloud::trackLabel (key), [this, key] { chooseTake (key); }, false, 4.0f);
+            }
+
+            int bx = headW - 12;
+            auto small = [&] (const String& label, bool on, std::function<void()> fn, const String& name, Icon ic = Icon::None)
+            {
+                bx -= 34;
+                c.button ({ bx, y + rowH / 2 - 15, 32, 30 }, label, on ? BtnStyle::ChipOn : BtnStyle::Chip, fn, ic, true, name);
+                bx -= 4;
+            };
+            small ("S", lane.solo, [this, key] { lanes[key].solo = ! lanes[key].solo; applyMix(); refresh(); }, "Solo " + cloud::trackLabel (key));
+            small ("M", lane.mute, [this, key] { lanes[key].mute = ! lanes[key].mute; applyMix(); refresh(); }, "Mute " + cloud::trackLabel (key));
+            if (canRec && key != "song")
+                small ({}, isArmed, [this, key] { armed = key; refresh(); }, "Arm " + cloud::trackLabel (key) + " for recording", Icon::Mic);
+
+            // Clips: active solid, earlier takes faded underneath.
+            for (auto& cl : laneClips)
+            {
+                auto r = juce::Rectangle<float> (laneX + (float) (cl.start / total * laneW), (float) y + 6.0f,
+                                                 juce::jmax (3.0f, (float) (cl.duration / total * laneW)), (float) rowH - 12.0f);
+                if (! cl.active)
+                {
+                    c.dashed (r, colour.withAlpha (0.4f), 5.0f);
+                    if (rowH >= 50 && r.getWidth() > 30)
+                        c.text ("T" + String (cl.take), r.toNearestInt().reduced (6, 0), sans (11.5f, Weight::Bold), colour.withAlpha (0.6f), juce::Justification::topLeft);
+                    continue;
+                }
+                c.fill (r, colour.withAlpha (cl.local() ? 0.2f : 0.12f), 5.0f);
+                c.outline (r, colour.withAlpha (cl.local() ? 0.9f : 0.45f), 5.0f, cl.local() ? 1.5f : 1.0f);
+                auto pk = peaks.find (cl.id);
+                if (pk != peaks.end())
+                    c.waveform (r.reduced (3.0f, 2.0f), pk->second, colour.withAlpha (lane.mute ? 0.3f : 0.85f));
+                if (cl.local() && r.getWidth() > 70)
+                    c.text ("Not saved", r.toNearestInt().reduced (6, 2), sans (11.0f, Weight::Bold), colour, juce::Justification::bottomRight);
+            }
+            c.hit (area, cloud::trackLabel (key) + " lane: click to move the playhead", [this, laneX, laneW, total]
+            {
+                ctx.audio.setPositionSeconds (juce::jlimit (0.0, total, (getMouseXYRelative().x - laneX) / (double) laneW * total));
+                refresh();
+            });
+            y += rowH;
+        }
+
+        // Live take
+        if (e.isRecording())
+        {
+            const int ly = top + 28 + keys.indexOf (armed) * rowH;
+            const double s0 = recordStartedAt, s1 = e.positionSeconds();
+            c.fill (juce::Rectangle<float> (laneX + (float) (s0 / total * laneW), (float) ly + 6.0f, (float) juce::jmax (2.0, (s1 - s0) / total * laneW), (float) rowH - 12.0f),
+                    red.withAlpha (0.22f), 5.0f);
+        }
+
+        // Playhead
+        const int px = laneX + (int) (juce::jmax (0.0, e.positionSeconds()) / total * laneW);
+        c.fill (Rectangle<int> (px - 1, top, 2, y - top), red);
+
+        // ---- Chart
+        if (showChart)
+        {
+            const int cx = bodyW;
+            c.fill (Rectangle<int> (cx, top, chartW, H - top - footH), surface);
+            c.vline (cx, top, H - footH, line);
+            const auto base = song->key.isNotEmpty() && song->key != "?" ? song->key : String ("C");
+            const auto view = transposeKey (base, shift);
+            eyebrow (c, "Chord chart", cx + 20, top + 16, 200);
+            int kx = cx + chartW - 20 - 36;
+            c.button ({ kx, top + 10, 36, 32 }, "+", BtnStyle::Chip, [this] { ++shift; refresh(); }, Icon::None, true, "Up a semitone");
+            kx -= 70;
+            c.text (prettyChord (view), { kx, top + 10, 66, 32 }, sans (16.0f, Weight::Bold), keyText, juce::Justification::centred);
+            kx -= 40;
+            c.button ({ kx, top + 10, 36, 32 }, "-", BtnStyle::Chip, [this] { --shift; refresh(); }, Icon::None, true, "Down a semitone");
+            int cy = top + 56;
+            if (song->sequence.isNotEmpty())
+                cy += c.paragraph ("Sequence: " + song->sequence, cx + 20, cy, chartW - 40, sans (14.0f, Weight::Semibold), inkSoft, 2) + 8;
+            if (song->arrangementNotes.isNotEmpty())
+                cy += c.paragraph (song->arrangementNotes, cx + 20, cy, chartW - 40, sans (14.0f), muted, 3) + 10;
+            if (song->chart.trim().isEmpty())
+                c.paragraph ("No chart for this song yet. The MD can add one in the web app.", cx + 20, cy, chartW - 40, sans (15.0f), muted);
+            else
+            {
+                const float size = 16.0f;
+                const int maxLines = juce::jmax (4, (int) ((H - footH - cy - 10) / (size * 2.4f)));
+                chart (c, transposeChart (song->chart, base, view), cx + 20, cy, chartW - 40, size, false, maxLines);
+            }
+        }
+
+        // ---- Footer
+        const int fy = H - footH;
+        c.fill (Rectangle<int> (0, fy, W, footH), surface);
+        c.hline (fy, 0, W, line);
+        int fx = 24;
+        if (canRec)
+        {
+            eyebrow (c, "Input", fx, fy + 16, 200);
+            const float lvl = e.inputLevel();
+            c.progress ({ (float) fx, (float) fy + 44.0f, 150.0f, 10.0f }, juce::jlimit (0.0f, 1.0f, lvl * 1.4f), lvl > 0.9f ? red : dGreen);
+            fx += 180;
+            const auto& st = ctx.church().settings;
+            eyebrow (c, "Latency", fx, fy + 16, 200);
+            c.text (st.latencyCalibrated ? String (st.latencyMs, 1) + " ms, takes line up" : String ("Not measured"), { fx, fy + 36, 210, 22 },
+                    sans (14.5f, Weight::Semibold), st.latencyCalibrated ? okText : amberText);
+            if (! st.latencyCalibrated)
+                c.button ({ fx + 104, fy + 32, 90, 30 }, "Measure", BtnStyle::Link, [this] { ctx.go (Route::Settings, {}, 2); });
+            fx += 230;
+        }
+        const int pending = pendingCount (clips);
+        const String line1 = status.isNotEmpty() ? status
+                           : pending > 0 ? "Downloading " + plural (pending, "part") + "…"_u
+                           : ! loaded ? "Loading…"_u
+                           : clips.isEmpty() ? String ("No audio for this song yet.")
+                           : cloud.signedIn() ? String ("Everything here is what your team hears on the web too.")
+                                              : String ("Listening as a guest.");
+        c.text (line1, { fx, fy, W - fx - 420, footH }, sans (15.0f), status.isNotEmpty() ? redText : muted);
+
+        int rx = W - 24;
+        if (setlistId.isNotEmpty() && cloud.me() != nullptr)
+        {
+            const bool done = cloud.practiced (songId);
+            const int bw = Canvas::buttonWidth (done ? "Practised" : "Mark practised", Icon::Check);
+            rx -= bw;
+            c.button ({ rx, fy + 18, bw, 44 }, done ? "Practised" : "Mark practised", done ? BtnStyle::ChipOn : BtnStyle::Secondary,
+                      [this] { ctx.cloud.markPracticed (setlistId, songId, [this] (String err) { ctx.say (err.isNotEmpty() ? err : String ("Marked as practised")); }); },
+                      Icon::Check, ! done);
+            rx -= 10;
+        }
+        if (canRec && cloud.hasUnsaved (songId))
+        {
+            const auto label = saving ? "Saving…"_u : String ("Save takes");
+            const int bw = Canvas::buttonWidth (label, Icon::Upload);
+            rx -= bw;
+            c.button ({ rx, fy + 18, bw, 44 }, label, BtnStyle::Primary, [this] { save(); }, Icon::Upload, ! saving);
+        }
+    }
+
+private:
+    struct Lane { bool mute = false, solo = false; float gain = 0.85f; };
+
+    int pendingCount (const juce::Array<cloud::Clip>& clips) const
+    {
+        int n = 0;
+        for (auto& cl : clips) if (cl.active && buffers.count (cl.id) == 0 && failed.count (cl.id) == 0) ++n;
+        return n;
+    }
+
+    void ensureAudio()
+    {
+        for (auto& cl : ctx.cloud.clips (songId))
+        {
+            if (! cl.active || buffers.count (cl.id) > 0 || loading.count (cl.id) > 0 || failed.count (cl.id) > 0)
+                continue;
+            loading.insert (cl.id);
+            ctx.cloud.fetchAudio (cl, [this, cl, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (juce::File f, String err)
+            {
+                if (safe == nullptr) return;
+                if (f == juce::File())
+                {
+                    loading.erase (cl.id);
+                    failed.insert (cl.id);
+                    status = cloud::trackLabel (cl.trackKey) + ": " + (err.isNotEmpty() ? err : String ("couldn't load the audio"));
+                    refresh();
+                    return;
+                }
+                decode (cl.id, f);
+            });
+        }
+    }
+
+    void decode (const String& clipId, const juce::File& file)
+    {
+        decodePool.addJob ([this, clipId, file, safe = juce::Component::SafePointer<CloudStudioPage> (this)]
+        {
+            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+            auto buf = std::make_shared<juce::AudioBuffer<float>>();
+            double rate = 0;
+            if (reader != nullptr && reader->lengthInSamples > 0)
+            {
+                rate = reader->sampleRate;
+                buf->setSize (juce::jlimit (1, 2, (int) reader->numChannels), (int) reader->lengthInSamples);
+                reader->read (buf.get(), 0, (int) reader->lengthInSamples, 0, true, buf->getNumChannels() > 1);
+            }
+            juce::MessageManager::callAsync ([safe, clipId, buf, rate]
+            {
+                if (safe == nullptr) return;
+                safe->loading.erase (clipId);
+                if (rate <= 0)
+                {
+                    safe->failed.insert (clipId);
+                    safe->status = "One part couldn't be decoded.";
+                }
+                else
+                {
+                    safe->buffers[clipId] = { buf, rate };
+                }
+                safe->rebuild();
+                safe->refresh();
+            });
+        });
+    }
+
+    /** Puts every active clip with audio into the engine. */
+    void rebuild()
+    {
+        auto& e = ctx.audio;
+        if (e.isRecording()) return;   // rebuilt when the take finishes
+        const double pos = e.positionSeconds();
+        const bool playingNow = e.isPlaying();
+        e.clearTracks();
+        e.setLoadedKey ("cloud:" + songId);
+        clipGains.clear();
+        peaks.clear();
+        const double rate = e.sampleRate();
+        for (auto& cl : ctx.cloud.clips (songId))
+        {
+            auto it = buffers.find (cl.id);
+            if (! cl.active || it == buffers.end()) continue;
+            const auto& [buf, srcRate] = it->second;
+            const int from = juce::jlimit (0, buf->getNumSamples(), (int) (cl.offset * srcRate));
+            const int len = juce::jlimit (0, buf->getNumSamples() - from, cl.duration > 0 ? (int) (cl.duration * srcRate) : buf->getNumSamples() - from);
+            if (len <= 0) continue;
+            juce::AudioBuffer<float> part (buf->getNumChannels(), len);
+            for (int ch = 0; ch < buf->getNumChannels(); ++ch)
+                part.copyFrom (ch, 0, *buf, ch, from, len);
+            const int idx = e.addTrack (cloud::trackLabel (cl.trackKey), part, srcRate, laneColour (cl.trackKey),
+                                        (juce::int64) (cl.start * rate), cl.local());
+            e.setLane (idx, cl.trackKey);
+            e.setPan (idx, cloud::trackPan (cl.trackKey));
+            clipGains.push_back ((float) cl.gain * (cl.muted ? 0.0f : 1.0f));
+            peaks[cl.id] = e.trackInfo (idx).peaks;
+        }
+        applyMix();
+        e.setPositionSeconds (pos);
+        if (playingNow && ! e.isPlaying()) e.play();
+    }
+
+    void applyMix()
+    {
+        auto& e = ctx.audio;
+        for (int i = 0; i < e.numTracks(); ++i)
+        {
+            const auto info = e.trackInfo (i);
+            const auto& lane = lanes[info.lane];
+            e.setMute (i, lane.mute);
+            e.setSolo (i, lane.solo);
+            e.setGain (i, lane.gain * (i < (int) clipGains.size() ? clipGains[(size_t) i] : 1.0f));
+        }
+    }
+
+    void chooseTake (const String& key)
+    {
+        juce::Array<cloud::Clip> takes;
+        for (auto& cl : ctx.cloud.clips (songId)) if (cl.trackKey == key) takes.add (cl);
+        std::sort (takes.begin(), takes.end(), [] (const cloud::Clip& a, const cloud::Clip& b) { return a.take < b.take; });
+        juce::StringArray items;
+        int ticked = -1;
+        for (int i = 0; i < takes.size(); ++i)
+        {
+            const auto& t = takes.getReference (i);
+            items.add ("Take " + String (t.take) + "  ·  " + studio::timeText (t.start) + "–"_u + studio::timeText (t.end()) + (t.local() ? "  ·  not saved" : ""));
+            if (t.active) ticked = i;
+        }
+        choose (items, [this, takes] (int i)
+        {
+            ctx.cloud.activateTake (songId, takes[i].id);
+            ensureAudio();
+            rebuild();
+            refresh();
+        }, ticked);
+    }
+
+    void toggleRecord()
+    {
+        auto& e = ctx.audio;
+        if (e.isRecording())
+        {
+            e.stopRecording();
+            e.stop();
+            refresh();
+            return;
+        }
+        const auto key = armed;
+        const auto file = ctx.cloud.takesFolder().getChildFile (songId).getChildFile (key + "-" + String (juce::Time::currentTimeMillis()) + ".wav");
+        e.setLatencyMs (ctx.church().settings.latencyMs);
+        e.onTakeFinished = [this, key, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (juce::File f, juce::int64 offsetSamples)
+        {
+            if (safe == nullptr) return;
+            takeFinished (key, f, (double) offsetSamples / ctx.audio.sampleRate());
+        };
+        String error;
+        recordStartedAt = juce::jmax (0.0, e.positionSeconds());
+        if (! e.startRecording (file, error))
+            ctx.say (error);
+        refresh();
+    }
+
+    void takeFinished (const String& key, const juce::File& f, double offsetSeconds)
+    {
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f));
+        if (reader == nullptr || reader->lengthInSamples < reader->sampleRate * 0.2)
+        {
+            ctx.say ("That take was too short to keep.");
+            f.deleteFile();
+            rebuild();
+            refresh();
+            return;
+        }
+        const double rate = reader->sampleRate;
+        auto buf = std::make_shared<juce::AudioBuffer<float>> (1, (int) reader->lengthInSamples);
+        reader->read (buf.get(), 0, (int) reader->lengthInSamples, 0, true, false);
+        // A take that starts before 0:00 once latency is taken off keeps its true alignment
+        // by trimming its head, as on the web.
+        const double trim = offsetSeconds < 0 ? -offsetSeconds : 0.0;
+        const double start = juce::jmax (0.0, offsetSeconds);
+        const double length = (double) buf->getNumSamples() / rate - trim;
+        const int from = juce::jmin (buf->getNumSamples() - 1, (int) (trim * rate));
+        auto pk = cloud::webPeaks (buf->getReadPointer (0) + from, buf->getNumSamples() - from);
+        const auto clip = ctx.cloud.addLocalTake (songId, key, f, start, length, trim, pk);
+        buffers[clip.id] = { buf, rate };
+        rebuild();
+        ctx.say ("Take " + String (clip.take) + " on " + cloud::trackLabel (key) + ". Save takes to share it with the team.");
+        refresh();
+    }
+
+    void save()
+    {
+        if (saving) return;
+        saving = true;
+        // Remember local buffers by lane and take so they survive the id change on upload.
+        std::map<String, std::pair<std::shared_ptr<juce::AudioBuffer<float>>, double>> byTake;
+        for (auto& cl : ctx.cloud.clips (songId))
+            if (cl.local())
+                if (auto it = buffers.find (cl.id); it != buffers.end())
+                    byTake[cl.trackKey + "#" + String (cl.take)] = it->second;
+        refresh();
+        ctx.cloud.saveTakes (songId, [this, byTake, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (String err)
+        {
+            if (safe == nullptr) return;
+            saving = false;
+            for (auto& cl : ctx.cloud.clips (songId))
+                if (buffers.count (cl.id) == 0)
+                    if (auto it = byTake.find (cl.trackKey + "#" + String (cl.take)); it != byTake.end())
+                        buffers[cl.id] = it->second;
+            rebuild();
+            ctx.say (err.isNotEmpty() ? err : String ("Saved. The team hears it on the web and here."));
+            refresh();
+        });
+    }
+
+    void timerCallback() override
+    {
+        auto& e = ctx.audio;
+        if (e.isPlaying() || e.isRecording() || e.inputLevel() > 0.001f || wasPlaying)
+            repaint();
+        wasPlaying = e.isPlaying();
+    }
+
+    String songId, setlistId, armed { "song" }, status;
+    std::map<String, Lane> lanes;
+    std::map<String, std::pair<std::shared_ptr<juce::AudioBuffer<float>>, double>> buffers;
+    std::map<String, std::vector<float>> peaks;
+    std::vector<float> clipGains;
+    std::set<String> loading, failed;
+    juce::AudioFormatManager formats;
+    juce::ThreadPool decodePool { 2 };
+    bool loaded = false, showChart = false, saving = false, wasPlaying = false;
+    int shift = 0;
+    double recordStartedAt = 0.0;
+};
+
+std::unique_ptr<Page> makeSignIn (AppContext& c)                          { return std::make_unique<SignInPage> (c); }
+std::unique_ptr<Page> makeSetlists (AppContext& c)                        { return std::make_unique<SetlistsPage> (c); }
+std::unique_ptr<Page> makeSetlist (AppContext& c, const String& id)       { return std::make_unique<SetlistPage> (c, id); }
+std::unique_ptr<Page> makeTeamSongs (AppContext& c)                       { return std::make_unique<TeamSongsPage> (c); }
+std::unique_ptr<Page> makeExplore (AppContext& c)                         { return std::make_unique<ExplorePage> (c); }
+std::unique_ptr<Page> makeCloudStudio (AppContext& c, const String& id)   { return std::make_unique<CloudStudioPage> (c, id); }
+} // namespace hmd

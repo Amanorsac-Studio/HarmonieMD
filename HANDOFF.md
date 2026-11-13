@@ -1,61 +1,51 @@
 # HarmonieMD handoff
 
-_Last updated: 2026-11-08_
+_Last updated: 2026-11-13_
 
-## Status
-HarmonieMD is now a native **JUCE 8 (C++20)** app in `app/`. It covers church
-team management (planning, scheduling, people, songs, messages, reports) plus
-the original rehearsal **Studio**. Every page from the design plan is built
-and working.
+## Direction
+HarmonieMD is a **worship-team app** with two front ends on one Supabase backend:
 
-- `HarmonieTests`: 1,840 checks pass (dates, storage, scheduling, planning,
-  transposition, reports, latency detection, practice audio).
-- The app builds on Linux with no warnings. CI (`.github/workflows/build.yml`)
-  builds Linux, macOS and Windows, runs the tests, and renders screenshots.
-  macOS and Windows have not been built locally yet; CI is the first check.
-- `docs/screenshots/` has every page, rendered by the app itself
-  (`--screenshots`).
-- The old React/Electron prototype was moved to `legacy/web-prototype/`
-  untouched.
-
-## Decisions made
-| Topic | Decision | Why |
+| Part | Where | What |
 |---|---|---|
-| Framework | JUCE 8, CMake, fetched at configure time | Native app, real audio I/O, one codebase for desktop (iOS/Android possible later) |
-| Audio | Plain JUCE `AudioDeviceManager` with our own mixer | Enough for playback, click, loop and recording. Tracktion Engine only if we need plugins or editing |
-| Data | One JSON file per computer, auto-saved, export/import | Ships now with no server; easy to move to sync later |
-| UI | Pages draw themselves via a small `Canvas` layer; invisible `HitButton`s give clicks, keyboard focus and screen-reader names | Fast to build many pages and keeps the mockup look |
-| Fonts | Source Sans 3 + Source Serif 4, bundled | OFL licensed, close to the mockups |
-| Practice audio | Generated from each song's chord chart until a real stem is recorded | Every song can be rehearsed on day one |
-| Latency | Measured with a test chirp and cross-correlation; takes are shifted by it | Drivers misreport latency, which is why takes drift |
-| Monitoring | Off by default; UI recommends the interface's direct monitor | From the home-studio research: zero latency only outside the computer |
-| Example data | "Grace Church", generated around today's date | Same scenario as the mockups: open sound slot, Kids decline, pending guitar |
+| Web app | `web/` | The original React app (restored), with service order, chord charts, availability, Bass lanes, live EQ and mix export added. Electron and Capacitor wrappers for desktop/phone. |
+| Desktop app | `app/` | JUCE 8 (C++20). Signs in to the same Supabase project and shows the same team, setlists, songs and takes. Records takes that upload exactly like the web app's. |
+| Database | `supabase/` | Migrations 000–009, shared by both apps. |
 
-## How it fits together
-- `app/Source/Model`: types, JSON, `Store` (save + change notifications), example church.
-- `app/Source/Logic`: readiness, needs-attention, candidates (available / busy / conflict / away),
-  assign/respond/replace, blocks that reopen slots, run-sheet times, templates, transposition, reports.
-- `app/Source/Audio`: `AudioEngine` (tracks, click, count-in, loop, recording with latency offset,
-  latency test), `LatencyDetector`, `PartSynth`.
-- `app/Source/UI`: `MainComponent` shell (sidebar, search, volunteer tabs, back stack, toasts);
-  pages in `UI/Pages/*.cpp`; `Studio.cpp` loads stems and takes for a song.
+Both use the white design: warm white `#F7F6F2`, ink `#202724`, evergreen `#204C3B`,
+Source Serif 4 headings.
 
-## Known limits (next work, in order)
-1. **No sync between devices.** Volunteers only see what's on the computer they use. Next: a
-   sync service (the old Supabase project in `legacy/web-prototype/supabase` is a starting
-   point) with sign-in, then push notifications for requests.
-2. **Notifications are records, not deliveries.** "Notify teams", reminders and the text-message
-   preference write to message threads; nothing is emailed or texted yet.
-3. **Mobile packaging.** The volunteer UI is sized for phones, but no iOS/Android targets exist
-   yet (JUCE supports both; add them in CMake).
-4. **Practice speed.** There is no slow-down. Adding time-stretch (e.g. Signalsmith Stretch, MIT)
-   is the plan.
-5. **MD mode cues** show on the MD's screen only; sending them to in-ears needs the sync layer.
-6. **Licensing.** Closed-source distribution needs a commercial JUCE licence.
+## Principles (from the original HarmonieMD, kept in both apps)
+- SATB-native: every song has nine lanes, `song` plus soprano/alto/tenor/bass L/R.
+- Roles: `md` (everything), `amd` (records vocals), `choir` (listens, RSVPs, marks practised). Join codes and MD approval.
+- Nothing is thrown away: re-recording keeps the earlier take inactive (`is_active`, `take_number`).
+- Local first: takes stay on the device until **Save**. The desktop keeps unsaved takes across restarts (`pending-takes.json`).
+- We measure latency (test chirp) and place takes by it; a take that would start before 0:00 keeps its alignment with `clip_offset`.
 
-## Research that shaped this
-1. Tracktion talk: don't build a DAW engine; we kept audio to what rehearsal needs.
-2. Home-studio video: monitoring and latency matter most, so the app measures and compensates
-   latency and points people to direct monitoring.
-3. Scope: "like Planning Center Services" for planning and scheduling. Giving, registrations and
-   check-in are out of scope.
+## Live database status (project krqpqiazohafojnjybuz)
+- Had 000–004. `supabase/apply-to-live.sql` (007 + 008) **has been run**.
+- `supabase/apply-to-live-2.sql` (005 takes, 006 security, 009 guest listening) **still needs running**. Until then:
+  anonymous visitors can read setlists, recording uploads fall back to no take columns, and guests can't play public songs.
+
+## Desktop app: how it fits together
+- `app/Source/Cloud/Supabase.*`: blocking client on `juce::WebInputStream` (password sign-in + refresh,
+  PostgREST select/insert/update/upsert/delete, storage upload/download). libcurl on Linux.
+- `app/Source/Cloud/CloudTypes.*`: rows, comping rules, the web's 1,500-point peaks. Unit tested.
+- `app/Source/Cloud/CloudStore.*`: state on the message thread, network on a thread pool, session in
+  `cloud-session.json`, downloaded audio in `cloud-cache/`, recorded takes in `cloud-takes/`.
+- `app/Source/UI/Pages/CloudPages.cpp`: Sign in, Setlists, Setlist (details, RSVP, service order, songs, team),
+  Songs, Explore, Studio (nine lanes, M/S, arm, takes menu, record, Save, chart with transpose, Mark practised).
+- `AudioEngine` now has stereo tracks and equal-power pan (same angles as the web mixer).
+- The older local planner pages (Plans, Scheduling, People…) are still compiled but not in the navigation.
+
+## Testing
+- `HarmonieTests`: all pass. `HMD_LIVE=1 HarmonieTests` also checks the live project as a guest.
+- `HarmonieMD --screenshots <dir>` renders the worship-team pages with demo data (no login needed).
+- A signed-in run against real data needs a test account; sign-in has only been checked with a wrong password.
+
+## Next
+1. Run `apply-to-live-2.sql`, then re-run `HMD_LIVE=1 HarmonieTests` (guests should see public clips; setlists 0).
+2. Test sign-in, recording and Save on the desktop with an MD account; confirm the take plays on the web.
+3. Editing service order and charts on desktop (web-only today).
+4. Per-lane volume faders and EQ on desktop (web has them).
+5. Rebuild the Windows installer / preview release from the new desktop app.
+6. Licensing: closed-source distribution needs a commercial JUCE licence.
