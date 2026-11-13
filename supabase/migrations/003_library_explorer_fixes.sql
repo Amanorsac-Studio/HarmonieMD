@@ -28,7 +28,8 @@ alter table song_library add column if not exists category text;
 alter table song_library add column if not exists cover_image_url text;
 
 -- Recreate the public catalog view to expose the new columns.
-create or replace view public_songs
+drop view if exists public_songs;
+create view public_songs
 with (security_invoker = off) as
 select
   s.id,

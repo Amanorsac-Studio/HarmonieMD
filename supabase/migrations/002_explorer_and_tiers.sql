@@ -12,7 +12,8 @@ alter table song_library add column if not exists is_public boolean not null def
 
 -- Safe public catalog view: exposes ONLY safe columns (never join codes).
 -- security_invoker=off so any signed-in user can read it regardless of team RLS.
-create or replace view public_songs
+drop view if exists public_songs;
+create view public_songs
 with (security_invoker = off) as
 select
   s.id,
