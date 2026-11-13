@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMusic, IconCheck, IconAlert } from './Icons'
+import AvailabilityPanel from './AvailabilityPanel'
 
 const PARTS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Keys', 'Drums', 'Guitar', 'Music Director']
 
@@ -100,6 +101,8 @@ export default function ProfilePage() {
 
         <button className="btn btn-primary" onClick={handleSave} disabled={busy}>{busy ? 'Saving…' : 'Save Profile'}</button>
       </div>
+
+      <AvailabilityPanel />
 
       <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '20px' }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 14 }}>Change Password</h3>

@@ -274,9 +274,14 @@ export const useStore = create((set, get) => ({
 
       const mappedSetlists = setlists.map(sl => ({
         id: sl.id, title: sl.title, date: sl.date, status: sl.status, desc: sl.description || '', notes: sl.md_notes || '',
+        // Worship-team details (migration 008); undefined on older schemas.
+        serviceDate: sl.service_date || null, serviceTimes: sl.service_times || [],
+        callTime: sl.call_time || '', location: sl.location || '', rehearsalAt: sl.rehearsal_at || null,
         songs: setlistSongs.filter(ss => ss.setlist_id === sl.id).map(ss => ({
           id: ss.song_library_id, setlistSongId: ss.id,
           title: ss.song_library?.title || '', key: ss.song_library?.song_key || '?', bpm: ss.song_library?.bpm || 0,
+          chart: ss.song_library?.chart || '', timeSig: ss.song_library?.time_sig || '4/4',
+          sequence: ss.song_library?.sequence || '', arrangementNotes: ss.song_library?.arrangement_notes || '',
           practiced: ss.practiced_count || 0,
         }))
       }))
@@ -285,6 +290,7 @@ export const useStore = create((set, get) => ({
       }))
       const mappedLibrary = (library || []).map(s => ({
         id: s.id, title: s.title, key: s.song_key, bpm: s.bpm, isPublic: !!s.is_public,
+        chart: s.chart || '', timeSig: s.time_sig || '4/4', sequence: s.sequence || '', arrangementNotes: s.arrangement_notes || '',
         category: s.category || null, coverImageUrl: s.cover_image_url || null,
         hasAudio: songsWithAudio.has(s.id),
         previewPeaks: previewBySong[s.id]?.peaks || null,
@@ -317,6 +323,109 @@ export const useStore = create((set, get) => ({
     if (error) { console.error(error); return }
     await get().loadDB()
   },
+  // ── Worship-team planning (migration 008) ──────────────────────────
+  // If the tables/columns aren't on the server yet, these record that in
+  // `worshipSchemaMissing` and do nothing else, so the rest of the app keeps
+  // working and the UI can explain what to run.
+  worshipSchemaMissing: false,
+  serviceOrder: {},        // setlistId -> items[]
+  availability: [],        // this team's blocks: { id, memberId, from, to, note }
+
+  _worshipError: (error) => {
+    if (error && /setlist_items|member_availability|service_date|service_times|call_time|location|rehearsal_at|chart|time_sig|sequence|arrangement_notes|schema cache|does not exist/i.test(error.message || '')) {
+      set({ worshipSchemaMissing: true })
+      return true
+    }
+    if (error) console.error(error)
+    return !!error
+  },
+
+  updateSetlistDetails: async (id, { serviceDate, serviceTimes, callTime, location }) => {
+    const { error } = await supabase.from('setlists').update({
+      service_date: serviceDate || null, service_times: serviceTimes || [], call_time: callTime || null, location: location || null,
+    }).eq('id', id)
+    if (get()._worshipError(error)) return false
+    await get().loadDB()
+    return true
+  },
+
+  loadServiceOrder: async (setlistId) => {
+    const { data, error } = await supabase.from('setlist_items').select('*').eq('setlist_id', setlistId).order('position')
+    if (get()._worshipError(error)) return
+    set(s => ({ serviceOrder: { ...s.serviceOrder, [setlistId]: (data || []).map(r => ({
+      id: r.id, position: r.position, kind: r.kind, title: r.title, who: r.who || '', lengthSec: r.length_sec || 0,
+      songId: r.song_library_id || null, key: r.song_key || '', notes: r.notes || '', cues: r.cues || [],
+    })) } }))
+  },
+
+  saveServiceItem: async (setlistId, item) => {
+    const teamId = get().team?.id
+    const row = {
+      setlist_id: setlistId, team_id: teamId, position: item.position ?? 0, kind: item.kind || 'item',
+      title: item.title, who: item.who || null, length_sec: item.lengthSec || 0,
+      song_library_id: item.songId || null, song_key: item.key || null, notes: item.notes || null, cues: item.cues || [],
+    }
+    const { error } = item.id
+      ? await supabase.from('setlist_items').update(row).eq('id', item.id)
+      : await supabase.from('setlist_items').insert(row)
+    if (get()._worshipError(error)) return false
+    await get().loadServiceOrder(setlistId)
+    return true
+  },
+
+  deleteServiceItem: async (setlistId, itemId) => {
+    const { error } = await supabase.from('setlist_items').delete().eq('id', itemId)
+    if (get()._worshipError(error)) return
+    await get().loadServiceOrder(setlistId)
+  },
+
+  /** Writes positions 0..n-1 in the given order. */
+  reorderServiceItems: async (setlistId, orderedIds) => {
+    const items = get().serviceOrder[setlistId] || []
+    set(s => ({ serviceOrder: { ...s.serviceOrder, [setlistId]: orderedIds.map((id, i) => ({ ...items.find(x => x.id === id), position: i })) } }))
+    for (let i = 0; i < orderedIds.length; i++)
+      await supabase.from('setlist_items').update({ position: i }).eq('id', orderedIds[i])
+  },
+
+  updateSongChart: async (songId, { chart, timeSig, sequence, arrangementNotes, key }) => {
+    const payload = { chart: chart ?? null, time_sig: timeSig || '4/4', sequence: sequence || null, arrangement_notes: arrangementNotes || null }
+    if (key) payload.song_key = key
+    const { error } = await supabase.from('song_library').update(payload).eq('id', songId)
+    if (get()._worshipError(error)) return false
+    await get().loadDB()
+    return true
+  },
+
+  loadAvailability: async () => {
+    const teamId = get().team?.id
+    if (!teamId) return
+    const { data, error } = await supabase.from('member_availability').select('*').eq('team_id', teamId).order('from_date')
+    if (get()._worshipError(error)) return
+    set({ availability: (data || []).map(r => ({ id: r.id, memberId: r.member_id, from: r.from_date, to: r.to_date, note: r.note || '' })) })
+  },
+
+  addAvailability: async (from, to, note) => {
+    const teamId = get().team?.id, memberId = get().teamMember?.id
+    if (!teamId || !memberId) return false
+    const [a, b] = from <= to ? [from, to] : [to, from]
+    const { error } = await supabase.from('member_availability').insert({ team_id: teamId, member_id: memberId, from_date: a, to_date: b, note: note || null })
+    if (get()._worshipError(error)) return false
+    await get().loadAvailability()
+    return true
+  },
+
+  removeAvailability: async (id) => {
+    const { error } = await supabase.from('member_availability').delete().eq('id', id)
+    if (get()._worshipError(error)) return
+    await get().loadAvailability()
+  },
+
+  /** The block that keeps a member from serving on a date (YYYY-MM-DD), if any. */
+  awayOn: (memberId, date) => {
+    if (!date) return null
+    return get().availability.find(b => b.memberId === memberId && b.from <= date && b.to >= date) || null
+  },
+
   deleteSetlist: async (id) => {
     const { error } = await supabase.from('setlists').delete().eq('id', id)
     if (error) { console.error(error); return }

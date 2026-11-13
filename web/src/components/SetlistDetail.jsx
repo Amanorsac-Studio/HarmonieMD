@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import SongAssignments from './SongAssignments'
+import ServiceOrder from './ServiceOrder'
 import ConfirmModal, { isDontAskSet } from './ConfirmModal'
 
 const REMOVE_SONG_DONT_ASK_KEY = 'hmd_hide_setlist_remove_confirm'
@@ -11,6 +12,7 @@ export default function SetlistDetail() {
     updateSetlist, addSong, deleteSong, updateSong, addExistingSongToSetlist, updateNotes,
     loadAssignments, assignmentsBySong,
     loadAttendance, attendance, inviteMember, removeFromSetlist, respondAttendance,
+    loadAvailability, awayOn,
   } = useStore()
 
   const isMD = teamMember?.role === 'md'
@@ -29,6 +31,7 @@ export default function SetlistDetail() {
     if (!sl) return
     sl.songs.forEach(s => loadAssignments(s.id))
     loadAttendance(sl.id)
+    loadAvailability()
   }, [sl?.id])
 
   if (!sl) return <p>Setlist not found.</p>
@@ -133,6 +136,8 @@ export default function SetlistDetail() {
         </div>
       )}
 
+      <ServiceOrder setlist={sl} isMD={isMD} />
+
       {/* Songs */}
       <div className="songs-hdr">
         <h2>Songs ({sl.songs.length})</h2>
@@ -206,6 +211,9 @@ export default function SetlistDetail() {
               <div style={{ fontSize: 13, fontWeight: 600 }}>{a.member_name}</div>
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>{a.member_part}</div>
             </div>
+            {awayOn(a.member_id, sl.serviceDate) && (
+              <span title={awayOn(a.member_id, sl.serviceDate).note || 'Blocked this date'} style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: 'var(--panel2)', color: '#fbbf24', border: '1px dashed #fbbf24' }}>Away</span>
+            )}
             <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: a.status === 'confirmed' ? '#064e3b' : a.status === 'declined' ? '#450a0a' : 'var(--panel2)', color: a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--muted)', border: `1px solid ${a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--border)'}` }}>
               {a.status === 'confirmed' ? '✓ Confirmed' : a.status === 'declined' ? '✗ Declined' : '⏳ Pending'}
             </span>
@@ -313,6 +321,7 @@ export default function SetlistDetail() {
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{m.name}</div>
                       <div style={{ fontSize: 10, color: 'var(--muted)' }}>{m.part}</div>
                     </div>
+                    {awayOn(m.id, sl.serviceDate) && <span style={{ fontSize: 10, fontWeight: 600, color: '#fbbf24' }} title={awayOn(m.id, sl.serviceDate).note || ''}>Away{awayOn(m.id, sl.serviceDate).note ? ` · ${awayOn(m.id, sl.serviceDate).note}` : ''}</span>}
                     {alreadyAdded ? <span style={{ fontSize: 11, color: 'var(--accent2)' }}>✓ Added</span> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>＋ Add</span>}
                   </div>
                 )

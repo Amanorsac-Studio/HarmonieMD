@@ -149,6 +149,7 @@ button,input,textarea,select{font-family:inherit}
 
 .page-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;gap:12px;flex-wrap:wrap}
 .page-hdr h1{font-size:24px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(180deg,#fff,#c3ccea);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.page-hdr h1 .badge{-webkit-text-fill-color:currentColor;background-clip:border-box;-webkit-background-clip:border-box}
 .page-hdr p{font-size:12px;color:var(--muted);margin-top:4px}
 .page-hdr-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .badge{display:inline-flex;padding:3px 11px;border-radius:20px;font-size:11px;font-weight:600}
@@ -310,3 +311,45 @@ input[type=range]{height:4px;border-radius:2px;cursor:pointer}
 
 /* Spinner for sync/loading indicators */
 @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* ── Service order (worship-team planning) ── */
+.so-details{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:18px}
+.so-chips{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+.so-detail-form{width:100%}
+.so-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13px;margin-bottom:22px;line-height:1.6}
+.so-missing{border-style:dashed}
+.so-empty{background:var(--panel);border:1px dashed var(--border);border-radius:10px;padding:20px 16px;text-align:center;color:var(--muted);font-size:12px}
+.so-list{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.so-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--border);font-size:13px}
+.so-row:first-child{border-top:none}
+.so-header{background:var(--panel2);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.so-header .so-title{flex:1}
+.so-time{width:44px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.so-main{flex:1;min-width:0}
+.so-title{font-weight:600;display:flex;align-items:center;gap:8px}
+.so-key{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;background:rgba(124,106,247,.18);color:#c4b5fd}
+.so-notes{font-size:11px;color:var(--muted);margin-top:2px}
+.so-who{width:140px;flex:none;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.so-len{width:48px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.so-tools{display:flex;gap:2px;flex:none}
+.so-tool{background:none;border:none;color:var(--muted);cursor:pointer;font-size:11px;padding:4px 6px;border-radius:5px}
+.so-tool:hover{background:var(--panel2);color:var(--text)}
+@media (max-width:640px){.so-who{display:none}}
+
+/* ── Chord chart ── */
+.chart-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.chart-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chart-toggle{background:none;border:none;color:var(--text);font:600 13px inherit;cursor:pointer;padding:4px 0}
+.chart-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chart-controls select{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font:inherit;font-size:12px}
+.chart-help{font-size:11px;color:var(--muted);margin:10px 0}
+.chart-editor{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px 12px;font:13px/1.6 'JetBrains Mono',ui-monospace,monospace;margin-bottom:10px;resize:vertical}
+.chart-meta{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:10px 0}
+.chart{margin-top:10px;font-size:16px;line-height:1.25;overflow-x:auto}
+.chart-section{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.chart-gap{height:8px}
+.chart-line{display:flex;flex-wrap:wrap;margin-bottom:6px}
+.chart-seg{display:inline-flex;flex-direction:column;white-space:pre}
+.chart-chord{font-weight:700;font-size:13px;color:var(--accent2);min-height:16px;padding-right:6px}
+.chart-words{font-family:Georgia,'Times New Roman',serif}
+.chords-only .chart-seg{margin-right:14px}

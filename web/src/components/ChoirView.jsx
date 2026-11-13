@@ -3,6 +3,7 @@ import { useStore } from '../store/useStore'
 import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, ensureSongLoaded, refreshSongFromCloud, drawTrackTimeline, doSeek, setReverbLive } from '../audio/engine'
 import Timeline from './Timeline'
 import FaderCard from './FaderCard'
+import ChartPanel from './ChartPanel'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconChevronRight,
   IconCheck, IconMusic, IconRefresh, IconSliders,
@@ -180,6 +181,8 @@ export default function ChoirView() {
           {!isPracticed && <button className="btn btn-teal" onClick={() => markPracticed(currentSongId, currentSetlistId)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconCheck size={12} /> Mark Practiced</button>}
         </div>
       )}
+
+      <ChartPanel song={song} isMD={isMD} />
 
       <div className="reverb-bar" style={{ marginBottom: 16 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconSliders size={12} /> Vocal Reverb</label>
