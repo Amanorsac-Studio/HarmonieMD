@@ -70,7 +70,7 @@ export default function Announcements() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{a.title}</span>
                 {a.priority === 'urgent' && (
-                  <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, background: '#450a0a', border: '1px solid var(--red)', color: 'var(--red)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.5px' }}>Urgent</span>
+                  <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, background: 'var(--bad-bg)', border: '1px solid var(--red)', color: 'var(--red)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.5px' }}>Urgent</span>
                 )}
               </div>
               <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 8, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{a.body}</div>
@@ -105,7 +105,7 @@ export default function Announcements() {
               <div style={{ display: 'flex', gap: 8 }}>
                 {['normal', 'urgent'].map(p => (
                   <button key={p} onClick={() => setForm(f => ({ ...f, priority: p }))}
-                    style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: `1px solid ${form.priority === p ? (p === 'urgent' ? 'var(--red)' : 'var(--accent)') : 'var(--border)'}`, background: form.priority === p ? (p === 'urgent' ? '#450a0a' : '#1e1b4b') : 'transparent', color: form.priority === p ? (p === 'urgent' ? 'var(--red)' : 'var(--accent)') : 'var(--muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: `1px solid ${form.priority === p ? (p === 'urgent' ? 'var(--red)' : 'var(--accent)') : 'var(--border)'}`, background: form.priority === p ? (p === 'urgent' ? 'var(--bad-bg)' : 'var(--info-bg)') : 'transparent', color: form.priority === p ? (p === 'urgent' ? 'var(--red)' : 'var(--accent)') : 'var(--muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {p === 'urgent' ? '🚨 Urgent' : '📌 Normal'}
                   </button>
                 ))}

@@ -34,14 +34,14 @@ export default function MiniPlayer() {
       position: 'fixed',
       bottom: 0, left: 0, right: 0,
       zIndex: 999,
-      background: '#0f1120',
+      background: 'var(--surface)',
       borderTop: '1px solid var(--border)',
       padding: '0 20px',
       height: 64,
       display: 'flex',
       alignItems: 'center',
       gap: 16,
-      boxShadow: '0 -8px 32px rgba(0,0,0,0.6)',
+      boxShadow: 'var(--shadow-lg)',
     }}>
       {/* Playing indicator dot */}
       <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--green)', flexShrink: 0, animation: isPaused ? 'none' : 'pulse 1.5s infinite' }} />

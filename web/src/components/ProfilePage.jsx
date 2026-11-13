@@ -96,8 +96,8 @@ export default function ProfilePage() {
             style={{ width: '100%', background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 12px', color: 'var(--text)', fontSize: 13, fontFamily: 'inherit', resize: 'vertical' }} />
         </div>
 
-        {err && <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'center', gap: 6 }}><IconAlert size={13} /> {err}</div>}
-        {saved && <div style={{ background: 'rgba(52,211,153,0.1)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)', display: 'flex', alignItems: 'center', gap: 6 }}><IconCheck size={13} /> Profile saved</div>}
+        {err && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--red)', display: 'flex', alignItems: 'center', gap: 6 }}><IconAlert size={13} /> {err}</div>}
+        {saved && <div style={{ background: 'var(--ok-bg)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)', display: 'flex', alignItems: 'center', gap: 6 }}><IconCheck size={13} /> Profile saved</div>}
 
         <button className="btn btn-primary" onClick={handleSave} disabled={busy}>{busy ? 'Saving…' : 'Save Profile'}</button>
       </div>
@@ -110,8 +110,8 @@ export default function ProfilePage() {
         <div className="mfield"><label>New password</label><input type="password" value={pw1} onChange={e => setPw1(e.target.value)} placeholder="At least 6 characters" /></div>
         <div className="mfield"><label>Confirm new password</label><input type="password" value={pw2} onChange={e => setPw2(e.target.value)} /></div>
 
-        {pwErr && <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--red)' }}>{pwErr}</div>}
-        {pwSaved && <div style={{ background: 'rgba(52,211,153,0.1)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)' }}>Password updated</div>}
+        {pwErr && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--red)' }}>{pwErr}</div>}
+        {pwSaved && <div style={{ background: 'var(--ok-bg)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)' }}>Password updated</div>}
 
         <button className="btn btn-primary" onClick={handleChangePassword} disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update Password'}</button>
       </div>

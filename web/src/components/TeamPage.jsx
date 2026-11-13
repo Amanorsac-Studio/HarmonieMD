@@ -83,7 +83,7 @@ export default function TeamPage() {
         <>
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, color: 'var(--yellow)', display: 'flex', alignItems: 'center', gap: 6 }}><IconClock size={14} /> Pending Approval ({pending.length})</div>
           {atCapacity && (
-            <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 11, color: 'var(--red)' }}>
+            <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 11, color: 'var(--red)' }}>
               Your {planName} plan is full ({cap} members). Upgrade to approve more.
             </div>
           )}
@@ -151,7 +151,7 @@ export default function TeamPage() {
                 return (
                   <div key={t.id} style={{
                     border: `1px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
-                    borderRadius: 12, padding: '16px 14px', background: isCurrent ? 'rgba(124,106,247,0.06)' : 'var(--panel2)',
+                    borderRadius: 12, padding: '16px 14px', background: isCurrent ? 'var(--info-bg)' : 'var(--panel2)',
                     display: 'flex', flexDirection: 'column', gap: 8,
                   }}>
                     <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>

@@ -13,10 +13,10 @@ const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor', 'bass']
 // Compact per-part strips shown below the main timeline — song is already
 // the main timeline above, so just the harmony parts here.
 const PART_STRIPS = [
-  ['soprano_l', 'Soprano', '#a78bfa'],
-  ['alto_l', 'Alto', '#2dd4bf'],
-  ['tenor_l', 'Tenor', '#fbbf24'],
-  ['bass_l', 'Bass', '#fb923c'],
+  ['soprano_l', 'Soprano', '#7C6AC9'],
+  ['alto_l', 'Alto', '#0F8C80'],
+  ['tenor_l', 'Tenor', '#B7791F'],
+  ['bass_l', 'Bass', '#C2571A'],
 ]
 
 function PartStrip({ songId, trackKey, label, color }) {
@@ -172,7 +172,7 @@ export default function ChoirView() {
       </div>
 
       {!isMD && sl && (
-        <div style={{ background: isPracticed ? '#064e3b' : 'var(--panel)', border: `1px solid ${isPracticed ? 'var(--green)' : 'var(--border)'}`, borderRadius: 10, padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ background: isPracticed ? 'var(--ok-bg)' : 'var(--panel)', border: `1px solid ${isPracticed ? 'var(--green)' : 'var(--border)'}`, borderRadius: 10, padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ color: isPracticed ? 'var(--green)' : 'var(--accent2)' }}>{isPracticed ? <IconCheck size={20} /> : <IconMusic size={20} />}</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: isPracticed ? 'var(--green)' : 'var(--text)' }}>{isPracticed ? 'Marked as practiced' : 'Done practicing?'}</div>

@@ -1199,23 +1199,40 @@ function drawWaveBars(ctx2, d, W, H, color, playFrac, active) {
     ctx2.restore()
   }
 
-  // subtle center reference line
+  // subtle center reference line (in the wave colour, so it reads on light and dark)
   ctx2.globalAlpha = 0.18
-  ctx2.fillStyle = '#ffffff'
+  ctx2.fillStyle = color
   ctx2.fillRect(0, cx - 0.25, W, 0.5)
   ctx2.globalAlpha = 1
 }
 
-function drawPlayhead(ctx2, x, H, withCap) {
+// Canvas colours follow the page theme (warm white pages, dark studio editor):
+// read the CSS custom properties in effect on the canvas element itself.
+function canvasTheme(el) {
+  const cs = getComputedStyle(el)
+  const v = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback
+  const dark = !!el.closest?.('.theme-dark')
+  return {
+    bg: v('--well-bg', '#08090f'),
+    muted: v('--muted', '#6b7694'),
+    rule: v('--border-strong', 'rgba(42,48,80,0.8)'),
+    ink: dark ? 'rgba(255,255,255,0.95)' : v('--text', '#202724'),
+    glow: dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0)',
+    accent: v('--accent', '#7c6af7'),
+    song: v('--song', '#10b981'),
+  }
+}
+
+function drawPlayhead(ctx2, x, H, withCap, th) {
   ctx2.save()
-  ctx2.shadowColor = 'rgba(255,255,255,0.7)'
+  ctx2.shadowColor = th ? th.glow : 'rgba(255,255,255,0.7)'
   ctx2.shadowBlur = 6
-  ctx2.strokeStyle = 'rgba(255,255,255,0.95)'
+  ctx2.strokeStyle = th ? th.ink : 'rgba(255,255,255,0.95)'
   ctx2.lineWidth = 1.5
   ctx2.beginPath(); ctx2.moveTo(x, 0); ctx2.lineTo(x, H); ctx2.stroke()
   ctx2.restore()
   if (withCap) {
-    ctx2.fillStyle = 'rgba(255,255,255,0.95)'
+    ctx2.fillStyle = th ? th.ink : 'rgba(255,255,255,0.95)'
     ctx2.beginPath(); ctx2.moveTo(x - 5, 0); ctx2.lineTo(x + 5, 0); ctx2.lineTo(x, 7); ctx2.closePath(); ctx2.fill()
   }
 }
@@ -1230,13 +1247,14 @@ export function drawTrackWaveform(canvasEl, songId, trackKey) {
   const ctx2 = canvasEl.getContext('2d')
   const d = songAudio.waveData[trackKey]
   const track = songAudio.tracks[trackKey]
-  ctx2.fillStyle = '#07080d'; ctx2.fillRect(0, 0, W, H)
+  const th = canvasTheme(canvasEl)
+  ctx2.fillStyle = th.bg; ctx2.fillRect(0, 0, W, H)
   if (!d || !track) return
 
   const active = state.isPlaying && !state.isPaused && !track.muted
   drawWaveBars(ctx2, d, W, H, track.color, state.playheadPos, active)
   const pos = state.playheadPos
-  if (pos > 0 || state.isPlaying) drawPlayhead(ctx2, pos * W, H, false)
+  if (pos > 0 || state.isPlaying) drawPlayhead(ctx2, pos * W, H, false, th)
 }
 
 // Draws any single track's waveform on a canvas, synced to the shared
@@ -1252,25 +1270,27 @@ export function drawTrackTimeline(canvasEl, songId, trackKey, color, opts = {}) 
   const ctx2 = canvasEl.getContext('2d')
   const dur = state.songDuration || 60
   const d = songAudio.waveData[trackKey]
-  ctx2.fillStyle = opts.bg || '#08090f'; ctx2.fillRect(0, 0, W, H)
+  const th = canvasTheme(canvasEl)
+  ctx2.fillStyle = opts.bg || th.bg; ctx2.fillRect(0, 0, W, H)
 
   if (d) {
     drawWaveBars(ctx2, d, W, H, color, state.playheadPos, state.isPlaying && !state.isPaused)
   } else if (opts.emptyLabel !== false) {
-    ctx2.fillStyle = '#6b7694'; ctx2.font = '11px system-ui'; ctx2.textAlign = 'center'
+    ctx2.fillStyle = th.muted; ctx2.font = '11px system-ui'; ctx2.textAlign = 'center'
     ctx2.fillText(opts.emptyLabel || 'Upload song to activate timeline', W / 2, H / 2 + 4)
   }
 
   if (state.isLooping) {
     const sx = state.loopStart * W, ex = state.loopEnd * W
-    ctx2.fillStyle = 'rgba(124,106,247,0.15)'; ctx2.fillRect(sx, 0, ex - sx, H)
-    ctx2.fillStyle = 'rgba(124,106,247,0.6)'; ctx2.fillRect(sx, 0, ex - sx, 2); ctx2.fillRect(sx, H - 2, ex - sx, 2)
+    ctx2.globalAlpha = 0.14; ctx2.fillStyle = th.accent; ctx2.fillRect(sx, 0, ex - sx, H)
+    ctx2.globalAlpha = 0.7; ctx2.fillRect(sx, 0, ex - sx, 2); ctx2.fillRect(sx, H - 2, ex - sx, 2)
+    ctx2.globalAlpha = 1
   }
 
   if (opts.ruler !== false) {
     const ti = dur > 120 ? 30 : dur > 60 ? 15 : dur > 30 ? 10 : 5
-    ctx2.strokeStyle = 'rgba(42,48,80,0.8)'; ctx2.lineWidth = 1
-    ctx2.fillStyle = '#4a5578'; ctx2.font = '9px monospace'; ctx2.textAlign = 'center'
+    ctx2.strokeStyle = th.rule; ctx2.lineWidth = 1
+    ctx2.fillStyle = th.muted; ctx2.font = '9px monospace'; ctx2.textAlign = 'center'
     for (let t = 0; t <= dur; t += ti) {
       const x = Math.round((t / dur) * W)
       ctx2.beginPath(); ctx2.moveTo(x, H - 8); ctx2.lineTo(x, H); ctx2.stroke()
@@ -1282,11 +1302,12 @@ export function drawTrackTimeline(canvasEl, songId, trackKey, color, opts = {}) 
   }
 
   const px = state.playheadPos * W
-  if (px > 0 || state.isPlaying) drawPlayhead(ctx2, px, H, true)
+  if (px > 0 || state.isPlaying) drawPlayhead(ctx2, px, H, true, th)
 }
 
 export function drawMainTimeline(canvasEl, songId) {
-  drawTrackTimeline(canvasEl, songId, 'song', '#10b981')
+  if (!canvasEl) return
+  drawTrackTimeline(canvasEl, songId, 'song', canvasTheme(canvasEl).song)
 }
 
 export function drawEditorWaveform(canvasEl, songId, trackKey, zoomStart, zoomEnd) {
@@ -1298,7 +1319,8 @@ export function drawEditorWaveform(canvasEl, songId, trackKey, zoomStart, zoomEn
   if (!W || !H || !track) return
   canvasEl.width = W; canvasEl.height = H
   const ctx2 = canvasEl.getContext('2d')
-  ctx2.fillStyle = '#08090f'; ctx2.fillRect(0, 0, W, H)
+  const th = canvasTheme(canvasEl)
+  ctx2.fillStyle = th.bg; ctx2.fillRect(0, 0, W, H)
   const cx = H / 2
   const dur = state.songDuration || 60
   const visibleStart = zoomStart * dur
@@ -1306,7 +1328,7 @@ export function drawEditorWaveform(canvasEl, songId, trackKey, zoomStart, zoomEn
   const visibleDur = Math.max(0.01, visibleEnd - visibleStart)
 
   if (!track.clips || track.clips.length === 0) {
-    ctx2.fillStyle = '#6b7694'; ctx2.font = '12px system-ui'; ctx2.textAlign = 'center'
+    ctx2.fillStyle = th.muted; ctx2.font = '12px system-ui'; ctx2.textAlign = 'center'
     ctx2.fillText('No recording on this track', W / 2, H / 2)
     return
   }
@@ -1345,7 +1367,7 @@ export function drawEditorWaveform(canvasEl, songId, trackKey, zoomStart, zoomEn
     const posTime = state.playheadPos * dur
     if (posTime >= visibleStart && posTime <= visibleEnd) {
       const px = ((posTime - visibleStart) / visibleDur) * W
-      ctx2.strokeStyle = '#fff'; ctx2.lineWidth = 2
+      ctx2.strokeStyle = th.ink; ctx2.lineWidth = 2
       ctx2.beginPath(); ctx2.moveTo(px, 0); ctx2.lineTo(px, H); ctx2.stroke()
     }
   }

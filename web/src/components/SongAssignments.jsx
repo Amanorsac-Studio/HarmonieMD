@@ -37,7 +37,7 @@ export default function SongAssignments({ song, onClose }) {
             const disabled = !isLeader && leaders.length >= 2
             return (
               <div key={m.id}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 10, background: isLeader ? '#1e1b4b' : 'var(--panel)', border: `1px solid ${isLeader ? 'var(--accent)' : 'var(--border)'}`, opacity: disabled ? .4 : 1, cursor: disabled ? 'not-allowed' : 'pointer', transition: 'all .15s' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 10, background: isLeader ? 'var(--info-bg)' : 'var(--panel)', border: `1px solid ${isLeader ? 'var(--accent)' : 'var(--border)'}`, opacity: disabled ? .4 : 1, cursor: disabled ? 'not-allowed' : 'pointer', transition: 'all .15s' }}
                 onClick={() => !disabled && !saving && toggleLeader(m)}>
                 <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--panel2)', border: `1.5px solid ${isLeader ? 'var(--accent)' : 'var(--border)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: isLeader ? 'var(--accent)' : 'var(--muted)', flexShrink: 0 }}>
                   {m.initials}

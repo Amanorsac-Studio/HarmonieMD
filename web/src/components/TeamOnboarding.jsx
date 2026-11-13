@@ -52,7 +52,7 @@ export default function TeamOnboarding() {
 
         {/* If the membership lookup FAILED, say so — don't pretend the user has no team */}
         {authError && (
-          <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontSize: 11, color: 'var(--red)' }}>
+          <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontSize: 11, color: 'var(--red)' }}>
             <b>Couldn't load your team.</b> This is a connection or permissions problem — you probably still have a team.<br />
             <span style={{ opacity: .85 }}>{authError}</span>
             <div style={{ marginTop: 8 }}>

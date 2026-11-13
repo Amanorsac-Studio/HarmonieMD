@@ -120,7 +120,7 @@ export default function MDMode() {
 
   // ── CLASSIC VIEW (toggleable preview of the compact mixer) ──
   return (
-    <div>
+    <div className="theme-dark studio-surface">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <button className="btn" onClick={goBack} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconChevronLeft size={13} /> {songReturnTo === 'library' ? 'Library' : 'Back'}</button>
         {song && <>

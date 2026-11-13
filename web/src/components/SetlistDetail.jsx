@@ -113,7 +113,7 @@ export default function SetlistDetail() {
       {sl.desc && <div className="detail-desc">{sl.desc}</div>}
 
       {pageErr && (
-        <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <span>{pageErr}</span>
           <span style={{ cursor: 'pointer', flexShrink: 0 }} onClick={() => setPageErr('')}>✕</span>
         </div>
@@ -121,7 +121,7 @@ export default function SetlistDetail() {
 
       {/* Choir Member RSVP */}
       {!isMD && myAttendance && (
-        <div style={{ background: myAttendance.status === 'confirmed' ? '#064e3b' : myAttendance.status === 'declined' ? '#450a0a' : 'var(--panel)', border: `1px solid ${myAttendance.status === 'confirmed' ? 'var(--green)' : myAttendance.status === 'declined' ? 'var(--red)' : 'var(--border)'}`, borderRadius: 10, padding: '12px 16px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ background: myAttendance.status === 'confirmed' ? 'var(--ok-bg)' : myAttendance.status === 'declined' ? 'var(--bad-bg)' : 'var(--panel)', border: `1px solid ${myAttendance.status === 'confirmed' ? 'var(--green)' : myAttendance.status === 'declined' ? 'var(--red)' : 'var(--border)'}`, borderRadius: 10, padding: '12px 16px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ fontSize: 20 }}>{myAttendance.status === 'confirmed' ? '✅' : myAttendance.status === 'declined' ? '❌' : '📋'}</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>
@@ -130,8 +130,8 @@ export default function SetlistDetail() {
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sl.date}</div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="btn" style={{ borderColor: 'var(--green)', color: 'var(--green)', background: myAttendance.status === 'confirmed' ? '#064e3b' : 'transparent' }} onClick={() => handleRespond('confirmed')}>✓ I'll be there</button>
-            <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)', background: myAttendance.status === 'declined' ? '#450a0a' : 'transparent' }} onClick={() => handleRespond('declined')}>✗ Can't make it</button>
+            <button className="btn" style={{ borderColor: 'var(--green)', color: 'var(--green)', background: myAttendance.status === 'confirmed' ? 'var(--ok-bg)' : 'transparent' }} onClick={() => handleRespond('confirmed')}>✓ I'll be there</button>
+            <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)', background: myAttendance.status === 'declined' ? 'var(--bad-bg)' : 'transparent' }} onClick={() => handleRespond('declined')}>✗ Can't make it</button>
           </div>
         </div>
       )}
@@ -165,7 +165,7 @@ export default function SetlistDetail() {
               <div className="stitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 {song.title}
                 {leaders.map(l => (
-                  <span key={l.id} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 20, background: '#1e1b4b', border: '1px solid var(--accent)', color: 'var(--accent)', fontWeight: 600 }}>
+                  <span key={l.id} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 20, background: 'var(--info-bg)', border: '1px solid var(--accent)', color: 'var(--accent)', fontWeight: 600 }}>
                     🎤 {l.member_name}
                   </span>
                 ))}
@@ -212,9 +212,9 @@ export default function SetlistDetail() {
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>{a.member_part}</div>
             </div>
             {awayOn(a.member_id, sl.serviceDate) && (
-              <span title={awayOn(a.member_id, sl.serviceDate).note || 'Blocked this date'} style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: 'var(--panel2)', color: '#fbbf24', border: '1px dashed #fbbf24' }}>Away</span>
+              <span title={awayOn(a.member_id, sl.serviceDate).note || 'Blocked this date'} style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px dashed var(--warn-line)' }}>Away</span>
             )}
-            <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: a.status === 'confirmed' ? '#064e3b' : a.status === 'declined' ? '#450a0a' : 'var(--panel2)', color: a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--muted)', border: `1px solid ${a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--border)'}` }}>
+            <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: a.status === 'confirmed' ? 'var(--ok-bg)' : a.status === 'declined' ? 'var(--bad-bg)' : 'var(--panel2)', color: a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--muted)', border: `1px solid ${a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--border)'}` }}>
               {a.status === 'confirmed' ? '✓ Confirmed' : a.status === 'declined' ? '✗ Declined' : '⏳ Pending'}
             </span>
             {isMD && <button className="ibtn red" onClick={() => handleRemoveAttendee(a.id)} title="Remove">🗑</button>}
@@ -240,7 +240,7 @@ export default function SetlistDetail() {
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setModal(null)}>
           <div className="modal" style={{ width: 480, maxWidth: '95vw' }}>
             <h3>Add Song</h3>
-            {dbError && <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontSize: 12, color: 'var(--red)' }}>{dbError}</div>}
+            {dbError && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontSize: 12, color: 'var(--red)' }}>{dbError}</div>}
             {/* Tabs */}
             <div style={{ display: 'flex', gap: 4, marginBottom: 18, background: 'var(--panel2)', borderRadius: 8, padding: 4 }}>
               <button onClick={() => setAddTab('new')} style={{ flex: 1, padding: '7px 12px', borderRadius: 6, border: 'none', background: addTab === 'new' ? 'var(--accent)' : 'transparent', color: addTab === 'new' ? '#fff' : 'var(--muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ New Song</button>
@@ -321,7 +321,7 @@ export default function SetlistDetail() {
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{m.name}</div>
                       <div style={{ fontSize: 10, color: 'var(--muted)' }}>{m.part}</div>
                     </div>
-                    {awayOn(m.id, sl.serviceDate) && <span style={{ fontSize: 10, fontWeight: 600, color: '#fbbf24' }} title={awayOn(m.id, sl.serviceDate).note || ''}>Away{awayOn(m.id, sl.serviceDate).note ? ` · ${awayOn(m.id, sl.serviceDate).note}` : ''}</span>}
+                    {awayOn(m.id, sl.serviceDate) && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--warn-fg)' }} title={awayOn(m.id, sl.serviceDate).note || ''}>Away{awayOn(m.id, sl.serviceDate).note ? ` · ${awayOn(m.id, sl.serviceDate).note}` : ''}</span>}
                     {alreadyAdded ? <span style={{ fontSize: 11, color: 'var(--accent2)' }}>✓ Added</span> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>＋ Add</span>}
                   </div>
                 )

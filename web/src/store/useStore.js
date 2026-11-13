@@ -10,23 +10,23 @@ function genJoinCode(name) {
 const TRACK_KEYS = ['song', 'soprano_l', 'soprano_r', 'alto_l', 'alto_r', 'tenor_l', 'tenor_r', 'bass_l', 'bass_r']
 
 const TRACK_META = {
-  song:      { color: '#10b981', label: 'Song' },
-  soprano_l: { color: '#a78bfa', label: 'Soprano 1' },
-  soprano_r: { color: '#c4b5fd', label: 'Soprano 2' },
-  alto_l:    { color: '#2dd4bf', label: 'Alto 1' },
-  alto_r:    { color: '#5eead4', label: 'Alto 2' },
-  tenor_l:   { color: '#fbbf24', label: 'Tenor 1' },
-  tenor_r:   { color: '#fde68a', label: 'Tenor 2' },
-  bass_l:    { color: '#fb923c', label: 'Bass 1' },
-  bass_r:    { color: '#fdba74', label: 'Bass 2' },
+  song:      { color: '#1F8A55', label: 'Song' },
+  soprano_l: { color: '#7C6AC9', label: 'Soprano 1' },
+  soprano_r: { color: '#9A8BDB', label: 'Soprano 2' },
+  alto_l:    { color: '#0F8C80', label: 'Alto 1' },
+  alto_r:    { color: '#3AA79C', label: 'Alto 2' },
+  tenor_l:   { color: '#B7791F', label: 'Tenor 1' },
+  tenor_r:   { color: '#CF9A47', label: 'Tenor 2' },
+  bass_l:    { color: '#C2571A', label: 'Bass 1' },
+  bass_r:    { color: '#D97C45', label: 'Bass 2' },
 }
 
 const CHOIR_META = {
-  song:    { color: '#10b981', label: 'Song' },
-  soprano: { color: '#a78bfa', label: 'Soprano' },
-  alto:    { color: '#2dd4bf', label: 'Alto' },
-  tenor:   { color: '#fbbf24', label: 'Tenor' },
-  bass:    { color: '#fb923c', label: 'Bass' },
+  song:    { color: '#1F8A55', label: 'Song' },
+  soprano: { color: '#7C6AC9', label: 'Soprano' },
+  alto:    { color: '#0F8C80', label: 'Alto' },
+  tenor:   { color: '#B7791F', label: 'Tenor' },
+  bass:    { color: '#C2571A', label: 'Bass' },
 }
 
 function freshTracks() {

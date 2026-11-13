@@ -248,7 +248,7 @@ export default function SongLibrary() {
       </div>
 
       {rowErr && (
-        <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <span>{rowErr}</span>
           <span style={{ cursor: 'pointer', flexShrink: 0 }} onClick={() => setRowErr('')}>✕</span>
         </div>
@@ -379,7 +379,7 @@ export default function SongLibrary() {
               </div>
             </div>
 
-            {pErr && <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginTop: 6, fontSize: 12, color: 'var(--red)' }}>{pErr}</div>}
+            {pErr && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginTop: 6, fontSize: 12, color: 'var(--red)' }}>{pErr}</div>}
 
             <div className="modal-btns" style={{ marginTop: 16 }}>
               <button className="btn" onClick={closePublish} disabled={pBusy}>Cancel</button>
@@ -401,7 +401,7 @@ export default function SongLibrary() {
               <div className="mfield" style={{ flex: 1 }}><label>Key</label><input value={cForm.key || ''} onChange={e => setCForm(f => ({ ...f, key: e.target.value }))} placeholder="C, Bb, G…" /></div>
               <div className="mfield" style={{ flex: 1 }}><label>BPM</label><input type="number" value={cForm.bpm || ''} onChange={e => setCForm(f => ({ ...f, bpm: e.target.value }))} placeholder="72" /></div>
             </div>
-            {cErr && <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 4, fontSize: 12, color: 'var(--red)' }}>{cErr}</div>}
+            {cErr && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 4, fontSize: 12, color: 'var(--red)' }}>{cErr}</div>}
             <div className="modal-btns">
               <button className="btn" onClick={closeCreate} disabled={cBusy}>Cancel</button>
               <button className="btn btn-primary" onClick={handleCreate} disabled={cBusy}>{cBusy ? 'Creating…' : 'Create & Add Audio'}</button>
@@ -445,7 +445,7 @@ export default function SongLibrary() {
                       setEFiles(f => ({ ...f, [trackKey]: file })); setEStatus(s => ({ ...s, [trackKey]: undefined }))
                     }
                   }}
-                  style={{ borderRadius: 8, background: isDragOver ? 'rgba(124,106,247,0.12)' : 'var(--panel2)', border: `1px solid ${isDragOver ? 'var(--accent)' : failed ? 'var(--red)' : 'var(--border)'}`, marginBottom: 6, overflow: 'hidden', transition: 'background .1s, border-color .1s' }}>
+                  style={{ borderRadius: 8, background: isDragOver ? 'var(--info-bg)' : 'var(--panel2)', border: `1px solid ${isDragOver ? 'var(--accent)' : failed ? 'var(--red)' : 'var(--border)'}`, marginBottom: 6, overflow: 'hidden', transition: 'background .1s, border-color .1s' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px' }}>
                     <div style={{ width: 110, fontSize: 12, fontWeight: 600, flexShrink: 0 }}>{label}</div>
                     <input
@@ -469,7 +469,7 @@ export default function SongLibrary() {
             })}
             <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: -2, marginBottom: 8 }}>Tip: drag an audio file straight onto a row.</div>
 
-            {eErr && <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', margin: '10px 0 0', fontSize: 12, color: 'var(--red)' }}>{eErr}</div>}
+            {eErr && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', margin: '10px 0 0', fontSize: 12, color: 'var(--red)' }}>{eErr}</div>}
 
             <div className="modal-btns" style={{ marginTop: 14 }}>
               <button className="btn" onClick={() => setEditing(null)} disabled={eBusy}>Cancel</button>
