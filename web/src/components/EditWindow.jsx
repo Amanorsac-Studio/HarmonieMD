@@ -3,7 +3,7 @@ import { useStore } from '../store/useStore'
 import {
   playAllTracks, stopAllAudio, pauseAudio, resumeAudio, doSeek,
   toggleRecording, applyMuteSoloLiveDirect, deleteClip, setReverbLive,
-  saveSongToCloud, hotAddTrack, setActiveTake,
+  saveSongToCloud, hotAddTrack, setActiveTake, exportMixdown,
 } from '../audio/engine'
 import {
   splitClipAt, moveClip, trimClipEdge, duplicateClip,
@@ -17,7 +17,7 @@ import {
   IconPlay, IconPause, IconStop, IconRecord, IconRTZ, IconMetronome,
   IconPointer, IconScissors, IconTrimEnds, IconFade, IconEraser, IconLock,
   IconHeadphones, IconZoomIn, IconZoomOut, IconFit, IconMagnet, IconSliders,
-  IconGauge, IconInfo, IconCloudUp, IconCloudCheck, IconCopy, IconTrash,
+  IconGauge, IconInfo, IconCloudUp, IconCloudCheck, IconDownload, IconCopy, IconTrash,
   IconVolume, IconGrid, IconMic, IconNormalize, IconReverse, IconCrossfade,
   IconFlat, IconRefresh, IconCheck, IconChevronLeft, IconAlert,
 } from './Icons'
@@ -50,7 +50,7 @@ const TOOLS = [
   { id: 'listen', Icon: IconHeadphones, label: 'Listen — hold on a clip to audition it solo' },
 ]
 
-export default function EditWindow({ songId, bpm, onClose, onBack, backLabel = 'Back', onCheckUpdate, checkingUpdate, updateMsg }) {
+export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, backLabel = 'Back', onCheckUpdate, checkingUpdate, updateMsg }) {
   const {
     isPlaying, isPaused, playheadPos, songDuration, recording, globalReverb,
     getSongAudio, setPlaying, setPaused, updateSongTrack, toggleArm, setReverb,
@@ -61,6 +61,24 @@ export default function EditWindow({ songId, bpm, onClose, onBack, backLabel = '
 
   const isUnsaved = !!unsavedBySong[songId]
   const isSyncing = !!syncingBySong[songId]
+  const [exporting, setExporting] = useState(false)
+  async function handleExport() {
+    setExporting(true)
+    try {
+      const wav = await exportMixdown(songId)
+      const url = URL.createObjectURL(wav)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${(songTitle || 'HarmonieMD mix').replace(/[\\/:*?"<>|]/g, '').trim()} - mix.wav`
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
+    } catch (e) {
+      alert(e.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function handleSave() {
     const r = await saveSongToCloud(songId)
     if (r?.failed) alert(`${r.failed} clip(s) failed to upload — check your connection and press Save again.`)
@@ -569,6 +587,12 @@ export default function EditWindow({ songId, bpm, onClose, onBack, backLabel = '
           {isSyncing ? <><IconRefresh size={13} style={{ animation: 'spin 1s linear infinite' }} /> Saving…</>
             : isUnsaved ? <><IconCloudUp size={13} /> Save</>
             : <><IconCloudCheck size={13} style={{ color: 'var(--green)' }} /> Saved</>}
+        </button>
+
+        <button className="btn" onClick={handleExport} disabled={exporting || isPlaying}
+          title={isPlaying ? 'Stop playback to export' : 'Download the whole mix as a WAV file, as you hear it in the mixer'}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+          {exporting ? <><IconRefresh size={13} style={{ animation: 'spin 1s linear infinite' }} /> Exporting…</> : <><IconDownload size={13} /> Export mix</>}
         </button>
 
         {onCheckUpdate && (

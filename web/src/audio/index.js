@@ -356,6 +356,34 @@ export async function playAllTracks(songId, startOffset) {
   }
 }
 
+// ════════════════ MIXDOWN EXPORT ════════════════
+// Renders the song as heard in the mixer (volumes, pans, mute/solo, clip
+// gain and fades, EQ, vocal reverb) to a stereo WAV, at normal speed and
+// pitch. Uses an offline context, so it runs faster than real time and
+// never touches the live output.
+export async function exportMixdown(songId) {
+  stopAllAudio()
+  const state = useStore.getState()
+  const songAudio = state.getSongAudio(songId)
+  const tracks = songAudio.tracks
+  const duration = computeSongDuration(tracks)
+  if (!duration || duration <= 0) throw new Error('Nothing to export yet. Record or upload a track first.')
+
+  const sampleRate = 48000
+  const tail = 2.5 // let the reverb ring out
+  const offline = new OfflineAudioContext(2, Math.ceil((duration + tail) * sampleRate), sampleRate)
+  const reverb = attachReverb(offline, state.globalReverb)
+  const hasSolo = Object.values(tracks).some(t => t.solo)
+  for (const [key, track] of Object.entries(tracks)) {
+    if (!track.clips || track.clips.length === 0 || track.muted || (hasSolo && !track.solo)) continue
+    scheduleTrackClips(offline, key, { ...track, isMainSong: key === 'song', eq: eqFor(songAudio, key) },
+      0, 1, 0, songAudio.panAngles[key], reverb, 0)
+  }
+  const rendered = await offline.startRendering()
+  teardownPlayback() // drop references to the offline nodes
+  return audioBufferToWav(rendered)
+}
+
 export function doSeek(songId, seekTo) {
   const state = useStore.getState()
   const dur = state.songDuration || 60

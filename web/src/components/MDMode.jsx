@@ -107,6 +107,7 @@ export default function MDMode() {
       <EditWindow
         songId={currentSongId}
         bpm={song?.bpm ? Number(song.bpm) : null}
+        songTitle={song?.title}
         onClose={() => setView('classic')}
         onBack={goBack}
         backLabel={songReturnTo === 'library' ? 'Library' : 'Setlist'}

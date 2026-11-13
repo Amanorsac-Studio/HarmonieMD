@@ -41,6 +41,7 @@ export const IconMegaphone = (p) => <I {...p}><path d="m3 11 18-5v12L3 14v-3z" /
 export const IconPencil = (p) => <I {...p}><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></I>
 export const IconInfo = (p) => <I {...p}><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></I>
 export const IconCloudUp = (p) => <I {...p}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="M12 12v9" /><path d="m16 16-4-4-4 4" /></I>
+export const IconDownload = (p) => <I {...p}><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></I>
 export const IconCloudCheck = (p) => <I {...p}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="m9 15 2.5 2.5L16 13" /></I>
 export const IconCheck = (p) => <I {...p}><polyline points="20 6 9 17 4 12" /></I>
 export const IconX = (p) => <I {...p}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></I>
