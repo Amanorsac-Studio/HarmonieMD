@@ -1,4 +1,5 @@
 #include "PageList.h"
+#include "../../Separation/Splitter.h"
 
 // The worship-team app: the same team, setlists, songs and takes as the web app.
 
@@ -45,6 +46,9 @@ namespace
     juce::Colour laneColour (const String& key)
     {
         if (key == "song") return juce::Colour (0xFF1F8A55);
+        if (key == "instrumental") return juce::Colour (0xFF5E6863);
+        if (key == "lead_vocal") return juce::Colour (0xFFC2410C).withMultipliedBrightness (0.95f);
+        if (key == "backing_vocals") return juce::Colour (0xFF2563A8);
         const bool right = key.endsWith ("_r");
         const auto part = cloud::trackPart (key);
         if (part == "soprano") return juce::Colour (right ? 0xFF9A8BDB : 0xFF7C6AC9);
@@ -656,6 +660,7 @@ public:
             if (safe == nullptr) return;
             loaded = true;
             status = err;
+            restoreStems();
             ensureAudio();
             refresh();
         });
@@ -669,6 +674,8 @@ public:
         if (e.isRecording()) e.stopRecording();
         e.onTakeFinished = nullptr;
         e.stop();
+        *splitCancel = true;
+        splitPool.removeAllJobs (true, 15000);
         decodePool.removeAllJobs (true, 5000);
     }
 
@@ -698,7 +705,7 @@ public:
             return;
         }
         const bool canRec = cloud.canRecord() && cloud.songIsMine (songId);
-        const auto clips = cloud.clips (songId);
+        const auto clips = allClips();
 
         // ---- Header and transport
         const int headH = 92;
@@ -721,6 +728,9 @@ public:
             x -= 8;
         };
         chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
+        if (cloud.signedIn() || ! clips.isEmpty())
+            chip (splitting ? String ("Splitting…"_u) : stemClips.isEmpty() ? String ("Split stems") : String ("Stems"), splitting || ! stemClips.isEmpty(),
+                  [this] { if (! splitting) startSplit(); }, Icon::Sliders);
         chip (e.clickEnabled() ? "Click on" : "Click off", e.clickEnabled(), [this]
         {
             ctx.audio.setClick (! ctx.audio.clickEnabled(), ctx.audio.clickBpm(), ctx.audio.beatsPerBar());
@@ -782,7 +792,9 @@ public:
             refresh();
         });
 
-        const auto& keys = cloud::trackKeys();
+        juce::StringArray keys = cloud::trackKeys();
+        for (auto& stem : stemKeys())
+            if (stemClips.size() > 0) keys.add (stem);
         const int avail = H - top - 28 - footH;
         const int rowH = juce::jmax (44, avail / keys.size());
         int y = top + 28;
@@ -794,7 +806,8 @@ public:
             const auto colour = laneColour (key);
             juce::Array<cloud::Clip> laneClips;
             for (auto& cl : clips) if (cl.trackKey == key) laneClips.add (cl);
-            const bool isArmed = canRec && armed == key;
+            const bool isStem = ! cloud::trackKeys().contains (key);
+            const bool isArmed = canRec && ! isStem && armed == key;
 
             Rectangle<int> head (0, y, headW, rowH), area (laneX, y, laneW, rowH);
             c.fill (head, isArmed ? juce::Colour (0xFFFDF3F1) : surface);
@@ -808,7 +821,8 @@ public:
             {
                 int activeCount = 0;
                 for (auto& cl : laneClips) if (cl.active) ++activeCount;
-                String sub = laneClips.isEmpty() ? String ("No audio yet")
+                String sub = isStem ? String ("Split from the Song track")
+                           : laneClips.isEmpty() ? String ("No audio yet")
                            : laneClips.size() > activeCount ? plural (laneClips.size(), "take")
                            : pendingCount (laneClips) > 0 ? "Loading…"_u : String ("Ready");
                 c.text (sub, { 32, y + 28, textW, 18 }, sans (12.5f), muted);
@@ -825,7 +839,7 @@ public:
             };
             small ("S", lane.solo, [this, key] { lanes[key].solo = ! lanes[key].solo; applyMix(); refresh(); }, "Solo " + cloud::trackLabel (key));
             small ("M", lane.mute, [this, key] { lanes[key].mute = ! lanes[key].mute; applyMix(); refresh(); }, "Mute " + cloud::trackLabel (key));
-            if (canRec && key != "song")
+            if (canRec && key != "song" && ! isStem)
                 small ({}, isArmed, [this, key] { armed = key; refresh(); }, "Arm " + cloud::trackLabel (key) + " for recording", Icon::Mic);
 
             // Clips: active solid, earlier takes faded underneath.
@@ -925,7 +939,14 @@ public:
                            : clips.isEmpty() ? String ("No audio for this song yet.")
                            : cloud.signedIn() ? String ("Everything here is what your team hears on the web too.")
                                               : String ("Listening as a guest.");
-        c.text (line1, { fx, fy, W - fx - 420, footH }, sans (15.0f), status.isNotEmpty() ? redText : muted);
+        if (splitting)
+        {
+            c.text (splitWhat, { fx, fy + 14, 320, 22 }, sans (14.5f, Weight::Semibold), ink);
+            c.progress ({ (float) fx, (float) fy + 44.0f, 300.0f, 10.0f }, juce::jlimit (0.0f, 1.0f, splitFraction), dGreen);
+            c.button ({ fx + 316, fy + 32, 90, 34 }, "Cancel", BtnStyle::Link, [this] { *splitCancel = true; });
+        }
+        else
+            c.text (line1, { fx, fy, W - fx - 420, footH }, sans (15.0f), status.isNotEmpty() ? redText : muted);
 
         int rx = W - 24;
         if (setlistId.isNotEmpty() && cloud.me() != nullptr)
@@ -949,6 +970,152 @@ public:
 
 private:
     struct Lane { bool mute = false, solo = false; float gain = 0.85f; };
+
+    static const juce::StringArray& stemKeys()
+    {
+        static const juce::StringArray k { "instrumental", "lead_vocal", "backing_vocals" };
+        return k;
+    }
+
+    juce::Array<cloud::Clip> allClips() const
+    {
+        auto all = ctx.cloud.clips (songId);
+        all.addArray (stemClips);
+        return all;
+    }
+
+    /** Stems already made for this song's Song track open instantly. */
+    void restoreStems()
+    {
+        for (auto& cl : ctx.cloud.clips (songId))
+            if (cl.trackKey == "song" && cl.active && ! cl.local())
+            {
+                const auto dir = ctx.cloud.cacheFolder().getChildFile ("stems").getChildFile (cl.id);
+                if (stemsComplete (dir)) { addStems (cl, dir, false); return; }
+            }
+    }
+
+    static bool stemsComplete (const juce::File& dir)
+    {
+        return dir.getChildFile ("instrumental.wav").existsAsFile() && dir.getChildFile ("lead_vocal.wav").existsAsFile()
+            && dir.getChildFile ("backing_vocals.wav").existsAsFile();
+    }
+
+    void startSplit()
+    {
+        const cloud::Clip* src = nullptr;
+        auto clips = ctx.cloud.clips (songId);
+        for (auto& cl : clips)
+            if (cl.trackKey == "song" && cl.active && ! cl.local()) { src = &cl; break; }
+        if (src == nullptr)
+        {
+            ctx.say ("This song has no Song track to split yet.");
+            return;
+        }
+        const auto clip = *src;
+        auto splitter = std::make_shared<sep::Splitter> (ctx.dataDir().getChildFile ("models"));
+        auto go = [this, safe = juce::Component::SafePointer<CloudStudioPage> (this), clip, splitter] { runSplit (clip, splitter); };
+        if (splitter->modelsReady())
+            go();
+        else
+            confirm ("Download the separation models?",
+                     "Splitting runs on this computer. The first time, it downloads two models (about "
+                         + String ((int) (sep::Splitter::downloadSize() / (1024 * 1024))) + " MB). They're kept for next time.",
+                     "Download and split", go);
+    }
+
+    void runSplit (const cloud::Clip& clip, std::shared_ptr<sep::Splitter> splitter)
+    {
+        splitting = true;
+        splitFraction = 0.0f;
+        splitWhat = "Getting the Song track…"_u;
+        *splitCancel = false;
+        refresh();
+        ctx.cloud.fetchAudio (clip, [this, safe = juce::Component::SafePointer<CloudStudioPage> (this), clip, splitter] (juce::File file, String err)
+        {
+            if (safe == nullptr) return;
+            if (file == juce::File())
+            {
+                splitting = false;
+                ctx.say (err.isNotEmpty() ? err : String ("Couldn't get the Song track."));
+                refresh();
+                return;
+            }
+            const auto outDir = ctx.cloud.cacheFolder().getChildFile ("stems").getChildFile (clip.id);
+            auto cancel = splitCancel;
+            splitPool.addJob ([this, safe, clip, splitter, file, outDir, cancel]
+            {
+                String error;
+                bool cancelled = false;
+                auto report = [safe] (float f, const String& what)
+                {
+                    juce::MessageManager::callAsync ([safe, f, what]
+                    {
+                        if (safe == nullptr) return;
+                        safe->splitFraction = f;
+                        safe->splitWhat = what;
+                        safe->repaint();
+                    });
+                };
+                auto isCancelled = [cancel] { return cancel->load(); };
+                try
+                {
+                    if (! splitter->modelsReady())
+                        error = splitter->downloadModels ([&] (float f, const String& w) { report (f * 0.15f, w); }, isCancelled);
+                    if (error.isEmpty() && ! isCancelled())
+                    {
+                        sep::Stereo mix;
+                        error = sep::Splitter::load (file, mix);
+                        if (error.isEmpty())
+                        {
+                            auto parts = splitter->split (mix, [&] (float f, const String& w) { report (0.15f + f * 0.85f, w); }, isCancelled);
+                            if (parts.instrumental.size() == 0)
+                                cancelled = true;
+                            else if (! sep::Splitter::writeWav (outDir.getChildFile ("instrumental.wav"), parts.instrumental)
+                                     || ! sep::Splitter::writeWav (outDir.getChildFile ("lead_vocal.wav"), parts.lead)
+                                     || ! sep::Splitter::writeWav (outDir.getChildFile ("backing_vocals.wav"), parts.backing))
+                                error = "Couldn't save the split parts to disk.";
+                        }
+                    }
+                }
+                catch (const std::exception& e) { error = e.what(); }
+                if (isCancelled()) cancelled = true;
+                juce::MessageManager::callAsync ([safe, clip, outDir, error, cancelled]
+                {
+                    if (safe == nullptr) return;
+                    safe->splitting = false;
+                    if (error.isNotEmpty()) safe->ctx.say (error);
+                    else if (cancelled) safe->ctx.say ("Splitting cancelled.");
+                    else safe->addStems (clip, outDir, true);
+                    safe->refresh();
+                });
+            });
+        });
+    }
+
+    void addStems (const cloud::Clip& src, const juce::File& dir, bool announce)
+    {
+        stemClips.clear();
+        for (auto& key : stemKeys())
+        {
+            cloud::Clip c;
+            c.id = "stem-" + src.id + "-" + key;
+            c.songId = songId;
+            c.trackKey = key;
+            c.start = src.start;
+            c.duration = src.duration;
+            c.offset = src.offset;
+            c.active = true;
+            stemClips.add (c);
+            buffers.erase (c.id);
+            decode (c.id, dir.getChildFile (key + ".wav"));
+        }
+        // The original is now split into these three, so mute it rather than play both.
+        lanes["song"].mute = true;
+        if (announce)
+            ctx.say ("Split into instrumental, lead vocal and backing vocals. The original Song lane is muted.");
+        refresh();
+    }
 
     int pendingCount (const juce::Array<cloud::Clip>& clips) const
     {
@@ -1024,7 +1191,7 @@ private:
         clipGains.clear();
         peaks.clear();
         const double rate = e.sampleRate();
-        for (auto& cl : ctx.cloud.clips (songId))
+        for (auto& cl : allClips())
         {
             auto it = buffers.find (cl.id);
             if (! cl.active || it == buffers.end()) continue;
@@ -1174,6 +1341,12 @@ private:
     std::map<String, std::vector<float>> peaks;
     std::vector<float> clipGains;
     std::set<String> loading, failed;
+    juce::Array<cloud::Clip> stemClips;
+    std::shared_ptr<std::atomic<bool>> splitCancel = std::make_shared<std::atomic<bool>> (false);
+    juce::ThreadPool splitPool { 1 };
+    bool splitting = false;
+    float splitFraction = 0.0f;
+    String splitWhat;
     juce::AudioFormatManager formats;
     juce::ThreadPool decodePool { 2 };
     bool loaded = false, showChart = false, saving = false, wasPlaying = false;

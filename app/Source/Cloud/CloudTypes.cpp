@@ -35,6 +35,9 @@ namespace
 juce::String trackLabel (const juce::String& key)
 {
     if (key == "song") return "Song";
+    if (key == "instrumental") return "Instrumental";
+    if (key == "lead_vocal") return "Lead vocal";
+    if (key == "backing_vocals") return "Backing vocals";
     const auto part = trackPart (key);
     return part.substring (0, 1).toUpperCase() + part.substring (1) + (key.endsWith ("_l") ? " L" : key.endsWith ("_r") ? " R" : "");
 }

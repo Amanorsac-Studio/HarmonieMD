@@ -103,7 +103,7 @@ jobs:
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           New-Item -ItemType Directory -Force dist | Out-Null
           & $iscc /DAppVersion=0.1.0 "/DSourceExe=$PWD\app\build\HarmonieMD_artefacts\Release\HarmonieMD.exe" "/DOutputDir=$PWD\dist" packaging\windows\HarmonieMD.iss
-          Copy-Item app\build\HarmonieMD_artefacts\Release\HarmonieMD.exe dist\HarmonieMD-portable.exe
+          Compress-Archive -Force -DestinationPath dist\HarmonieMD-portable.zip -Path app\build\HarmonieMD_artefacts\Release\HarmonieMD.exe, app\build\HarmonieMD_artefacts\Release\onnxruntime.dll
 
       - name: Package macOS app
         if: runner.os == 'macOS'
@@ -115,7 +115,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist
-          tar -czf dist/HarmonieMD-linux-x64.tar.gz -C app/build/HarmonieMD_artefacts/Release HarmonieMD
+          tar -czf dist/HarmonieMD-linux-x64.tar.gz -C app/build/HarmonieMD_artefacts/Release HarmonieMD $(cd app/build/HarmonieMD_artefacts/Release && ls libonnxruntime*)
 
       - name: Attach to the preview release
         if: github.event_name != 'pull_request'

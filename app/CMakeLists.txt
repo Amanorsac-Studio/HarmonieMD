@@ -60,9 +60,10 @@ elseif(APPLE)
     set_target_properties(HarmonieOrt PROPERTIES IMPORTED_LOCATION "${HARMONIE_ORT_DIR}/lib/libonnxruntime.${HARMONIE_ORT_VERSION}.dylib")
     set(HARMONIE_ORT_RUNTIME_FILES "${HARMONIE_ORT_DIR}/lib/libonnxruntime.${HARMONIE_ORT_VERSION}.dylib")
 else()
-    set_target_properties(HarmonieOrt PROPERTIES IMPORTED_LOCATION "${HARMONIE_ORT_DIR}/lib/libonnxruntime.so.${HARMONIE_ORT_VERSION}"
-        IMPORTED_NO_SONAME FALSE IMPORTED_SONAME "libonnxruntime.so.1")
-    set(HARMONIE_ORT_RUNTIME_FILES "${HARMONIE_ORT_DIR}/lib/libonnxruntime.so.${HARMONIE_ORT_VERSION}")
+    # The app asks for the SONAME (libonnxruntime.so.1), so that is the name we ship.
+    set_target_properties(HarmonieOrt PROPERTIES IMPORTED_LOCATION "${HARMONIE_ORT_DIR}/lib/libonnxruntime.so.1"
+        IMPORTED_SONAME "libonnxruntime.so.1")
+    set(HARMONIE_ORT_RUNTIME_FILES "${HARMONIE_ORT_DIR}/lib/libonnxruntime.so.1")
 endif()
 
 set(HARMONIE_SEPARATION_SOURCES

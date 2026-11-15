@@ -36,6 +36,21 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 - `AudioEngine` now has stereo tracks and equal-power pan (same angles as the web mixer).
 - The older local planner pages (Plans, Scheduling, People…) are still compiled but not in the navigation.
 
+## Stem separation (ported from Easy Stems, `amanorsac/stemseperator`)
+- `app/Source/Separation`: `Fft` (non-power-of-two sizes), `Mdx` (MDX-Net on ONNX Runtime, same STFT/overlap-add as
+  Easy Stems' `mdx.cjs`), `Splitter` (Quick model -> instrumental; Karaoke model on the vocals -> backing; lead = vocals - backing).
+- Studio has a **Split stems** button: downloads the two models once (~106 MB, to the data folder's `models/`),
+  splits the Song track on a background thread, adds Instrumental / Lead vocal / Backing vocals lanes, mutes the
+  original Song lane, and caches the result in `cloud-cache/stems/<clip id>/` so reopening is instant.
+- Verified against Easy Stems' own JavaScript on a real 61 s song: 27 dB match after aligning MP3 start padding.
+  Speed on a many-core Linux box: 54 s for 61 s of audio (both models). `HarmonieSplit <file> <out> [models]` runs it from the command line.
+- ONNX Runtime 1.22 is fetched by CMake per platform and shipped next to the app (installer includes `onnxruntime.dll`).
+- Not done: Demucs 6-stem and HD (RoFormer) models (Hugging Face is blocked in the dev sandbox), GPU (DirectML),
+  uploading split stems so the web app plays them (web `TRACK_KEYS` is fixed at nine lanes; needs web work).
+- Known: JUCE's MP3 reader does not trim the encoder delay (1105 samples, ~25 ms) that browsers trim, so MP3 parts
+  sit ~25 ms later on desktop than on web.
+- MP3 decoding is now enabled (`JUCE_USE_MP3AUDIOFORMAT=1`); before this the desktop could not play web-uploaded MP3 parts.
+
 ## Testing
 - `HarmonieTests`: all pass. `HMD_LIVE=1 HarmonieTests` also checks the live project as a guest.
 - `HarmonieMD --screenshots <dir>` renders the worship-team pages with demo data (no login needed).

@@ -719,6 +719,13 @@ void CloudStore::loadDemo()
         }
         clips.add (c);
     }
+    // For screenshots: stems made earlier (HMD_DEMO_STEMS=<folder>) show up as already split.
+    if (auto src = juce::SystemStats::getEnvironmentVariable ("HMD_DEMO_STEMS", {}); src.isNotEmpty())
+    {
+        cacheFolder().getChildFile ("stems/demo-1").createDirectory();
+        for (auto* f : { "instrumental.wav", "lead_vocal.wav", "backing_vocals.wav" })
+            juce::File (src).getChildFile (f).copyFileTo (cacheFolder().getChildFile ("stems/demo-1").getChildFile (f));
+    }
     demo = true;
     setState (State::Ready);
 }
