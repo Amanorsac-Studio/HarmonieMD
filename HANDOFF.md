@@ -47,4 +47,4 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 2. macOS build: the macOS CI job is cancelled at the GitHub account level; needs enabling there.
 3. Editing service order and charts on desktop (web-only today).
 4. Per-lane volume faders and EQ on desktop (web has them).
-6. Licensing: closed-source distribution needs a commercial JUCE licence.
+5. Licensing: closed-source distribution needs a commercial JUCE licence.
