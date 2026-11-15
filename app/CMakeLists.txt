@@ -28,6 +28,49 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
+# ONNX Runtime (stem separation). Use HARMONIE_ORT_DIR for a local copy, else the
+# official prebuilt package for this platform is downloaded at configure time.
+# ---------------------------------------------------------------------------
+set(HARMONIE_ORT_VERSION "1.22.0")
+set(HARMONIE_ORT_DIR "" CACHE PATH "Path to an extracted ONNX Runtime package (optional)")
+if(NOT HARMONIE_ORT_DIR)
+    if(WIN32)
+        set(_ort_pkg "onnxruntime-win-x64-${HARMONIE_ORT_VERSION}.zip")
+    elseif(APPLE)
+        set(_ort_pkg "onnxruntime-osx-universal2-${HARMONIE_ORT_VERSION}.tgz")
+    else()
+        set(_ort_pkg "onnxruntime-linux-x64-${HARMONIE_ORT_VERSION}.tgz")
+    endif()
+    include(FetchContent)
+    FetchContent_Declare(onnxruntime_pkg
+        URL "https://github.com/microsoft/onnxruntime/releases/download/v${HARMONIE_ORT_VERSION}/${_ort_pkg}"
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(onnxruntime_pkg)
+    set(HARMONIE_ORT_DIR "${onnxruntime_pkg_SOURCE_DIR}")
+endif()
+
+add_library(HarmonieOrt SHARED IMPORTED GLOBAL)
+set_target_properties(HarmonieOrt PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${HARMONIE_ORT_DIR}/include")
+if(WIN32)
+    set_target_properties(HarmonieOrt PROPERTIES
+        IMPORTED_IMPLIB "${HARMONIE_ORT_DIR}/lib/onnxruntime.lib"
+        IMPORTED_LOCATION "${HARMONIE_ORT_DIR}/lib/onnxruntime.dll")
+    set(HARMONIE_ORT_RUNTIME_FILES "${HARMONIE_ORT_DIR}/lib/onnxruntime.dll")
+elseif(APPLE)
+    set_target_properties(HarmonieOrt PROPERTIES IMPORTED_LOCATION "${HARMONIE_ORT_DIR}/lib/libonnxruntime.${HARMONIE_ORT_VERSION}.dylib")
+    set(HARMONIE_ORT_RUNTIME_FILES "${HARMONIE_ORT_DIR}/lib/libonnxruntime.${HARMONIE_ORT_VERSION}.dylib")
+else()
+    set_target_properties(HarmonieOrt PROPERTIES IMPORTED_LOCATION "${HARMONIE_ORT_DIR}/lib/libonnxruntime.so.${HARMONIE_ORT_VERSION}"
+        IMPORTED_NO_SONAME FALSE IMPORTED_SONAME "libonnxruntime.so.1")
+    set(HARMONIE_ORT_RUNTIME_FILES "${HARMONIE_ORT_DIR}/lib/libonnxruntime.so.${HARMONIE_ORT_VERSION}")
+endif()
+
+set(HARMONIE_SEPARATION_SOURCES
+    Source/Separation/Fft.cpp
+    Source/Separation/Mdx.cpp
+    Source/Separation/Splitter.cpp)
+
+# ---------------------------------------------------------------------------
 # Core sources: data model, planning logic and audio DSP that has no UI.
 # Compiled into both the app and the test runner.
 # ---------------------------------------------------------------------------
@@ -57,6 +100,7 @@ endif()
 set(HARMONIE_DEFINITIONS
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=${HARMONIE_USE_CURL}
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_LOAD_CURL_SYMBOLS_LAZILY=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_STRICT_REFCOUNTEDPOINTER=1)
@@ -92,6 +136,7 @@ file(GLOB HARMONIE_UI_SOURCES CONFIGURE_DEPENDS
 
 target_sources(HarmonieMD PRIVATE
     ${HARMONIE_CORE_SOURCES}
+    ${HARMONIE_SEPARATION_SOURCES}
     Source/Audio/AudioEngine.cpp
     ${HARMONIE_UI_SOURCES}
     Source/Main.cpp)
@@ -105,6 +150,7 @@ target_compile_definitions(HarmonieMD PRIVATE
 target_link_libraries(HarmonieMD
     PRIVATE
         HarmonieAssets
+        HarmonieOrt
         juce::juce_gui_extra
         juce::juce_audio_utils
         juce::juce_audio_devices
@@ -114,6 +160,35 @@ target_link_libraries(HarmonieMD
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# Ship the ONNX Runtime library next to the app.
+add_custom_command(TARGET HarmonieMD POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${HARMONIE_ORT_RUNTIME_FILES} $<TARGET_FILE_DIR:HarmonieMD>
+    COMMAND_EXPAND_LISTS)
+if(APPLE)
+    set_target_properties(HarmonieMD PROPERTIES BUILD_RPATH "@executable_path;@executable_path/../Frameworks")
+elseif(UNIX)
+    set_target_properties(HarmonieMD PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
+endif()
+
+# ---------------------------------------------------------------------------
+# Command-line stem splitter, used to test separation on real audio:
+#   HarmonieSplit <audio file> <output folder> [model folder]
+# ---------------------------------------------------------------------------
+juce_add_console_app(HarmonieSplit PRODUCT_NAME "HarmonieSplit")
+target_sources(HarmonieSplit PRIVATE ${HARMONIE_SEPARATION_SOURCES} Tools/SplitMain.cpp)
+target_include_directories(HarmonieSplit PRIVATE Source)
+target_compile_definitions(HarmonieSplit PRIVATE ${HARMONIE_DEFINITIONS})
+target_link_libraries(HarmonieSplit
+    PRIVATE HarmonieOrt juce::juce_core juce::juce_audio_basics juce::juce_audio_formats
+        $<$<BOOL:${HARMONIE_USE_CURL}>:CURL::libcurl>
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+add_custom_command(TARGET HarmonieSplit POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${HARMONIE_ORT_RUNTIME_FILES} $<TARGET_FILE_DIR:HarmonieSplit>
+    COMMAND_EXPAND_LISTS)
+if(UNIX AND NOT APPLE)
+    set_target_properties(HarmonieSplit PROPERTIES BUILD_RPATH "$ORIGIN")
+endif()
 
 # ---------------------------------------------------------------------------
 # Tests: a console runner for the core logic
