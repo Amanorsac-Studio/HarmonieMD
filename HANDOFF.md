@@ -1,6 +1,6 @@
 # HarmonieMD handoff
 
-_Last updated: 2026-11-13_
+_Last updated: 2026-11-15_
 
 ## Direction
 HarmonieMD is a **worship-team app** with two front ends on one Supabase backend:
@@ -22,9 +22,8 @@ Source Serif 4 headings.
 - We measure latency (test chirp) and place takes by it; a take that would start before 0:00 keeps its alignment with `clip_offset`.
 
 ## Live database status (project krqpqiazohafojnjybuz)
-- Had 000–004. `supabase/apply-to-live.sql` (007 + 008) **has been run**.
-- `supabase/apply-to-live-2.sql` (005 takes, 006 security, 009 guest listening) **still needs running**. Until then:
-  anonymous visitors can read setlists, recording uploads fall back to no take columns, and guests can't play public songs.
+All migrations 000–009 are live (`apply-to-live.sql` and `apply-to-live-2.sql` were run).
+Checked: guests see 0 setlists, can list public songs and download their audio; take columns exist.
 
 ## Desktop app: how it fits together
 - `app/Source/Cloud/Supabase.*`: blocking client on `juce::WebInputStream` (password sign-in + refresh,
@@ -40,12 +39,12 @@ Source Serif 4 headings.
 ## Testing
 - `HarmonieTests`: all pass. `HMD_LIVE=1 HarmonieTests` also checks the live project as a guest.
 - `HarmonieMD --screenshots <dir>` renders the worship-team pages with demo data (no login needed).
-- A signed-in run against real data needs a test account; sign-in has only been checked with a wrong password.
+- Windows installer (preview release) installed and signed in by the owner. Recording + Save on desktop,
+  then hearing that take on the web, has not been confirmed yet.
 
 ## Next
-1. Run `apply-to-live-2.sql`, then re-run `HMD_LIVE=1 HarmonieTests` (guests should see public clips; setlists 0).
-2. Test sign-in, recording and Save on the desktop with an MD account; confirm the take plays on the web.
+1. Record and Save a take on desktop; confirm it plays on the web (and a web take plays on desktop).
+2. macOS build: the macOS CI job is cancelled at the GitHub account level; needs enabling there.
 3. Editing service order and charts on desktop (web-only today).
 4. Per-lane volume faders and EQ on desktop (web has them).
-5. Rebuild the Windows installer / preview release from the new desktop app.
 6. Licensing: closed-source distribution needs a commercial JUCE licence.
