@@ -433,6 +433,8 @@ void CloudStore::loadClips (const String& songId, Done done)
             auto c = parseClip (v);
             if (dirtyActive.count (c.id) > 0)
                 for (auto& o : old) if (o.id == c.id) c.active = o.active;   // unsaved comping choice
+            if (dirtyMuted.count (c.id) > 0)
+                c.muted = true;                                                // mute waiting to be saved
             merged.add (c);
         }
         if (! rows (r).isEmpty() && ! rows (r)[0].hasProperty ("take_number"))
@@ -526,8 +528,20 @@ void CloudStore::activateTake (const String& songId, const String& clipId)
 bool CloudStore::hasUnsaved (const String& songId) const
 {
     for (auto& c : clips (songId))
-        if (c.local() || dirtyActive.count (c.id) > 0) return true;
+        if (c.local() || dirtyActive.count (c.id) > 0 || dirtyMuted.count (c.id) > 0) return true;
     return false;
+}
+
+void CloudStore::muteClipOnSave (const String& songId, const String& clipId)
+{
+    for (auto& c : clipsBySong[songId])
+        if (c.id == clipId && ! c.local())
+        {
+            c.muted = true;
+            dirtyMuted.insert (clipId);
+        }
+    savePending();
+    sendChangeMessage();
 }
 
 void CloudStore::saveTakes (const String& songId, Done done)
@@ -540,13 +554,14 @@ void CloudStore::saveTakes (const String& songId, Done done)
     for (auto& c : clips (songId))
     {
         if (c.local()) jobs.push_back ({ c, localFiles[c.id], localPeaks[c.id] });
-        else if (dirtyActive.count (c.id) > 0) flags.push_back (c);
+        else if (dirtyActive.count (c.id) > 0 || dirtyMuted.count (c.id) > 0) flags.push_back (c);
     }
     if (jobs.empty() && flags.empty()) { if (done) done ({}); return; }
+    const auto mutedIds = dirtyMuted;
 
     const auto teamId = teamInfo.id;
     bool withTakes = takesColumns;
-    run<Result> ([this, jobs, flags, teamId, withTakes]() mutable
+    run<Result> ([this, jobs, flags, teamId, withTakes, mutedIds]() mutable
     {
         Result res;
         for (auto& j : jobs)
@@ -558,8 +573,9 @@ void CloudStore::saveTakes (const String& songId, Done done)
                 continue;
             }
             auto c = j.clip;
-            c.filePath = c.songId + "/" + c.trackKey + "-" + String (juce::Time::currentTimeMillis()) + ".wav";
-            auto up = client.upload ("audio-tracks", c.filePath, data, "audio/wav");
+            const auto ext = j.file.getFileExtension().isNotEmpty() ? j.file.getFileExtension().toLowerCase() : String (".wav");
+            c.filePath = c.songId + "/" + c.trackKey + "-" + String (juce::Time::currentTimeMillis()) + ext;
+            auto up = client.upload ("audio-tracks", c.filePath, data, ext == ".flac" ? "audio/flac" : ext == ".mp3" ? "audio/mpeg" : "audio/wav");
             if (! up.ok()) { res.error = "Upload failed: " + up.message(); continue; }
 
             auto ins = client.insert ("audio_clips", clipRow (c, teamId, j.peaks, withTakes));
@@ -590,6 +606,13 @@ void CloudStore::saveTakes (const String& songId, Done done)
                 else if (missingTakeColumns (r)) { res.noTakes = true; break; }
                 else res.error = "Couldn't share which take is active: " + r.message();
             }
+        // Clips the split replaced: mute them for everyone (needs migration 007, which is live).
+        for (auto& id : mutedIds)
+        {
+            auto r = client.update ("audio_clips?id=" + eq (id), obj ({ { "muted", true } }));
+            if (r.ok()) res.synced.add (id);
+            else res.error = "Couldn't mute the original Song track: " + r.message();
+        }
         return res;
     }, [this, songId, done] (Result res)
     {
@@ -608,7 +631,7 @@ void CloudStore::saveTakes (const String& songId, Done done)
                     c = saved;
                 }
         }
-        for (auto& id : res.synced) dirtyActive.erase (id);
+        for (auto& id : res.synced) { dirtyActive.erase (id); dirtyMuted.erase (id); }
         if (res.noTakes)
         {
             takesColumns = false;
@@ -751,12 +774,17 @@ void CloudStore::savePending()
             if (c.local()) addClip (c);
     for (auto& [song, list] : restoredLocal)
         for (auto& c : list) addClip (c);
-    folder.getChildFile ("pending-takes.json").replaceWithText (juce::JSON::toString (juce::var (out)));
+    juce::Array<juce::var> mutes;
+    for (auto& id : dirtyMuted) mutes.add (id);
+    folder.getChildFile ("pending-takes.json").replaceWithText (juce::JSON::toString (obj ({ { "takes", out }, { "mutes", mutes } })));
 }
 
 void CloudStore::loadPending()
 {
-    const auto v = juce::JSON::parse (folder.getChildFile ("pending-takes.json"));
+    const auto parsed = juce::JSON::parse (folder.getChildFile ("pending-takes.json"));
+    const auto v = parsed.isArray() ? parsed : parsed["takes"];
+    if (auto* m = parsed["mutes"].getArray())
+        for (auto& id : *m) dirtyMuted.insert (id.toString());
     if (auto* a = v.getArray())
         for (auto& r : *a)
         {

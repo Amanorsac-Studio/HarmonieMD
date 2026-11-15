@@ -33,6 +33,7 @@ int main (int argc, char** argv)
         hmd::sep::Splitter::writeWav (out.getChildFile ("vocals.wav"), p.vocals);
         hmd::sep::Splitter::writeWav (out.getChildFile ("lead_vocal.wav"), p.lead);
         hmd::sep::Splitter::writeWav (out.getChildFile ("backing_vocals.wav"), p.backing);
+        hmd::sep::Splitter::writeFlac (out.getChildFile ("lead_vocal.flac"), p.lead);
     }
     catch (const std::exception& e) { std::cerr << "\n" << e.what() << "\n"; return 1; }
     return 0;

@@ -3,6 +3,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "LatencyDetector.h"
+#include "Eq.h"
 #include "../Model/Dates.h"
 
 namespace hmd
@@ -36,6 +37,7 @@ public:
         juce::Colour colour;
         float gain = 1.0f;
         float pan = 0.0f;                     // -1 left .. 1 right
+        float eqBass = 0.0f, eqMid = 0.0f, eqTreble = 0.0f;   // dB, -12..12
         bool mute = false, solo = false, isTake = false;
         juce::String lane;                    // groups several clips under one mixer lane
         juce::int64 offset = 0, length = 0;   // samples at the engine rate
@@ -52,6 +54,8 @@ public:
     void setMute (int index, bool mute);
     void setSolo (int index, bool solo);
     void setPan (int index, float pan);
+    /** Sets one band (0 bass, 1 mid, 2 treble) of a track's EQ, in dB. Safe while playing. */
+    void setEq (int index, int band, float db);
     void setLane (int index, const juce::String& lane);
     juce::String loadedKey() const { return loadedSessionKey; }
     void setLoadedKey (const juce::String& k) { loadedSessionKey = k; }
@@ -90,6 +94,9 @@ public:
     float inputLevel() const { return inputPeak.load(); }
     void setSoftwareMonitoring (bool on) { monitoring = on; }
 
+    /** Renders playback into two buffers without a sound device (used by tests). */
+    void renderOffline (float* left, float* right, int numSamples);
+
     // --- Latency -----------------------------------------------------------------
     void setLatencyMs (double ms) { latencyMs = ms; }
     double getLatencyMs() const { return latencyMs.load(); }
@@ -112,7 +119,12 @@ private:
     {
         TrackInfo info;
         juce::AudioBuffer<float> data;
+        eq::Biquad filter[3];
+        eq::State state[2][3];   // [channel][band]
+        bool eqActive = false;
     };
+    void updateEq (Track&, int band);
+    std::vector<float> mixL, mixR;   // scratch for one block of one track
 
     juce::AudioDeviceManager devices;
     mutable juce::CriticalSection lock;

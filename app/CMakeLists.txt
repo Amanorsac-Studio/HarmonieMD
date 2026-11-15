@@ -198,6 +198,7 @@ juce_add_console_app(HarmonieTests PRODUCT_NAME "HarmonieTests")
 
 target_sources(HarmonieTests PRIVATE
     ${HARMONIE_CORE_SOURCES}
+    Source/Audio/AudioEngine.cpp
     Tests/TestMain.cpp
     Tests/ModelTests.cpp
     Tests/SchedulingTests.cpp
@@ -214,6 +215,8 @@ target_link_libraries(HarmonieTests
         juce::juce_data_structures
         juce::juce_audio_basics
         juce::juce_audio_formats
+        juce::juce_audio_devices
+        juce::juce_graphics
         $<$<BOOL:${HARMONIE_USE_CURL}>:CURL::libcurl>
     PUBLIC
         juce::juce_recommended_config_flags

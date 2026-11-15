@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { useStore } from '../store/useStore'
 import {
   playAllTracks, stopAllAudio, pauseAudio, resumeAudio, doSeek,
@@ -22,7 +22,7 @@ import {
   IconFlat, IconRefresh, IconCheck, IconChevronLeft, IconAlert,
 } from './Icons'
 
-const LANES = [
+const ALL_LANES = [
   { key: 'song',      label: 'Song',      color: '#22c55e' },
   { key: 'soprano_l', label: 'Soprano 1', color: '#a78bfa' },
   { key: 'soprano_r', label: 'Soprano 2', color: '#c4b5fd' },
@@ -32,6 +32,9 @@ const LANES = [
   { key: 'tenor_r',   label: 'Tenor 2',   color: '#fde68a' },
   { key: 'bass_l',    label: 'Bass 1',    color: '#fb923c' },
   { key: 'bass_r',    label: 'Bass 2',    color: '#fdba74' },
+  { key: 'instrumental',   label: 'Instrumental',   color: '#9aa5a0' },
+  { key: 'lead_vocal',     label: 'Lead vocal',     color: '#fb7a3c' },
+  { key: 'backing_vocals', label: 'Backing vocals', color: '#60a5fa' },
 ]
 
 const LANE_H = 72
@@ -110,6 +113,8 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
 
   const dur = songDuration || 60
   const songAudio = getSongAudio(songId)
+  // Split-stem lanes only show for songs that have audio in them.
+  const LANES = useMemo(() => ALL_LANES.filter(l => !['instrumental', 'lead_vocal', 'backing_vocals'].includes(l.key) || songAudio.tracks[l.key]?.hasAudio), [songAudio.tracks])
   const totalWidth = Math.max(600, dur * pxPerSec)
 
   const effBpm = bpmOverride || bpm
@@ -265,7 +270,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
 
       ctx.globalAlpha = 1
     }
-  }, [songAudio, pxPerSec, totalWidth, dur, sel, gridSec, gridMode, ampZoom])
+  }, [songAudio, LANES, pxPerSec, totalWidth, dur, sel, gridSec, gridMode, ampZoom])
 
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath()
@@ -278,7 +283,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
     ctx.lineTo(x, y + h); ctx.arcTo(x, y, x + w, y, r); ctx.closePath()
   }
 
-  useEffect(() => { LANES.forEach(l => drawLane(l.key)) }, [drawLane, songAudio])
+  useEffect(() => { LANES.forEach(l => drawLane(l.key)) }, [drawLane, songAudio, LANES])
 
   const playheadX = playheadPos * dur * pxPerSec
 

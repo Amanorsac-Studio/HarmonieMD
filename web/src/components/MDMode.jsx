@@ -15,6 +15,10 @@ const TRACK_GROUPS = [
   { label: 'Alto', color: 'var(--alto)', keys: ['alto_l', 'alto_r'] },
   { label: 'Tenor', color: 'var(--tenor)', keys: ['tenor_l', 'tenor_r'] },
   { label: 'Bass', color: 'var(--bass)', keys: ['bass_l', 'bass_r'] },
+  // Split stems; a group only shows for songs that have audio in it.
+  { label: 'Instrumental', color: '#5E6863', keys: ['instrumental'], stem: true },
+  { label: 'Lead vocal', color: '#C2410C', keys: ['lead_vocal'], stem: true },
+  { label: 'Backing vocals', color: '#2563A8', keys: ['backing_vocals'], stem: true },
 ]
 
 export default function MDMode() {
@@ -186,7 +190,7 @@ export default function MDMode() {
         </>
       )}
 
-      {TRACK_GROUPS.map(group => (
+      {TRACK_GROUPS.filter(g => !g.stem || g.keys.some(k => tracks[k]?.hasAudio)).map(group => (
         <div key={group.label}>
           <div className="glabel">
             <div className="gdot" style={{ background: group.color }} />

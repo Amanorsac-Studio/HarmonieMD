@@ -34,6 +34,8 @@ public:
     Parts split (const Stereo& mix, const Progress&, const Cancelled&);
 
     static bool writeWav (const juce::File&, const Stereo&, int bits = 16);
+    /** Lossless and about half the size of WAV; the web app plays it too. */
+    static bool writeFlac (const juce::File&, const Stereo&, int bits = 16);
 
 private:
     juce::File modelFile (const char* name) const { return folder.getChildFile (name); }

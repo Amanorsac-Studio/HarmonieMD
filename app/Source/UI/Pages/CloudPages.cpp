@@ -12,6 +12,8 @@ namespace
 {
     constexpr int maxW = 1040;
 
+    bool near (float a, float b) { return std::abs (a - b) < 0.001f; }
+
     /** Column the page content sits in. */
     Rectangle<int> column (Canvas& c)
     {
@@ -639,6 +641,11 @@ public:
         showChart = parts[2] == "chart";
         formats.registerBasicFormats();
         for (auto& k : cloud::trackKeys()) lanes[k] = {};
+        for (auto& k : stemKeys()) lanes[k] = {};
+        loadMix();
+        setupSliders();
+        // Screenshot preset: mixer open on a lane with some settings.
+        if (parts[2] == "mixer") { mixerOpen = true; selected = "alto_l"; lanes["alto_l"].bass = 4.5f; lanes["alto_l"].treble = -3.0f; lanes["alto_l"].gain = 0.7f; }
         if (ctx.cloud.canRecord()) armed = "soprano_l";
 
         auto& e = ctx.audio;
@@ -660,7 +667,6 @@ public:
             if (safe == nullptr) return;
             loaded = true;
             status = err;
-            restoreStems();
             ensureAudio();
             refresh();
         });
@@ -670,6 +676,7 @@ public:
     ~CloudStudioPage() override
     {
         stopTimer();
+        saveMix();
         auto& e = ctx.audio;
         if (e.isRecording()) e.stopRecording();
         e.onTakeFinished = nullptr;
@@ -728,8 +735,9 @@ public:
             x -= 8;
         };
         chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
-        if (cloud.signedIn() || ! clips.isEmpty())
-            chip (splitting ? String ("Splitting…"_u) : stemClips.isEmpty() ? String ("Split stems") : String ("Stems"), splitting || ! stemClips.isEmpty(),
+        chip ("Mixer", mixerOpen, [this] { mixerOpen = ! mixerOpen; refresh(); }, Icon::Sliders);
+        if (canRec)
+            chip (splitting ? String ("Splitting…"_u) : hasStems() ? String ("Split again") : String ("Split stems"), splitting,
                   [this] { if (! splitting) startSplit(); }, Icon::Sliders);
         chip (e.clickEnabled() ? "Click on" : "Click off", e.clickEnabled(), [this]
         {
@@ -768,7 +776,8 @@ public:
         // ---- Body: lanes (+ chart)
         const int footH = 80;
         const int chartW = showChart ? juce::jmin (420, W / 3) : 0;
-        const int bodyW = W - chartW;
+        const int mixW = mixerOpen ? 300 : 0;
+        const int bodyW = W - chartW - mixW;
         const int headW = 268;
         const int laneX = headW, laneW = bodyW - headW;
         const int top = headH;
@@ -794,7 +803,7 @@ public:
 
         juce::StringArray keys = cloud::trackKeys();
         for (auto& stem : stemKeys())
-            if (stemClips.size() > 0) keys.add (stem);
+            if (hasStems()) keys.add (stem);
         const int avail = H - top - 28 - footH;
         const int rowH = juce::jmax (44, avail / keys.size());
         int y = top + 28;
@@ -810,13 +819,17 @@ public:
             const bool isArmed = canRec && ! isStem && armed == key;
 
             Rectangle<int> head (0, y, headW, rowH), area (laneX, y, laneW, rowH);
-            c.fill (head, isArmed ? juce::Colour (0xFFFDF3F1) : surface);
+            const bool isSel = mixerOpen && selected == key;
+            c.fill (head, isArmed ? juce::Colour (0xFFFDF3F1) : isSel ? greenTint : surface);
             c.fill (area, (lane.mute || (anySolo && ! lane.solo)) ? surface2 : juce::Colours::white);
             c.hline (y + rowH - 1, 0, bodyW, line);
             c.vline (headW, y, y + rowH, line);
             c.fill (juce::Rectangle<float> (14.0f, (float) y + rowH * 0.5f - 5.0f, 10.0f, 10.0f), colour, 5.0f);
             const int textW = headW - (canRec ? 150 : 110);
             c.text (cloud::trackLabel (key), { 32, y + (rowH >= 56 ? 6 : 2), textW, 22 }, sans (15.0f, Weight::Semibold), ink);
+            c.hit ({ 0, y, headW - 112, rowH }, "Mix " + cloud::trackLabel (key), [this, key] { selected = key; mixerOpen = true; refresh(); });
+            if (rowH >= 50)
+                c.progress ({ 32.0f, (float) y + rowH - 11.0f, (float) juce::jmax (40, headW - 160), 4.0f }, juce::jlimit (0.0f, 1.0f, lane.gain), colour.withAlpha (0.8f));
             if (rowH >= 50)
             {
                 int activeCount = 0;
@@ -913,6 +926,53 @@ public:
             }
         }
 
+        // ---- Mixer
+        if (mixerOpen)
+        {
+            const int mx = bodyW + chartW;
+            c.fill (Rectangle<int> (mx, top, mixW, H - top - footH), surface);
+            c.vline (mx, top, H - footH, line);
+            eyebrow (c, "Mixer", mx + 20, top + 16, 200);
+            const auto colour = laneColour (selected);
+            c.fill (juce::Rectangle<float> ((float) mx + 20.0f, (float) top + 46.0f, 12.0f, 12.0f), colour, 6.0f);
+            c.text (cloud::trackLabel (selected), { mx + 40, top + 36, mixW - 60, 32 }, serif (21.0f), ink);
+            syncSliders();
+            auto& ln = lanes[selected];
+            int my = top + 88;
+            auto row = [&] (const String& label, juce::Slider& sl, const String& value)
+            {
+                eyebrow (c, label, mx + 20, my, 150);
+                c.text (value, { mx + mixW - 100, my - 3, 80, 22 }, sans (14.5f, Weight::Semibold), inkSoft, juce::Justification::centredRight);
+                c.place (sl, { mx + 16, my + 20, mixW - 32, 30 });
+                my += 66;
+            };
+            row ("Volume", volSlider, String (juce::roundToInt (ln.gain * 100.0f)) + "%");
+            c.hline (my - 6, mx + 20, mx + mixW - 20, lineSoft);
+            my += 10;
+            auto db = [] (float v) { return (v > 0.0f ? "+" : "") + String (v, 1) + " dB"; };
+            row ("Bass", bassSlider, db (ln.bass));
+            row ("Mid", midSlider, db (ln.mid));
+            row ("Treble", trebleSlider, db (ln.treble));
+            const bool flat = near (ln.bass, 0.0f) && near (ln.mid, 0.0f) && near (ln.treble, 0.0f);
+            c.button ({ mx + 20, my + 4, 120, 36 }, "Reset EQ", BtnStyle::Secondary, [this]
+            {
+                auto& l = lanes[selected];
+                l.bass = l.mid = l.treble = 0.0f;
+                applyMix();
+                saveMix();
+                refresh();
+            }, Icon::None, ! flat);
+            c.button ({ mx + 150, my + 4, 130, 36 }, near (ln.gain, 0.85f) ? String ("Volume 85%") : String ("Reset volume"), BtnStyle::Chip, [this]
+            {
+                lanes[selected].gain = 0.85f;
+                applyMix();
+                saveMix();
+                refresh();
+            }, Icon::None, ! near (ln.gain, 0.85f));
+            c.paragraph ("Bass and treble are shelves at 250 Hz and 4 kHz; mid is a bell at 1 kHz. These settings are yours: they stay on this computer.",
+                         mx + 20, my + 58, mixW - 40, sans (13.5f), muted, 4);
+        }
+
         // ---- Footer
         const int fy = H - footH;
         c.fill (Rectangle<int> (0, fy, W, footH), surface);
@@ -969,7 +1029,7 @@ public:
     }
 
 private:
-    struct Lane { bool mute = false, solo = false; float gain = 0.85f; };
+    struct Lane { bool mute = false, solo = false; float gain = 0.85f, bass = 0.0f, mid = 0.0f, treble = 0.0f; };
 
     static const juce::StringArray& stemKeys()
     {
@@ -977,28 +1037,13 @@ private:
         return k;
     }
 
-    juce::Array<cloud::Clip> allClips() const
-    {
-        auto all = ctx.cloud.clips (songId);
-        all.addArray (stemClips);
-        return all;
-    }
+    juce::Array<cloud::Clip> allClips() const { return ctx.cloud.clips (songId); }
 
-    /** Stems already made for this song's Song track open instantly. */
-    void restoreStems()
+    bool hasStems() const
     {
         for (auto& cl : ctx.cloud.clips (songId))
-            if (cl.trackKey == "song" && cl.active && ! cl.local())
-            {
-                const auto dir = ctx.cloud.cacheFolder().getChildFile ("stems").getChildFile (cl.id);
-                if (stemsComplete (dir)) { addStems (cl, dir, false); return; }
-            }
-    }
-
-    static bool stemsComplete (const juce::File& dir)
-    {
-        return dir.getChildFile ("instrumental.wav").existsAsFile() && dir.getChildFile ("lead_vocal.wav").existsAsFile()
-            && dir.getChildFile ("backing_vocals.wav").existsAsFile();
+            if (stemKeys().contains (cl.trackKey)) return true;
+        return false;
     }
 
     void startSplit()
@@ -1041,9 +1086,10 @@ private:
                 refresh();
                 return;
             }
-            const auto outDir = ctx.cloud.cacheFolder().getChildFile ("stems").getChildFile (clip.id);
+            const auto outDir = ctx.cloud.takesFolder().getChildFile (songId);
             auto cancel = splitCancel;
-            splitPool.addJob ([this, safe, clip, splitter, file, outDir, cancel]
+            auto made = std::make_shared<std::vector<MadeStem>>();
+            splitPool.addJob ([this, safe, clip, splitter, file, outDir, cancel, made]
             {
                 String error;
                 bool cancelled = false;
@@ -1071,49 +1117,64 @@ private:
                             auto parts = splitter->split (mix, [&] (float f, const String& w) { report (0.15f + f * 0.85f, w); }, isCancelled);
                             if (parts.instrumental.size() == 0)
                                 cancelled = true;
-                            else if (! sep::Splitter::writeWav (outDir.getChildFile ("instrumental.wav"), parts.instrumental)
-                                     || ! sep::Splitter::writeWav (outDir.getChildFile ("lead_vocal.wav"), parts.lead)
-                                     || ! sep::Splitter::writeWav (outDir.getChildFile ("backing_vocals.wav"), parts.backing))
-                                error = "Couldn't save the split parts to disk.";
+                            else
+                            {
+                                // Keep the parts' balance but stop them clipping when stored as 16-bit.
+                                float peak = 0.0f;
+                                for (auto* st : { &parts.instrumental, &parts.lead, &parts.backing })
+                                    for (size_t i = 0; i < st->size(); ++i)
+                                        peak = juce::jmax (peak, std::abs (st->l[i]), std::abs (st->r[i]));
+                                const float scale = peak > 0.98f ? 0.98f / peak : 1.0f;
+                                const auto stamp = String (juce::Time::currentTimeMillis());
+                                struct Out { const char* key; sep::Stereo* data; };
+                                for (auto o : { Out { "instrumental", &parts.instrumental }, Out { "lead_vocal", &parts.lead }, Out { "backing_vocals", &parts.backing } })
+                                {
+                                    if (! near (scale, 1.0f))
+                                        for (size_t i = 0; i < o.data->size(); ++i) { o.data->l[i] *= scale; o.data->r[i] *= scale; }
+                                    MadeStem m;
+                                    m.key = o.key;
+                                    m.file = outDir.getChildFile (m.key + "-" + stamp + ".flac");
+                                    m.peaks = cloud::webPeaks (o.data->l.data(), (int) o.data->size());
+                                    if (! sep::Splitter::writeFlac (m.file, *o.data))
+                                    {
+                                        error = "Couldn't save the split parts to disk.";
+                                        break;
+                                    }
+                                    made->push_back (std::move (m));
+                                }
+                            }
                         }
                     }
                 }
                 catch (const std::exception& e) { error = e.what(); }
                 if (isCancelled()) cancelled = true;
-                juce::MessageManager::callAsync ([safe, clip, outDir, error, cancelled]
+                juce::MessageManager::callAsync ([safe, clip, made, error, cancelled]
                 {
                     if (safe == nullptr) return;
                     safe->splitting = false;
                     if (error.isNotEmpty()) safe->ctx.say (error);
                     else if (cancelled) safe->ctx.say ("Splitting cancelled.");
-                    else safe->addStems (clip, outDir, true);
+                    else safe->addStems (clip, *made);
                     safe->refresh();
                 });
             });
         });
     }
 
-    void addStems (const cloud::Clip& src, const juce::File& dir, bool announce)
+    struct MadeStem { String key; juce::File file; std::vector<float> peaks; };
+
+    /** The split parts become takes, so Save takes shares them with the team like a recording. */
+    void addStems (const cloud::Clip& src, const std::vector<MadeStem>& made)
     {
-        stemClips.clear();
-        for (auto& key : stemKeys())
+        for (auto& m : made)
         {
-            cloud::Clip c;
-            c.id = "stem-" + src.id + "-" + key;
-            c.songId = songId;
-            c.trackKey = key;
-            c.start = src.start;
-            c.duration = src.duration;
-            c.offset = src.offset;
-            c.active = true;
-            stemClips.add (c);
-            buffers.erase (c.id);
-            decode (c.id, dir.getChildFile (key + ".wav"));
+            const auto clip = ctx.cloud.addLocalTake (songId, m.key, m.file, src.start, src.duration, src.offset, m.peaks);
+            buffers.erase (clip.id);
+            decode (clip.id, m.file);
         }
-        // The original is now split into these three, so mute it rather than play both.
-        lanes["song"].mute = true;
-        if (announce)
-            ctx.say ("Split into instrumental, lead vocal and backing vocals. The original Song lane is muted.");
+        // The original is replaced by these three; mute it for everyone when the takes are saved.
+        ctx.cloud.muteClipOnSave (songId, src.id);
+        ctx.say ("Split into instrumental, lead vocal and backing vocals. Press Save takes to share them with the team.");
         refresh();
     }
 
@@ -1214,6 +1275,79 @@ private:
         if (playingNow && ! e.isPlaying()) e.play();
     }
 
+    // ---- Mixer settings -------------------------------------------------------------------
+    juce::File mixFile() const { return ctx.dataDir().getChildFile ("mix").getChildFile (songId + ".json"); }
+
+    void loadMix()
+    {
+        const auto v = juce::JSON::parse (mixFile());
+        if (auto* o = v.getDynamicObject())
+            for (auto& p : o->getProperties())
+            {
+                auto& l = lanes[p.name.toString()];
+                l.gain = juce::jlimit (0.0f, 1.0f, (float) (double) p.value["gain"]);
+                l.bass = juce::jlimit (-12.0f, 12.0f, (float) (double) p.value["bass"]);
+                l.mid = juce::jlimit (-12.0f, 12.0f, (float) (double) p.value["mid"]);
+                l.treble = juce::jlimit (-12.0f, 12.0f, (float) (double) p.value["treble"]);
+            }
+    }
+
+    void saveMix()
+    {
+        auto* o = new juce::DynamicObject();
+        for (auto& [key, l] : lanes)
+        {
+            if (near (l.gain, 0.85f) && near (l.bass, 0.0f) && near (l.mid, 0.0f) && near (l.treble, 0.0f)) continue;
+            auto* e = new juce::DynamicObject();
+            e->setProperty ("gain", l.gain);
+            e->setProperty ("bass", l.bass);
+            e->setProperty ("mid", l.mid);
+            e->setProperty ("treble", l.treble);
+            o->setProperty (key, juce::var (e));
+        }
+        mixFile().getParentDirectory().createDirectory();
+        mixFile().replaceWithText (juce::JSON::toString (juce::var (o)));
+    }
+
+    void setupSliders()
+    {
+        auto init = [this] (juce::Slider& s, const String& name, double lo, double hi, double step, double home, std::function<void (Lane&, float)> set)
+        {
+            s.setSliderStyle (juce::Slider::LinearHorizontal);
+            s.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+            s.setRange (lo, hi, step);
+            s.setDoubleClickReturnValue (true, home);
+            s.setTitle (name);
+            s.setColour (juce::Slider::trackColourId, green);
+            s.onValueChange = [this, &s, set]
+            {
+                if (syncing) return;
+                set (lanes[selected], (float) s.getValue());
+                applyMix();
+                refresh();
+            };
+            s.onDragEnd = [this] { saveMix(); };
+        };
+        init (volSlider, "Volume", 0.0, 1.0, 0.01, 0.85, [] (Lane& l, float v) { l.gain = v; });
+        init (bassSlider, "Bass", -12.0, 12.0, 0.5, 0.0, [] (Lane& l, float v) { l.bass = v; });
+        init (midSlider, "Mid", -12.0, 12.0, 0.5, 0.0, [] (Lane& l, float v) { l.mid = v; });
+        init (trebleSlider, "Treble", -12.0, 12.0, 0.5, 0.0, [] (Lane& l, float v) { l.treble = v; });
+    }
+
+    /** Points the sliders at the selected lane, without treating it as an edit. */
+    void syncSliders()
+    {
+        if (sliderFor == selected) return;
+        sliderFor = selected;
+        auto& l = lanes[selected];
+        syncing = true;
+        volSlider.setValue (l.gain, juce::dontSendNotification);
+        bassSlider.setValue (l.bass, juce::dontSendNotification);
+        midSlider.setValue (l.mid, juce::dontSendNotification);
+        trebleSlider.setValue (l.treble, juce::dontSendNotification);
+        syncing = false;
+    }
+
     void applyMix()
     {
         auto& e = ctx.audio;
@@ -1223,6 +1357,9 @@ private:
             const auto& lane = lanes[info.lane];
             e.setMute (i, lane.mute);
             e.setSolo (i, lane.solo);
+            e.setEq (i, 0, lane.bass);
+            e.setEq (i, 1, lane.mid);
+            e.setEq (i, 2, lane.treble);
             e.setGain (i, lane.gain * (i < (int) clipGains.size() ? clipGains[(size_t) i] : 1.0f));
         }
     }
@@ -1341,12 +1478,14 @@ private:
     std::map<String, std::vector<float>> peaks;
     std::vector<float> clipGains;
     std::set<String> loading, failed;
-    juce::Array<cloud::Clip> stemClips;
     std::shared_ptr<std::atomic<bool>> splitCancel = std::make_shared<std::atomic<bool>> (false);
     juce::ThreadPool splitPool { 1 };
     bool splitting = false;
     float splitFraction = 0.0f;
     String splitWhat;
+    juce::Slider volSlider, bassSlider, midSlider, trebleSlider;
+    bool mixerOpen = false, syncing = false;
+    String selected { "song" }, sliderFor;
     juce::AudioFormatManager formats;
     juce::ThreadPool decodePool { 2 };
     bool loaded = false, showChart = false, saving = false, wasPlaying = false;

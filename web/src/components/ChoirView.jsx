@@ -10,6 +10,8 @@ import {
 } from './Icons'
 
 const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor', 'bass']
+// Mixer cards for split stems; shown only for songs that have them. [choir key, track key]
+const STEM_CARDS = [['instrumental', 'instrumental'], ['lead', 'lead_vocal'], ['backing', 'backing_vocals']]
 // Compact per-part strips shown below the main timeline — song is already
 // the main timeline above, so just the harmony parts here.
 const PART_STRIPS = [
@@ -193,6 +195,8 @@ export default function ChoirView() {
       <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.6px', color: 'var(--muted)', marginBottom: 10 }}>Mixer</div>
       <div className="choir-grid">
         {CHOIR_KEYS.map(k => <FaderCard key={k} songId={currentSongId} choirKey={k} />)}
+        {STEM_CARDS.filter(([, tk]) => useStore.getState().getSongAudio(currentSongId).tracks[tk]?.hasAudio)
+          .map(([k]) => <FaderCard key={k} songId={currentSongId} choirKey={k} />)}
       </div>
     </div>
   )

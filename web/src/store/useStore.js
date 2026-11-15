@@ -7,7 +7,9 @@ function genJoinCode(name) {
   return `${prefix}-${rand}`
 }
 
-const TRACK_KEYS = ['song', 'soprano_l', 'soprano_r', 'alto_l', 'alto_r', 'tenor_l', 'tenor_r', 'bass_l', 'bass_r']
+const TRACK_KEYS = ['song', 'soprano_l', 'soprano_r', 'alto_l', 'alto_r', 'tenor_l', 'tenor_r', 'bass_l', 'bass_r',
+  // Made by splitting the Song track into its parts (desktop app, or any upload under these keys).
+  'instrumental', 'lead_vocal', 'backing_vocals']
 
 const TRACK_META = {
   song:      { color: '#1F8A55', label: 'Song' },
@@ -19,6 +21,9 @@ const TRACK_META = {
   tenor_r:   { color: '#CF9A47', label: 'Tenor 2' },
   bass_l:    { color: '#C2571A', label: 'Bass 1' },
   bass_r:    { color: '#D97C45', label: 'Bass 2' },
+  instrumental:   { color: '#5E6863', label: 'Instrumental' },
+  lead_vocal:     { color: '#C2410C', label: 'Lead vocal' },
+  backing_vocals: { color: '#2563A8', label: 'Backing vocals' },
 }
 
 const CHOIR_META = {
@@ -27,6 +32,10 @@ const CHOIR_META = {
   alto:    { color: '#0F8C80', label: 'Alto' },
   tenor:   { color: '#B7791F', label: 'Tenor' },
   bass:    { color: '#C2571A', label: 'Bass' },
+  // Split-stem channels: the choir key is the track key's first word (see eqFor).
+  instrumental: { color: '#5E6863', label: 'Instrumental' },
+  lead:         { color: '#C2410C', label: 'Lead vocal' },
+  backing:      { color: '#2563A8', label: 'Backing vocals' },
 }
 
 function freshTracks() {

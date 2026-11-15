@@ -4,6 +4,8 @@ namespace hmd
 {
 AudioEngine::AudioEngine()
 {
+    mixL.assign (2048, 0.0f);
+    mixR.assign (2048, 0.0f);
     writerThread.startThread();
 }
 
@@ -162,6 +164,24 @@ void AudioEngine::setPan (int index, float p)
         tracks[(size_t) index]->info.pan = juce::jlimit (-1.0f, 1.0f, p);
 }
 
+void AudioEngine::updateEq (Track& t, int band)
+{
+    const float db = band == 0 ? t.info.eqBass : band == 1 ? t.info.eqMid : t.info.eqTreble;
+    t.filter[band] = eq::make ((eq::Band) band, db, currentRate.load());
+    t.eqActive = std::abs (t.info.eqBass) > 0.01f || std::abs (t.info.eqMid) > 0.01f || std::abs (t.info.eqTreble) > 0.01f;
+}
+
+void AudioEngine::setEq (int index, int band, float db)
+{
+    if (band < 0 || band > 2) return;
+    db = juce::jlimit (-12.0f, 12.0f, db);
+    const juce::ScopedLock sl (lock);
+    if (! juce::isPositiveAndBelow (index, (int) tracks.size())) return;
+    auto& t = *tracks[(size_t) index];
+    (band == 0 ? t.info.eqBass : band == 1 ? t.info.eqMid : t.info.eqTreble) = db;
+    updateEq (t, band);
+}
+
 void AudioEngine::setLane (int index, const juce::String& lane)
 {
     const juce::ScopedLock sl (lock);
@@ -273,14 +293,15 @@ bool AudioEngine::startRecording (const juce::File& destination, juce::String& e
     }
 
     juce::WavAudioFormat wav;
-    auto* writer = wav.createWriterFor (stream.get(), currentRate.load(), 1, 24, {}, 0);
-    if (writer == nullptr)
+    std::unique_ptr<juce::OutputStream> outStream (stream.release());
+    auto options = juce::AudioFormatWriterOptions().withSampleRate (currentRate.load()).withNumChannels (1).withBitsPerSample (24);
+    std::unique_ptr<juce::AudioFormatWriter> created = wav.createWriterFor (outStream, options);
+    if (created == nullptr)
     {
         error = "Couldn't create a WAV writer.";
         return false;
     }
-    stream.release(); // the writer owns it now
-
+    auto* writer = created.release();   // handed to the threaded writer below, which owns it
     {
         const juce::ScopedLock sl (writerLock);
         threadedWriter = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (writer, writerThread, 32768);
@@ -319,6 +340,12 @@ void AudioEngine::stopRecording()
     }
 }
 
+void AudioEngine::renderOffline (float* left, float* right, int numSamples)
+{
+    float* outs[] = { left, right };
+    audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, numSamples, {});
+}
+
 // ---------------------------------------------------------------------------
 // Latency test
 // ---------------------------------------------------------------------------
@@ -345,6 +372,10 @@ bool AudioEngine::startLatencyTest (std::function<void (latency::Result)> done)
 void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
     currentRate = device->getCurrentSampleRate();
+    const juce::ScopedLock sl (lock);
+    for (auto& t : tracks)
+        for (int b = 0; b < 3; ++b)
+            updateEq (*t, b);
 }
 
 void AudioEngine::audioDeviceStopped() {}
@@ -355,42 +386,72 @@ void AudioEngine::renderTracks (float* const* outputs, int numOutputs, int start
     for (auto& t : tracks)
         anySolo = anySolo || t->info.solo;
 
-    for (auto& t : tracks)
+    const bool stereoOut = numOutputs >= 2 && outputs[0] != nullptr && outputs[1] != nullptr;
+    const int block = (int) mixL.size();
+
+    for (auto& tp : tracks)
     {
-        const auto& info = t->info;
+        auto& t = *tp;
+        const auto& info = t.info;
         if (info.mute || (anySolo && ! info.solo) || info.gain <= 0.0f)
             continue;
 
         // Equal-power pan. A stereo source keeps its own image and the pan acts as balance.
         const float angle = (info.pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
-        const bool stereoSource = t->data.getNumChannels() > 1;
+        const bool stereoSource = t.data.getNumChannels() > 1;
         const float gl = stereoSource ? info.gain * juce::jmin (1.0f, 1.0f - info.pan)
                                       : info.gain * std::cos (angle) * juce::MathConstants<float>::sqrt2;
         const float gr = stereoSource ? info.gain * juce::jmin (1.0f, 1.0f + info.pan)
                                       : info.gain * std::sin (angle) * juce::MathConstants<float>::sqrt2;
-        const bool stereoOut = numOutputs >= 2 && outputs[0] != nullptr && outputs[1] != nullptr;
-        const auto* srcL = t->data.getReadPointer (0);
-        const auto* srcR = t->data.getReadPointer (t->data.getNumChannels() > 1 ? 1 : 0);
+        const auto* srcL = t.data.getReadPointer (0);
+        const auto* srcR = t.data.getReadPointer (stereoSource ? 1 : 0);
 
-        for (int i = 0; i < numSamples; ++i)
+        for (int base = 0; base < numSamples; base += block)
         {
-            const auto s = pos + i - info.offset;
-            if (s < 0 || s >= info.length)
+            const int n = juce::jmin (block, numSamples - base);
+            bool any = false;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto s = pos + base + i - info.offset;
+                if (s < 0 || s >= info.length)
+                {
+                    mixL[(size_t) i] = mixR[(size_t) i] = 0.0f;
+                    continue;
+                }
+                any = true;
+                mixL[(size_t) i] = srcL[s] * gl;
+                mixR[(size_t) i] = srcR[s] * gr;
+            }
+            if (! any && ! t.eqActive)
                 continue;
+
+            if (t.eqActive)
+                for (int i = 0; i < n; ++i)
+                {
+                    float l = mixL[(size_t) i], r = mixR[(size_t) i];
+                    for (int b = 0; b < 3; ++b)
+                    {
+                        if (std::abs ((b == 0 ? info.eqBass : b == 1 ? info.eqMid : info.eqTreble)) < 0.01f) continue;
+                        l = t.state[0][b].process (t.filter[b], l);
+                        r = t.state[1][b].process (t.filter[b], r);
+                    }
+                    mixL[(size_t) i] = l;
+                    mixR[(size_t) i] = r;
+                }
+
+            const int o = start + base;
             if (stereoOut)
             {
-                outputs[0][start + i] += srcL[s] * gl;
-                outputs[1][start + i] += srcR[s] * gr;
+                for (int i = 0; i < n; ++i) { outputs[0][o + i] += mixL[(size_t) i]; outputs[1][o + i] += mixR[(size_t) i]; }
                 for (int ch = 2; ch < numOutputs; ++ch)
                     if (outputs[ch] != nullptr)
-                        outputs[ch][start + i] += (srcL[s] + srcR[s]) * 0.5f * info.gain;
+                        for (int i = 0; i < n; ++i) outputs[ch][o + i] += (mixL[(size_t) i] + mixR[(size_t) i]) * 0.5f;
             }
             else
             {
-                const float v = (srcL[s] + srcR[s]) * 0.5f * info.gain;
                 for (int ch = 0; ch < numOutputs; ++ch)
                     if (outputs[ch] != nullptr)
-                        outputs[ch][start + i] += v;
+                        for (int i = 0; i < n; ++i) outputs[ch][o + i] += (mixL[(size_t) i] + mixR[(size_t) i]) * 0.5f;
             }
         }
     }

@@ -76,6 +76,8 @@ public:
                        double startSeconds, double durationSeconds, double headTrimSeconds, std::vector<float> peaks);
     void activateTake (const juce::String& songId, const juce::String& clipId);
     bool hasUnsaved (const juce::String& songId) const;
+    /** Mutes a song clip for everyone once takes are saved (used after splitting a Song track into stems). */
+    void muteClipOnSave (const juce::String& songId, const juce::String& clipId);
     /** Uploads new takes and shares which take is active, exactly as the web app does. */
     void saveTakes (const juce::String& songId, Done);
 
@@ -119,6 +121,7 @@ private:
     std::map<juce::String, std::vector<float>> localPeaks;   // local clip id -> waveform preview
     std::map<juce::String, juce::Array<Clip>> restoredLocal; // unsaved takes from last time, by song
     std::set<juce::String> dirtyActive;                       // cloud clip ids whose active flag changed
+    std::set<juce::String> dirtyMuted;                        // cloud clip ids to mute on the next save
     juce::StringArray practicedSongs;
     bool takesColumns = true;
     bool demo = false;

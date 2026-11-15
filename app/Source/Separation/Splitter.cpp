@@ -149,4 +149,18 @@ bool Splitter::writeWav (const juce::File& file, const Stereo& s, int bits)
     const float* ch[] = { s.l.data(), s.r.data() };
     return writer->writeFromFloatArrays (ch, 2, (int) s.size());
 }
+
+bool Splitter::writeFlac (const juce::File& file, const Stereo& st, int bits)
+{
+    file.getParentDirectory().createDirectory();
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
+    if (stream == nullptr) return false;
+    juce::FlacAudioFormat flac;
+    auto opts = juce::AudioFormatWriterOptions().withSampleRate (sampleRate).withNumChannels (2).withBitsPerSample (bits);
+    auto writer = flac.createWriterFor (stream, opts);
+    if (writer == nullptr) return false;
+    const float* ch[] = { st.l.data(), st.r.data() };
+    return writer->writeFromFloatArrays (ch, 2, (int) st.size());
+}
 } // namespace hmd::sep

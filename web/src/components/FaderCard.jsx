@@ -8,6 +8,9 @@ const TRACK_MAP = {
   alto: ['alto_l', 'alto_r'],
   tenor: ['tenor_l', 'tenor_r'],
   bass: ['bass_l', 'bass_r'],
+  instrumental: ['instrumental'],
+  lead: ['lead_vocal'],
+  backing: ['backing_vocals'],
 }
 
 export default function FaderCard({ songId, choirKey }) {

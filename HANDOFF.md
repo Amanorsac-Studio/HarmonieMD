@@ -39,17 +39,24 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 ## Stem separation (ported from Easy Stems, `amanorsac/stemseperator`)
 - `app/Source/Separation`: `Fft` (non-power-of-two sizes), `Mdx` (MDX-Net on ONNX Runtime, same STFT/overlap-add as
   Easy Stems' `mdx.cjs`), `Splitter` (Quick model -> instrumental; Karaoke model on the vocals -> backing; lead = vocals - backing).
-- Studio has a **Split stems** button: downloads the two models once (~106 MB, to the data folder's `models/`),
-  splits the Song track on a background thread, adds Instrumental / Lead vocal / Backing vocals lanes, mutes the
-  original Song lane, and caches the result in `cloud-cache/stems/<clip id>/` so reopening is instant.
+- Studio has a **Split stems** button (MD/AMD only): downloads the two models once (~106 MB, to the data folder's `models/`),
+  splits the Song track on a background thread, and adds Instrumental / Lead vocal / Backing vocals lanes as **local takes**
+  (16-bit FLAC in `cloud-takes/`, survives restarts). **Save takes** uploads them like a recording (track keys
+  `instrumental`, `lead_vocal`, `backing_vocals`) and mutes the original Song clip for everyone (`audio_clips.muted`).
+- The web app knows these three keys (store, MD mode, Choir mixer, editor); the lanes only show for songs that have them.
 - Verified against Easy Stems' own JavaScript on a real 61 s song: 27 dB match after aligning MP3 start padding.
   Speed on a many-core Linux box: 54 s for 61 s of audio (both models). `HarmonieSplit <file> <out> [models]` runs it from the command line.
 - ONNX Runtime 1.22 is fetched by CMake per platform and shipped next to the app (installer includes `onnxruntime.dll`).
-- Not done: Demucs 6-stem and HD (RoFormer) models (Hugging Face is blocked in the dev sandbox), GPU (DirectML),
-  uploading split stems so the web app plays them (web `TRACK_KEYS` is fixed at nine lanes; needs web work).
+- Not done: Demucs 6-stem and HD (RoFormer) models (Hugging Face is blocked in the dev sandbox), GPU (DirectML).
 - Known: JUCE's MP3 reader does not trim the encoder delay (1105 samples, ~25 ms) that browsers trim, so MP3 parts
   sit ~25 ms later on desktop than on web.
 - MP3 decoding is now enabled (`JUCE_USE_MP3AUDIOFORMAT=1`); before this the desktop could not play web-uploaded MP3 parts.
+
+## Volume and EQ (desktop)
+- Studio `Mixer` panel: click a lane name, then Volume plus Bass (250 Hz shelf), Mid (1 kHz bell, Q 0.9), Treble (4 kHz shelf),
+  +-12 dB, same bands as the web mixer. Per-lane biquads run in `AudioEngine::renderTracks` (`Audio/Eq.h`).
+  Settings are per song, per computer (`mix/<songId>.json` in the data folder); they are not shared with the team.
+- Tests: filter response, and the real engine rendered offline (`renderOffline`) for volume, pan, mute and EQ.
 
 ## Testing
 - `HarmonieTests`: all pass. `HMD_LIVE=1 HarmonieTests` also checks the live project as a guest.
