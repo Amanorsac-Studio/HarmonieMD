@@ -101,6 +101,67 @@ struct HarmonyTests : juce::UnitTest
         expectEquals (lifted.soprano[0].midi % 12, 52 % 12);
         expect (lifted.soprano[0].midi >= 60 && lifted.soprano[0].midi <= 76);
 
+        beginTest ("the melody can be in any voice");
+        {
+            std::vector<Note> line3 { { 0.0, 1.0, 64 }, { 1.0, 1.0, 65 }, { 2.0, 1.0, 67 } };
+            for (auto voice : { MelodyVoice::Soprano, MelodyVoice::Alto, MelodyVoice::Tenor })
+            {
+                auto q = harmonise (line3, ch, 0, false, voice);
+                const auto& line = voice == MelodyVoice::Soprano ? q.soprano : voice == MelodyVoice::Alto ? q.alto : q.tenor;
+                for (size_t i = 0; i < 3; ++i)
+                {
+                    expectEquals (line[i].midi % 12, line3[i].midi % 12, "the tune is kept, note for note");
+                    expect (q.soprano[i].midi > q.alto[i].midi && q.alto[i].midi > q.tenor[i].midi, "soprano above alto above tenor");
+                    expect (q.soprano[i].midi - q.tenor[i].midi <= 10, "close harmony: within an octave");
+                }
+            }
+            // Tune in the alto: E over C puts G above it and C below.
+            auto mid = harmonise (line3, ch, 0, false, MelodyVoice::Alto);
+            expectEquals (mid.soprano[0].midi % 12, 7);
+            expectEquals (mid.tenor[0].midi % 12, 0);
+        }
+
+        beginTest ("reads three sung parts out of a choir");
+        {
+            // Activations as the note model gives them: three voices singing C-major harmony, with noise,
+            // overtone ghosts an octave up, then silence, then a move to F and G chords.
+            const double fps = 86.13;
+            struct Chordal { double from, to; int s, a, t; };
+            const Chordal sung[] = { { 0.5, 1.5, 67, 64, 60 }, { 1.5, 2.5, 69, 65, 60 }, { 3.5, 4.5, 71, 67, 62 }, { 4.5, 5.5, 72, 67, 64 } };
+            std::vector<std::array<float, 88>> frames ((size_t) (6.0 * fps));
+            juce::Random rng (3);
+            std::vector<bool> singing (frames.size(), false);
+            for (size_t f = 0; f < frames.size(); ++f)
+            {
+                for (auto& v : frames[f]) v = 0.08f + rng.nextFloat() * 0.12f;      // the model's noise floor
+                const double t = (double) f / fps;
+                for (auto& c : sung)
+                    if (t >= c.from && t < c.to)
+                    {
+                        singing[f] = true;
+                        for (int m : { c.s, c.a, c.t })
+                        {
+                            frames[f][(size_t) (m - 21)] += 0.35f + rng.nextFloat() * 0.2f;
+                            frames[f][(size_t) (m - 21 + 12)] += 0.15f;                 // overtone ghost
+                        }
+                        if (rng.nextFloat() < 0.25f) frames[f][(size_t) (c.a - 21)] = 0.1f;   // the alto drops out a quarter of the time
+                    }
+            }
+            auto heard = decodeChoir (frames, fps, 0, false, &singing);
+            auto at = [] (const std::vector<Note>& v, double t) { for (auto& n : v) if (t >= n.start && t < n.end()) return n.midi; return 0; };
+            int right = 0, checks = 0;
+            for (auto& c : sung)
+                for (double t = c.from + 0.15; t < c.to - 0.15; t += 0.1)
+                {
+                    checks += 3;
+                    right += (at (heard.soprano, t) == c.s) + (at (heard.alto, t) == c.a) + (at (heard.tenor, t) == c.t);
+                }
+            expect (right >= checks * 95 / 100, "heard " + juce::String (right) + " of " + juce::String (checks));
+            expectEquals (at (heard.soprano, 3.0), 0, "silent where the choir rests");
+            expectEquals (at (heard.alto, 0.2), 0);
+            expect (heard.soprano.size() <= 6, "notes are whole notes, not fragments: " + juce::String ((int) heard.soprano.size()));
+        }
+
         beginTest ("end to end, save and load");
         auto r = generate (lead.data(), (int) lead.size(), band.data(), (int) band.size(), rate, 120.0, "C");
         expect (! r.empty());

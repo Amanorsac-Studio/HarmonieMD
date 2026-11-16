@@ -26,6 +26,7 @@ public:
             { "13-notices", { Route::Notices, {} }, dw, dh, "demo" },
             { "14-song", { Route::CloudSong, "s1" }, dw, 1500, "demo" },
             { "15-choir-notes", { Route::ChoirNotes, "s1" }, dw, dh, "demo" },
+            { "16-harmony-editor", { Route::CloudStudio, "s1|l1|notes" }, dw, dh, "demo" },
             { "10-sign-in-small", { Route::SignIn, {} }, 820, 760, "demo" },
         };
         startTimer (50);

@@ -94,6 +94,9 @@ public:
     float inputLevel() const { return inputPeak.load(); }
     void setSoftwareMonitoring (bool on) { monitoring = on; }
 
+    /** Plays one short piano-like note now, whether or not the song is playing. */
+    void audition (int midiNote);
+
     /** Renders playback into two buffers without a sound device (used by tests). */
     void renderOffline (float* left, float* right, int numSamples);
 
@@ -125,6 +128,8 @@ private:
     };
     void updateEq (Track&, int band);
     std::vector<float> mixL, mixR;   // scratch for one block of one track
+    std::atomic<double> auditionHz { 0.0 };
+    std::atomic<int> auditionPos { 0 };
 
     juce::AudioDeviceManager devices;
     mutable juce::CriticalSection lock;

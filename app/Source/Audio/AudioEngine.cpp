@@ -340,6 +340,12 @@ void AudioEngine::stopRecording()
     }
 }
 
+void AudioEngine::audition (int midiNote)
+{
+    auditionPos = 0;
+    auditionHz = 440.0 * std::pow (2.0, (midiNote - 69) / 12.0);
+}
+
 void AudioEngine::renderOffline (float* left, float* right, int numSamples)
 {
     float* outs[] = { left, right };
@@ -533,6 +539,25 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
             });
         }
         return;
+    }
+
+    // A note the MD clicked in the editor.
+    if (const double hz = auditionHz.load(); hz > 0.0)
+    {
+        const double rate = currentRate.load();
+        int pos = auditionPos.load();
+        const int len = (int) (rate * 0.6);
+        for (int i = 0; i < numSamples && pos < len; ++i, ++pos)
+        {
+            const double t = pos / rate;
+            const double env = juce::jmin (1.0, t / 0.005) * std::exp (-t / 0.25);
+            const float v = (float) (0.2 * env * (std::sin (juce::MathConstants<double>::twoPi * hz * t) + 0.4 * std::sin (juce::MathConstants<double>::twoPi * 2.0 * hz * t)));
+            for (int ch = 0; ch < numOutputs; ++ch)
+                if (outputs[ch] != nullptr)
+                    outputs[ch][i] += v;
+        }
+        auditionPos = pos;
+        if (pos >= len) auditionHz = 0.0;
     }
 
     if (monitoring && in != nullptr)

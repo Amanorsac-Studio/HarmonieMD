@@ -262,6 +262,146 @@ std::vector<Note> detectTopLine (const float* mono, int numSamples, double rate)
 }
 
 // ---------------------------------------------------------------------------
+// Three sung parts out of a choir (polyphonic)
+// ---------------------------------------------------------------------------
+std::vector<bool> singingFrames (const float* mono, int numSamples, double rate, double fps, int numFrames)
+{
+    std::vector<double> level ((size_t) numFrames, 0.0);
+    const int win = (int) (rate * 0.09);
+    for (int f = 0; f < numFrames; ++f)
+    {
+        const int start = (int) (f / fps * rate);
+        if (start + win > numSamples) break;
+        double e = 0;
+        for (int i = 0; i < win; ++i) e += (double) mono[start + i] * mono[start + i];
+        level[(size_t) f] = std::sqrt (e / win);
+    }
+    // Smooth over about a quarter of a second, then compare with the loud passages.
+    std::vector<double> smooth ((size_t) numFrames, 0.0);
+    const int k = 10;
+    for (int f = 0; f < numFrames; ++f)
+    {
+        double a = 0; int n = 0;
+        for (int j = f - k; j <= f + k; ++j) if (j >= 0 && j < numFrames) { a += level[(size_t) j]; ++n; }
+        smooth[(size_t) f] = a / n;
+    }
+    auto sorted = smooth;
+    std::sort (sorted.begin(), sorted.end());
+    const double loud = sorted.empty() ? 0.0 : sorted[(size_t) (sorted.size() * 0.95)];
+    std::vector<bool> out ((size_t) numFrames);
+    for (int f = 0; f < numFrames; ++f) out[(size_t) f] = smooth[(size_t) f] >= 0.15 * loud && loud > 1e-4;
+    return out;
+}
+
+Parts decodeChoir (const std::vector<std::array<float, 88>>& frames, double fps, int keyRoot, bool keyMinor, const std::vector<bool>* singing)
+{
+    Parts parts;
+    const int T = (int) frames.size();
+    if (T == 0) return parts;
+    const auto scale = scaleOf (keyRoot, keyMinor);
+
+    // Every way three voices can stack in close harmony inside the key: soprano G3..A5,
+    // alto a third or fourth below, tenor a third or fourth below that.
+    struct State { int s, a, t; double prior; };
+    std::vector<State> states;
+    for (int s = 57; s <= 81; ++s)
+        for (int i1 = 3; i1 <= 5; ++i1)
+            for (int i2 = 3; i2 <= 5; ++i2)
+            {
+                const int a = s - i1, t = a - i2;
+                if (! scale[(size_t) mod12 (s)] || ! scale[(size_t) mod12 (a)] || ! scale[(size_t) mod12 (t)]) continue;
+                // Sopranos mostly sing around A4-B4; this settles which octave the stack is in.
+                states.push_back ({ s, a, t, -0.1 * std::abs (s - 70) / 12.0 });
+            }
+    const int n = (int) states.size();
+    const int silent = n;
+
+    // Evidence, averaged over about 90 ms.
+    const int win = 8;
+    std::vector<std::array<float, 88>> smooth ((size_t) T);
+    {
+        std::array<double, 88> run {};
+        for (int t = 0; t < T; ++t)
+        {
+            for (size_t i = 0; i < 88; ++i) run[i] += frames[(size_t) t][i];
+            if (t >= win) for (size_t i = 0; i < 88; ++i) run[i] -= frames[(size_t) (t - win)][i];
+            const int centre = t - win / 2;
+            if (centre >= 0) for (size_t i = 0; i < 88; ++i) smooth[(size_t) centre][i] = (float) (run[i] / win);
+        }
+    }
+
+    // Moving costs: each voice that changes note costs something; small steps cost less.
+    const double switchCost = 1.5;
+    std::vector<float> move ((size_t) (n + 1) * (size_t) (n + 1), 0.0f);
+    const double leapCost = 0.2;   // big jumps are rarer than steps
+    auto step = [leapCost] (int a, int b) { const int d = std::abs (a - b); return d == 0 ? 0.0 : d <= 2 ? 0.5 : d <= 5 ? 1.0 : 1.0 + (d - 5) * leapCost; };
+    for (int i = 0; i <= n; ++i)
+        for (int j = 0; j <= n; ++j)
+        {
+            double c = 0;
+            if (i == silent || j == silent) c = i == j ? 0.0 : switchCost * 0.7;
+            else c = (step (states[(size_t) i].s, states[(size_t) j].s) + step (states[(size_t) i].a, states[(size_t) j].a)
+                      + step (states[(size_t) i].t, states[(size_t) j].t)) * switchCost / 3.0;
+            move[(size_t) i * (size_t) (n + 1) + (size_t) j] = (float) c;
+        }
+
+    // Best path through the song (Viterbi).
+    std::vector<double> best ((size_t) n + 1), next ((size_t) n + 1);
+    std::vector<std::vector<int16_t>> back ((size_t) T, std::vector<int16_t> ((size_t) n + 1, 0));
+    auto emit = [&] (int t, int st)
+    {
+        if (st == silent) return 3 * 0.12;
+        const auto& f = smooth[(size_t) t];
+        const auto& x = states[(size_t) st];
+        return (double) f[(size_t) (x.s - 21)] + f[(size_t) (x.a - 21)] + f[(size_t) (x.t - 21)] + x.prior;
+    };
+    for (int st = 0; st <= n; ++st) best[(size_t) st] = emit (0, st);
+    for (int t = 1; t < T; ++t)
+    {
+        for (int j = 0; j <= n; ++j)
+        {
+            double b = -1e18; int arg = 0;
+            for (int i = 0; i <= n; ++i)
+            {
+                const double v = best[(size_t) i] - move[(size_t) i * (size_t) (n + 1) + (size_t) j];
+                if (v > b) { b = v; arg = i; }
+            }
+            next[(size_t) j] = b + emit (t, j);
+            back[(size_t) t][(size_t) j] = (int16_t) arg;
+        }
+        best.swap (next);
+    }
+    std::vector<int> path ((size_t) T);
+    path.back() = (int) (std::max_element (best.begin(), best.end()) - best.begin());
+    for (int t = T - 1; t > 0; --t) path[(size_t) t - 1] = back[(size_t) t][(size_t) path[(size_t) t]];
+    if (singing != nullptr)
+        for (int t = 0; t < T && t < (int) singing->size(); ++t)
+            if (! (*singing)[(size_t) t]) path[(size_t) t] = silent;
+
+    // Frames to notes, per voice.
+    auto line = [&] (int voice)
+    {
+        std::vector<Note> notes;
+        int start = 0, current = 0;
+        auto pitchAt = [&] (int t) { const int st = path[(size_t) t]; if (st == silent) return 0; const auto& x = states[(size_t) st]; return voice == 0 ? x.s : voice == 1 ? x.a : x.t; };
+        for (int t = 0; t <= T; ++t)
+        {
+            const int p = t < T ? pitchAt (t) : -1;
+            if (p == current) continue;
+            if (current > 0 && (t - start) / fps >= 0.08)
+                notes.push_back ({ start / fps, (t - start) / fps, current });
+            current = p;
+            start = t;
+        }
+        return notes;
+    };
+    parts.soprano = line (0);
+    parts.alto = line (1);
+    parts.tenor = line (2);
+    return parts;
+}
+
+// ---------------------------------------------------------------------------
 // Key and chords (chroma)
 // ---------------------------------------------------------------------------
 juce::String estimateKey (const float* mono, int numSamples, double rate)
@@ -364,7 +504,7 @@ std::vector<Chord> detectChords (const float* mono, int numSamples, double rate,
 // ---------------------------------------------------------------------------
 // The harmony
 // ---------------------------------------------------------------------------
-Parts harmonise (const std::vector<Note>& melody, const std::vector<Chord>& chords, int keyRoot, bool keyMinor)
+Parts harmonise (const std::vector<Note>& melody, const std::vector<Chord>& chords, int keyRoot, bool keyMinor, MelodyVoice melodyVoice)
 {
     Parts p;
     if (melody.empty()) return p;
@@ -373,7 +513,9 @@ Parts harmonise (const std::vector<Note>& melody, const std::vector<Chord>& chor
     // Put the melody in the soprano's range: move the whole tune by octaves so its middle sits near A4.
     std::vector<double> pitches;
     for (auto& n : melody) pitches.push_back (n.midi);
-    const int shift = 12 * (int) std::lround ((69.0 - median (pitches)) / 12.0);
+    // The tune sits where its voice sings: soprano around A4, alto around E4, tenor around C4.
+    const double centre = melodyVoice == MelodyVoice::Soprano ? 69.0 : melodyVoice == MelodyVoice::Alto ? 64.0 : 60.0;
+    const int shift = 12 * (int) std::lround ((centre - median (pitches)) / 12.0);
 
     // The seven triads of the key. Choirs sing close triads with the melody on top, so each
     // melody note is harmonised by one of the (up to three) triads that contain it.
@@ -386,6 +528,12 @@ Parts harmonise (const std::vector<Note>& melody, const std::vector<Chord>& chor
             triads.push_back ({ { degrees[d], degrees[(d + 2) % degrees.size()], degrees[(d + 4) % degrees.size()] } });
     }
     auto has = [] (const Triad& t, int pc) { return t.pcs[0] == pc || t.pcs[1] == pc || t.pcs[2] == pc; };
+
+    auto above = [&] (const Triad& t, int from)
+    {
+        for (int m = from + 1; m < from + 12; ++m) if (has (t, mod12 (m))) return m;
+        return from + 12;
+    };
 
     /** The nearest tone of the triad strictly below `from`. */
     auto below = [&] (const Triad& t, int from)
@@ -414,23 +562,34 @@ Parts harmonise (const std::vector<Note>& melody, const std::vector<Chord>& chor
             if (score > bestScore) { bestScore = score; best = i; }
         }
 
-        int a, t;
+        // The other two voices take the next tones of the same chord, above or below the tune.
+        int sop, a, t;
         if (best >= 0)
         {
-            a = below (triads[(size_t) best], s);
-            t = below (triads[(size_t) best], a);
+            const auto& tr = triads[(size_t) best];
+            if (melodyVoice == MelodyVoice::Soprano)      { sop = s; a = below (tr, sop); t = below (tr, a); }
+            else if (melodyVoice == MelodyVoice::Alto)    { a = s; sop = above (tr, a); t = below (tr, a); }
+            else                                          { t = s; a = above (tr, t); sop = above (tr, a); }
         }
         else
         {
-            // A note outside the key: follow it in parallel a third and a sixth below.
-            a = s - 4;
-            t = s - 9;
+            // A note outside the key: follow it in parallel thirds and sixths.
+            if (melodyVoice == MelodyVoice::Soprano)      { sop = s; a = s - 4; t = s - 9; }
+            else if (melodyVoice == MelodyVoice::Alto)    { a = s; sop = s + 3; t = s - 5; }
+            else                                          { t = s; a = s + 4; sop = s + 9; }
         }
-        p.soprano.push_back ({ n.start, n.dur, s });
+        p.soprano.push_back ({ n.start, n.dur, sop });
         p.alto.push_back ({ n.start, n.dur, a });
         p.tenor.push_back ({ n.start, n.dur, t });
     }
 
+    p.bass = bassLine (melody, chords);
+    return p;
+}
+
+std::vector<Note> bassLine (const std::vector<Note>& melody, const std::vector<Chord>& chords)
+{
+    std::vector<Note> bass;
     // Bass: the root of each chord, while anyone is singing in it.
     for (auto& c : chords)
     {
@@ -444,9 +603,9 @@ Parts harmonise (const std::vector<Note>& melody, const std::vector<Chord>& chor
         if (first < 0 || last - first < 0.1) continue;
         int m = 36 + mod12 (c.root);
         while (m < 40) m += 12;      // E2 and up
-        p.bass.push_back ({ first, last - first, m });
+        bass.push_back ({ first, last - first, m });
     }
-    return p;
+    return bass;
 }
 
 Result generate (const float* lead, int leadSamples, const float* band, int bandSamples, double rate, double bpm, const juce::String& keyHint)

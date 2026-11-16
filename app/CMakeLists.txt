@@ -69,7 +69,8 @@ endif()
 set(HARMONIE_SEPARATION_SOURCES
     Source/Separation/Fft.cpp
     Source/Separation/Mdx.cpp
-    Source/Separation/Splitter.cpp)
+    Source/Separation/Splitter.cpp
+    Source/Separation/Transcriber.cpp)
 
 # ---------------------------------------------------------------------------
 # Core sources: data model, planning logic and audio DSP that has no UI.
@@ -118,7 +119,8 @@ juce_add_binary_data(HarmonieAssets
         Resources/fonts/SourceSans3-Bold.otf
         Resources/fonts/SourceSerif4-Semibold.otf
         Resources/fonts/SourceSerif4-Bold.otf
-        Resources/icon.png)
+        Resources/icon.png
+        Resources/basic_pitch_nmp.onnx)
 
 # ---------------------------------------------------------------------------
 # The app

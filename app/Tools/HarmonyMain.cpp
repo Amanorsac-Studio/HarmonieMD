@@ -1,5 +1,6 @@
 #include "Logic/Harmony.h"
 #include "Separation/Splitter.h"
+#include "Separation/Transcriber.h"
 #include <iostream>
 #include <map>
 
@@ -31,6 +32,67 @@ static void compare (const char* label, const std::vector<harmony::Note>& made, 
 
 int main (int argc, char** argv)
 {
+    if (argc == 3 && juce::String (argv[1]) == "--notes")
+    {
+        sep::Stereo st;
+        if (auto e = sep::Splitter::load (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]), st); e.isNotEmpty()) { std::cerr << e << "\n"; return 1; }
+        const auto m = mono (st);
+        for (auto& n : harmony::detectMelody (m.data(), (int) m.size(), 44100.0)) std::cout << n.start << " " << n.dur << " " << n.midi << "\n";
+        return 0;
+    }
+    if (argc >= 6 && juce::String (argv[1]) == "--choir")
+    {
+        // --choir <model.onnx> <backing> <lead or -> <key> [refSoprano refAlto refTenor]
+        auto file = [] (const char* p) { return juce::File::getCurrentWorkingDirectory().getChildFile (p); };
+        juce::MemoryBlock model;
+        file (argv[2]).loadFileAsData (model);
+        sep::Stereo backing, lead;
+        if (auto e = sep::Splitter::load (file (argv[3]), backing); e.isNotEmpty()) { std::cerr << e << "\n"; return 1; }
+        auto b = mono (backing);
+        auto all = b;
+        if (juce::String (argv[4]) != "-" && sep::Splitter::load (file (argv[4]), lead).isEmpty())
+        {
+            const auto l = mono (lead);
+            for (size_t i = 0; i < juce::jmin (all.size(), l.size()); ++i) all[i] += l[i];
+        }
+        int root = 0; bool minor = false;
+        harmony::parseKey (argv[5], root, minor);
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        sep::Transcriber tr (model.getData(), model.getSize());
+        auto fb = tr.activations (b.data(), (int) b.size(), 44100.0);
+        auto fa = tr.activations (all.data(), (int) all.size(), 44100.0);
+        for (size_t t = 0; t < juce::jmin (fb.size(), fa.size()); ++t) for (size_t i = 0; i < 88; ++i) fb[t][i] += fa[t][i];
+        const auto singing = harmony::singingFrames (b.data(), (int) b.size(), 44100.0, sep::Transcriber::framesPerSecond, (int) fb.size());
+        const auto parts = harmony::decodeChoir (fb, sep::Transcriber::framesPerSecond, root, minor, &singing);
+        if (getenv ("HM_OUT") != nullptr)
+        {
+            harmony::Result r;
+            r.key = argv[5];
+            r.parts = parts;
+            r.parts.bass = harmony::bassLine (parts.soprano, {});
+            juce::File (getenv ("HM_OUT")).replaceWithText (juce::JSON::toString (harmony::toVar (r)));
+        }
+        std::cout << "extracted in " << (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0 << " s: " << parts.soprano.size() << " / " << parts.alto.size() << " / " << parts.tenor.size() << " notes\n";
+        const char* names[] = { "soprano", "alto", "tenor" };
+        const std::vector<harmony::Note>* made[] = { &parts.soprano, &parts.alto, &parts.tenor };
+        for (int i = 0; i < 3 && argc > 6 + i; ++i)
+        {
+            sep::Stereo ref;
+            if (sep::Splitter::load (file (argv[6 + i]), ref).isNotEmpty()) continue;
+            const auto m = mono (ref);
+            const auto real = harmony::detectMelody (m.data(), (int) m.size(), 44100.0);
+            auto at = [] (const std::vector<harmony::Note>& v, double t) { for (auto& n : v) if (t >= n.start && t < n.end()) return n.midi; return -1; };
+            int sung = 0, exact = 0, sounding = 0;
+            for (double t = 0; t < 600; t += 0.02)
+            {
+                const int r = at (real, t), g = at (*made[i], t);
+                if (r < 0) continue;
+                ++sung; if (g > 0) ++sounding; if (g == r) ++exact;
+            }
+            std::cout << names[i] << ": exactly right " << 100 * exact / juce::jmax (1, sung) << "% of the time the real " << names[i] << " sings (a note is given " << 100 * sounding / juce::jmax (1, sung) << "%)\n";
+        }
+        return 0;
+    }
     if (argc < 5) { std::cout << "usage: HarmonieHarmony <lead> <band> <bpm> <key> [outDir] [refSoprano refAlto refTenor]\n"; return 2; }
     auto file = [] (const char* p) { return juce::File::getCurrentWorkingDirectory().getChildFile (p); };
     sep::Stereo lead, band;

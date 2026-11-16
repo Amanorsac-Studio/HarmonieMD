@@ -68,21 +68,30 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 - Not on the desktop yet: service order editing, song leaders (`song_assignments`), explorer ratings, profile photo, billing.
 - DB to run: `supabase/apply-to-live-3.sql` (010 + 011).
 
-## Harmony generation (desktop, first version 2026-11-16)
-- `app/Source/Logic/Harmony.*`: melody from a solo voice (YIN pitch tracking -> notes), `detectTopLine` for a choir stem
-  (harmonic salience, rough), key (Krumhansl) and chords (chroma + Viterbi) from the instrumental, `harmonise`, piano render, JSON.
-- **Rule, tuned against one real song** ("Glory Glory Lord", real soprano/alto/tenor recordings): the voices sing close triads with
-  the melody on top; the triad is chosen from the key's I, IV, V (in that order) that contains the melody note, else the triad with
-  the melody as its third. Alto = next triad tone below soprano, tenor = next below alto. Result vs the real parts given the real
-  soprano: alto 73%, tenor 74% same note. Using the detected band chords made it worse (45%), so chords only drive the bass roots.
-- Hearing the melody: from a solo recording it is exact on tests; from the backing-vocal stem's top line it matched the real
-  soprano only 49% of the time. In that song the choir parts answer the lead (they are silent while the lead sings), so
-  harmonising the lead vocal gives parts where the real choir doesn't sing.
-- Studio: **Harmony** button (MD/AMD) -> choose the source lane -> four note lanes (`harm_*`) played as piano, with mute/solo/mixer.
-  Saved on the song (`song_library.harmony`, migration 012 / `apply-to-live-4.sql`) and in `harmony/<songId>.json` locally.
-- `HarmonieHarmony <lead> <band> <bpm> <key> [outDir] [refSoprano refAlto refTenor]` measures against real parts.
-- Not done: editing notes, the web app showing/playing the notes, more songs to tune on (one song = risk of overfitting),
-  minor keys and gospel extensions untested on real data, bass line unverified (no real bass recording to compare).
+## Harmony (desktop, 2026-11-16)
+Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. Studio > Harmony (MD/AMD).
+
+1. **Hear the choir's real parts from the backing vocals** (needs Split stems first).
+   - `Separation/Transcriber`: Spotify Basic Pitch (Apache 2.0, 230 KB, bundled as binary data `basic_pitch_nmp.onnx`) on ONNX Runtime
+     gives per-frame activations for 88 notes. Windows are placed at their exact time (the reference library drifts ~0.5%).
+   - `harmony::decodeChoir`: Viterbi over every close three-voice stack in the key (soprano G3..A5, alto and tenor each 3-5 semitones
+     below), scored by the activations, a soft soprano-register prior, and a cost per voice that moves. Silence from the stem's level.
+     Activations of the backing stem and of lead+backing are summed (the karaoke split loses some choir).
+   - Measured on "Glory Glory Lord" against the real soprano/alto/tenor recordings: **66 / 60 / 62 % exactly right** on the app's own
+     separated stems; **90 / 88 / 89 %** on a clean mix of the three recordings. Raw model + threshold alone was ~22%.
+     The stem quality is the ceiling; a cleaner (HD/RoFormer) separation would raise it.
+   - Assumes three voices in close harmony. Two-part, unison or four-part choirs are not modelled yet.
+2. **Write parts around a melody**: pick the recording with the tune and which voice sings it (soprano, alto or tenor);
+   the other two take the next tones of the same triad above/below (`harmonise` with `MelodyVoice`). Triad choice: the key's I, IV, V
+   that contains the note. Given the real soprano this matched the real alto 73% and tenor 74% on the one test song.
+3. **Note editor** (`UI/PianoRoll`): piano roll inside the Studio, one part active and the others dimmed; click to add, drag to move
+   (a straight vertical drag keeps the sung timing), drag the end to resize, right-click/double-click/Delete to remove, arrows,
+   Ctrl+Z, snap to a quarter-beat grid, zoom, octave up/down, clear part; clicking a note or a key plays it (`AudioEngine::audition`).
+   Edits re-render the piano lanes after a pause; **Save notes** shares them (`song_library.harmony`).
+- Bass = roots of chords detected from the instrumental; unverified (no real bass recording) and chord detection is weak.
+- Tools: `HarmonieHarmony --choir <model> <backing> <lead|-> <key> [refS refA refT]` and the melody mode measure against real parts.
+- Not done: web app showing/playing the notes; more test songs (everything is tuned on one); minor keys untested on real data;
+  HD separation; lyrics under notes; exporting a MIDI file.
 
 ## Volume and EQ (desktop)
 - Studio `Mixer` panel: click a lane name, then Volume plus Bass (250 Hz shelf), Mid (1 kHz bell, Q 0.9), Treble (4 kHz shelf),

@@ -2,6 +2,9 @@
 #include "CloudCommon.h"
 #include "../../Separation/Splitter.h"
 #include "../../Logic/Harmony.h"
+#include "../../Separation/Transcriber.h"
+#include "../PianoRoll.h"
+#include "BinaryData.h"
 
 // The worship-team app: the same team, setlists, songs and takes as the web app.
 
@@ -704,6 +707,7 @@ public:
         setlistId = parts[1];
         showChart = parts[2] == "chart";
         autoSplit = parts[2] == "split";
+        openNotes = parts[2] == "notes";
         formats.registerBasicFormats();
         for (auto& k : cloud::trackKeys()) lanes[k] = {};
         for (auto& k : stemKeys()) lanes[k] = {};
@@ -735,6 +739,7 @@ public:
             status = err;
             ensureAudio();
             loadHarmony();
+            if (openNotes && ! harm.empty()) openEditor();
             if (autoSplit) { autoSplit = false; startSplit(); }
             refresh();
         });
@@ -745,6 +750,12 @@ public:
     {
         stopTimer();
         saveMix();
+        if (notesDirty)   // edits not yet shared are still kept on this computer
+        {
+            harm.parts = roll.parts();
+            harmonyFile().getParentDirectory().createDirectory();
+            harmonyFile().replaceWithText (juce::JSON::toString (harmony::toVar (harm)));
+        }
         auto& e = ctx.audio;
         if (e.isRecording()) e.stopRecording();
         e.onTakeFinished = nullptr;
@@ -805,7 +816,8 @@ public:
         chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
         chip ("Mixer", mixerOpen, [this] { mixerOpen = ! mixerOpen; refresh(); }, Icon::Sliders);
         if (canRec)
-            chip (harmonising ? String ("Writing…"_u) : String ("Harmony"), harmonising || ! harm.empty(), [this] { if (! harmonising) harmonyMenu(); }, Icon::Music);
+            chip (harmonising ? harmonyWhat : editing ? String ("Close editor") : String ("Harmony"), harmonising || editing || ! harm.empty(),
+                  [this] { if (harmonising) return; if (editing) { closeEditor(); return; } harmonyMenu(); }, Icon::Music);
         if (canRec)
             chip (splitting ? String ("Splitting…"_u) : hasStems() ? String ("Split again") : String ("Split stems"), splitting,
                   [this] { if (! splitting) startSplit(); }, Icon::Sliders);
@@ -854,6 +866,10 @@ public:
         double total = juce::jmax (30.0, e.lengthSeconds(), e.positionSeconds() + 8.0);
         for (auto& cl : clips) total = juce::jmax (total, cl.end() + 4.0);
 
+        if (editing)
+            renderEditor (c, top, bodyW, H - footH, total);
+        else
+        {
         // Ruler (seconds)
         c.fill (Rectangle<int> (0, top, bodyW, 28), surface2);
         c.hline (top + 27, 0, bodyW, line);
@@ -984,6 +1000,7 @@ public:
         // Playhead
         const int px = laneX + (int) (juce::jmax (0.0, e.positionSeconds()) / total * laneW);
         c.fill (Rectangle<int> (px - 1, top, 2, y - top), red);
+        }
 
         // ---- Chart
         if (showChart)
@@ -1181,37 +1198,76 @@ private:
         refresh();
     }
 
+    bool laneHasAudio (const String& key) const
+    {
+        for (auto& cl : ctx.cloud.clips (songId)) if (cl.trackKey == key && cl.active && buffers.count (cl.id) > 0) return true;
+        return false;
+    }
+
     void harmonyMenu()
     {
-        // What to listen to for the melody, best first.
-        struct Source { String key, label; bool poly; };
-        juce::Array<Source> sources;
-        auto hasAudio = [this] (const String& key)
+        juce::StringArray items;
+        std::vector<std::function<void()>> actions;
+        if (laneHasAudio ("backing_vocals"))
         {
-            for (auto& cl : ctx.cloud.clips (songId)) if (cl.trackKey == key && cl.active && buffers.count (cl.id) > 0) return true;
-            return false;
-        };
-        if (hasAudio ("soprano_l")) sources.add ({ "soprano_l", "From the Soprano L recording (most accurate)", false });
-        if (hasAudio ("soprano_r")) sources.add ({ "soprano_r", "From the Soprano R recording", false });
-        if (hasAudio ("lead_vocal")) sources.add ({ "lead_vocal", "From the lead vocal", false });
-        if (hasAudio ("backing_vocals")) sources.add ({ "backing_vocals", "From the backing vocals' top line (rougher)", true });
+            items.add ("Hear the choir's parts from the backing vocals");
+            actions.push_back ([this] { extractChoir(); });
+        }
+        items.add ("Write parts around a melody…"_u);
+        actions.push_back ([this] { chooseMelodySource(); });
+        if (! harm.empty())
+        {
+            items.add ("Edit the notes…"_u);
+            actions.push_back ([this] { openEditor(); });
+            items.add ("Remove the harmony notes");
+            actions.push_back ([this] { confirm ("Remove the harmony notes?", "This removes them for the whole team.", "Remove", [this] { clearHarmony(); }); });
+        }
+        else
+        {
+            items.add ("Start with empty parts and write them by hand");
+            actions.push_back ([this]
+            {
+                harmony::Result r;
+                if (auto* s = ctx.cloud.song (songId)) r.key = s->key;
+                harm = r;
+                openEditor();
+            });
+        }
+        if (! laneHasAudio ("backing_vocals"))
+        {
+            items.add ("(Use Split stems first to hear the choir's real parts)");
+            actions.push_back ([] {});
+        }
+        choose (items, [actions] (int i) { actions[(size_t) i](); });
+    }
+
+    /** Which recording has the tune, and which voice sings it. */
+    void chooseMelodySource()
+    {
+        struct Source { String key, label; };
+        juce::Array<Source> sources;
+        for (auto* k : { "lead_vocal", "soprano_l", "soprano_r", "alto_l", "alto_r", "tenor_l", "tenor_r" })
+            if (laneHasAudio (k)) sources.add ({ k, "The melody is in: " + cloud::trackLabel (k) });
         if (sources.isEmpty())
         {
-            ctx.say ("Harmony needs a melody to listen to: record the soprano, or use Split stems first.");
+            ctx.say ("That needs a recording of the melody: record it on a lane, or use Split stems to get the lead vocal.");
             return;
         }
         juce::StringArray items;
         for (auto& s : sources) items.add (s.label);
-        if (! harm.empty()) items.add ("Remove the harmony notes");
         choose (items, [this, sources] (int i)
         {
-            if (i >= sources.size()) { clearHarmony(); return; }
-            generateHarmony (sources[i].key, sources[i].poly);
+            const auto key = sources[i].key;
+            choose ({ "Sopranos sing the melody (alto and tenor go below)", "Altos sing the melody (soprano above, tenor below)",
+                      "Tenors sing the melody (alto and soprano go above)" },
+                    [this, key] (int v) { generateHarmony (key, (harmony::MelodyVoice) v); },
+                    key.startsWith ("alto") ? 1 : key.startsWith ("tenor") ? 2 : 0);
         });
     }
 
     void clearHarmony()
     {
+        editing = false;
         harm = {};
         for (auto& c : harmClips) buffers.erase (c.id);
         harmClips.clear();
@@ -1247,55 +1303,212 @@ private:
         return out;
     }
 
-    void generateHarmony (const String& sourceKey, bool poly)
+    /** Takes a finished result from a background job: show it, keep it, share it. */
+    void harmonyDone (const harmony::Result& r, const String& what)
+    {
+        harmonising = false;
+        if (r.empty())
+        {
+            ctx.say ("Couldn't hear clear notes there.");
+            refresh();
+            return;
+        }
+        showHarmony (r);
+        saveHarmonyNotes (what + " (" + String ((int) r.parts.soprano.size() + (int) r.parts.alto.size() + (int) r.parts.tenor.size()) + " notes). Open Harmony > Edit the notes to fix anything.");
+    }
+
+    void saveHarmonyNotes (const String& okMessage)
+    {
+        const auto v = harmony::toVar (harm);
+        harmonyFile().getParentDirectory().createDirectory();
+        harmonyFile().replaceWithText (juce::JSON::toString (v));
+        if (ctx.cloud.isMD() && ctx.cloud.songIsMine (songId))
+            ctx.cloud.saveHarmony (songId, v, [safe = juce::Component::SafePointer<CloudStudioPage> (this), okMessage] (String e)
+            {
+                if (safe == nullptr) return;
+                if (e.isNotEmpty()) safe->ctx.say ("Kept on this computer only. " + e);
+                else if (okMessage.isNotEmpty()) safe->ctx.say (okMessage);
+            });
+        else if (okMessage.isNotEmpty())
+            ctx.say (okMessage + " Kept on this computer (only the music director can share them).");
+    }
+
+    struct SongFacts { double bpm = 0; String key; };
+    SongFacts songFacts() const
+    {
+        SongFacts f;
+        if (auto* s = ctx.cloud.song (songId)) { f.bpm = s->bpm; if (s->key != "?") f.key = s->key; }
+        return f;
+    }
+
+    /** Writes the other two parts around a melody sung by one voice. */
+    void generateHarmony (const String& sourceKey, harmony::MelodyVoice voice)
     {
         auto lead = std::make_shared<std::vector<float>> (laneMono (sourceKey));
         auto band = std::make_shared<std::vector<float>> (laneMono ("instrumental"));
         if (band->empty()) *band = laneMono ("song");
         if (lead->empty()) { ctx.say ("That part has no audio loaded yet."); return; }
-        const auto* song = ctx.cloud.song (songId);
-        const double bpm = song != nullptr ? song->bpm : 0.0;
-        const String key = song != nullptr && song->key != "?" ? song->key : String();
+        const auto facts = songFacts();
         harmonising = true;
+        harmonyWhat = "Writing…"_u;
         refresh();
-        splitPool.addJob ([this, safe = juce::Component::SafePointer<CloudStudioPage> (this), lead, band, bpm, key, poly]
+        splitPool.addJob ([safe = juce::Component::SafePointer<CloudStudioPage> (this), lead, band, facts, voice]
         {
-            auto r = harmony::generate (lead->data(), (int) lead->size(), band->empty() ? nullptr : band->data(), (int) band->size(), 44100.0, bpm, key);
-            if (poly)
+            auto r = harmony::generate (lead->data(), (int) lead->size(), band->empty() ? nullptr : band->data(), (int) band->size(), 44100.0, facts.bpm, facts.key);
+            int root = 0; bool minor = false;
+            harmony::parseKey (r.key, root, minor);
+            r.parts = harmony::harmonise (r.melody, r.chords, root, minor, voice);
+            juce::MessageManager::callAsync ([safe, r] { if (safe != nullptr) safe->harmonyDone (r, "Parts written in " + r.key); });
+        });
+    }
+
+    /** Hears what the choir actually sings in the backing vocals and writes each voice out. */
+    void extractChoir()
+    {
+        auto backing = std::make_shared<std::vector<float>> (laneMono ("backing_vocals"));
+        auto lead = std::make_shared<std::vector<float>> (laneMono ("lead_vocal"));
+        auto band = std::make_shared<std::vector<float>> (laneMono ("instrumental"));
+        if (band->empty()) *band = laneMono ("song");
+        if (backing->empty()) { ctx.say ("The backing vocals aren't loaded yet."); return; }
+        const auto facts = songFacts();
+        harmonising = true;
+        harmonyWhat = "Listening…"_u;
+        refresh();
+        splitPool.addJob ([safe = juce::Component::SafePointer<CloudStudioPage> (this), backing, lead, band, facts]
+        {
+            harmony::Result r;
+            String error;
+            try
             {
                 int root = 0; bool minor = false;
-                harmony::parseKey (r.key, root, minor);
-                r.melody = harmony::detectTopLine (lead->data(), (int) lead->size(), 44100.0);
-                r.parts = harmony::harmonise (r.melody, r.chords, root, minor);
+                r.key = facts.key;
+                if (! harmony::parseKey (r.key, root, minor))
+                {
+                    const auto& ref = band->empty() ? *backing : *band;
+                    r.key = harmony::estimateKey (ref.data(), (int) ref.size(), 44100.0);
+                    harmony::parseKey (r.key, root, minor);
+                }
+                sep::Transcriber notes (HarmonieAssets::basic_pitch_nmp_onnx, (size_t) HarmonieAssets::basic_pitch_nmp_onnxSize);
+                auto frames = notes.activations (backing->data(), (int) backing->size(), 44100.0);
+                // The backing stem alone loses some of the choir; the full vocal (lead + backing) keeps more of it.
+                if (! lead->empty())
+                {
+                    auto all = *backing;
+                    for (size_t i = 0; i < juce::jmin (all.size(), lead->size()); ++i) all[i] += (*lead)[i];
+                    const auto more = notes.activations (all.data(), (int) all.size(), 44100.0);
+                    for (size_t t = 0; t < juce::jmin (frames.size(), more.size()); ++t)
+                        for (size_t i = 0; i < 88; ++i) frames[t][i] += more[t][i];
+                }
+                else
+                    for (auto& f : frames) for (auto& v : f) v *= 2.0f;
+                const auto singing = harmony::singingFrames (backing->data(), (int) backing->size(), 44100.0, sep::Transcriber::framesPerSecond, (int) frames.size());
+                r.parts = harmony::decodeChoir (frames, sep::Transcriber::framesPerSecond, root, minor, &singing);
+                r.melody = r.parts.soprano;
+                if (! band->empty())
+                    r.chords = harmony::detectChords (band->data(), (int) band->size(), 44100.0, facts.bpm, root, minor);
+                r.parts.bass = harmony::bassLine (r.parts.soprano, r.chords);
             }
-            juce::MessageManager::callAsync ([safe, r]
+            catch (const std::exception& e) { error = e.what(); }
+            juce::MessageManager::callAsync ([safe, r, error]
             {
                 if (safe == nullptr) return;
-                safe->harmonising = false;
-                if (r.empty())
-                {
-                    safe->ctx.say ("Couldn't hear a clear melody in that part.");
-                    safe->refresh();
-                    return;
-                }
-                const auto v = harmony::toVar (r);
-                safe->harmonyFile().getParentDirectory().createDirectory();
-                safe->harmonyFile().replaceWithText (juce::JSON::toString (v));
-                safe->showHarmony (r);
-                const auto count = String ((int) r.parts.alto.size());
-                if (safe->ctx.cloud.isMD() && safe->ctx.cloud.songIsMine (safe->songId))
-                    safe->ctx.cloud.saveHarmony (safe->songId, v, [safe, count] (String e)
-                    {
-                        if (safe == nullptr) return;
-                        safe->ctx.say (e.isNotEmpty() ? "Harmony written (" + count + " notes), kept on this computer. " + e
-                                                      : "Harmony written in " + safe->harm.key + " (" + count + " notes) and saved for the team.");
-                    });
-                else
-                    safe->ctx.say ("Harmony written (" + count + " notes).");
+                if (error.isNotEmpty()) { safe->harmonising = false; safe->ctx.say (error); safe->refresh(); return; }
+                safe->harmonyDone (r, "The choir's parts, as heard");
             });
         });
     }
 
+    // ---- Note editor ----------------------------------------------------------------------------
+    void openEditor()
+    {
+        editing = true;
+        double len = juce::jmax (30.0, ctx.audio.lengthSeconds());
+        for (auto& cl : allClips()) len = juce::jmax (len, cl.end());
+        roll.setParts (harm.parts);
+        roll.setLength (len + 4.0);
+        roll.setGrid (songFacts().bpm, roll.snapping());
+        roll.onChange = [this]
+        {
+            harm.parts = roll.parts();
+            notesDirty = true;
+            renderAfterEdit = juce::Time::getMillisecondCounter() + 350;   // re-make the piano audio once the MD pauses
+            refresh();
+        };
+        roll.onSeek = [this] (double t) { ctx.audio.setPositionSeconds (t); refresh(); };
+        roll.onAudition = [this] (int midi) { ctx.audio.audition (midi); };
+        refresh();
+    }
+
+    void closeEditor()
+    {
+        editing = false;
+        if (notesDirty) applyEdits (true);
+        refresh();
+    }
+
+    /** After edits: fresh piano audio, and save. */
+    void applyEdits (bool share)
+    {
+        renderAfterEdit = 0;
+        const auto parts = roll.parts();
+        harm.parts = parts;
+        showHarmony (harm);
+        if (share)
+        {
+            notesDirty = false;
+            saveHarmonyNotes ("Notes saved for the team.");
+        }
+        else
+        {
+            harmonyFile().getParentDirectory().createDirectory();
+            harmonyFile().replaceWithText (juce::JSON::toString (harmony::toVar (harm)));
+        }
+    }
+
+    void renderEditor (Canvas& c, int top, int bodyW, int bottom, double)
+    {
+        const int barH = 52;
+        c.fill (Rectangle<int> (0, top, bodyW, barH), surface2);
+        c.hline (top + barH - 1, 0, bodyW, line);
+        int x = 16;
+        static const char* names[] = { "Soprano", "Alto", "Tenor", "Bass" };
+        for (int i = 0; i < 4; ++i)
+        {
+            const bool on = roll.activePart() == i;
+            const int bw = Canvas::buttonWidth (names[i]) - 4;
+            c.button ({ x, top + 8, bw, 36 }, names[i], on ? BtnStyle::ChipOn : BtnStyle::Chip, [this, i] { roll.setActivePart (i); refresh(); }, Icon::None, true,
+                      String ("Edit the ") + names[i] + " part");
+            if (c.painting())
+                c.fill (juce::Rectangle<float> ((float) x + 10.0f, (float) top + 38.0f, (float) bw - 20.0f, 3.0f), PianoRoll::partColour (i), 1.5f);
+            x += bw + 6;
+        }
+        x += 10;
+        auto tool = [&] (const String& label, bool on, std::function<void()> fn, bool enabled = true, const String& name = {})
+        {
+            const int bw = Canvas::buttonWidth (label) - 8;
+            c.button ({ x, top + 8, bw, 36 }, label, on ? BtnStyle::ChipOn : BtnStyle::Chip, std::move (fn), Icon::None, enabled, name);
+            x += bw + 6;
+        };
+        tool (roll.snapping() ? "Snap on" : "Snap off", roll.snapping(), [this] { roll.setGrid (songFacts().bpm, ! roll.snapping()); refresh(); }, true, "Snap notes to the beat grid");
+        tool ("-", false, [this] { roll.zoom (1.0 / 1.4); }, true, "Zoom out");
+        tool ("+", false, [this] { roll.zoom (1.4); }, true, "Zoom in");
+        tool ("Undo", false, [this] { roll.undo(); }, roll.canUndo());
+        tool ("Octave up", false, [this] { roll.transposeActive (12); });
+        tool ("Octave down", false, [this] { roll.transposeActive (-12); });
+        tool ("Clear part", false, [this]
+        {
+            confirm ("Clear this part?", "All its notes are removed. Undo brings them back.", "Clear", [this] { roll.clearActive(); });
+        });
+        if (notesDirty)
+        {
+            const int bw = Canvas::buttonWidth ("Save notes", Icon::Upload);
+            c.button ({ bodyW - bw - 16, top + 6, bw, 40 }, "Save notes", BtnStyle::Primary, [this] { applyEdits (true); refresh(); }, Icon::Upload);
+        }
+        else if (bodyW - x > 420)
+            c.text ("Click to add a note, drag to move, drag its end to resize, right-click to delete.", { x + 8, top, bodyW - x - 24, barH }, sans (13.5f), muted);
+        roll.setPlayhead (juce::jmax (0.0, ctx.audio.positionSeconds()));
+        c.place (roll, { 0, top + barH, bodyW, bottom - top - barH });
+    }
 
     bool hasStems() const
     {
@@ -1725,6 +1938,12 @@ private:
     void timerCallback() override
     {
         auto& e = ctx.audio;
+        if (editing)
+        {
+            roll.setPlayhead (juce::jmax (0.0, e.positionSeconds()));
+            if (renderAfterEdit != 0 && juce::Time::getMillisecondCounter() > renderAfterEdit)
+                applyEdits (false);
+        }
         if (e.isPlaying() || e.isRecording() || e.inputLevel() > 0.001f || wasPlaying)
             repaint();
         wasPlaying = e.isPlaying();
@@ -1743,9 +1962,12 @@ private:
     String splitWhat;
     harmony::Result harm;
     juce::Array<cloud::Clip> harmClips;
-    bool harmonising = false;
+    bool harmonising = false, editing = false, notesDirty = false;
+    String harmonyWhat;
+    PianoRoll roll;
+    juce::uint32 renderAfterEdit = 0;
     juce::Slider volSlider, bassSlider, midSlider, trebleSlider;
-    bool mixerOpen = false, syncing = false, autoSplit = false;
+    bool mixerOpen = false, syncing = false, autoSplit = false, openNotes = false;
     String selected { "song" }, sliderFor;
     juce::AudioFormatManager formats;
     juce::ThreadPool decodePool { 2 };
