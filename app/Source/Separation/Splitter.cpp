@@ -25,28 +25,38 @@ namespace
 
         const auto tmp = dest.getSiblingFile (dest.getFileName() + ".part");
         tmp.deleteFile();
-        juce::FileOutputStream out (tmp);
-        if (out.failedToOpen())
-            return "Can't write the model to disk: " + out.getStatus().getErrorMessage();
-
         juce::int64 total = stream->getTotalLength();
         if (total <= 0) total = m.bytes;
         juce::int64 got = 0;
-        std::vector<char> buf (1 << 16);
-        while (! stream->isExhausted())
         {
-            if (cancelled && cancelled()) { out.flush(); tmp.deleteFile(); return "Cancelled."; }
-            const int n = stream->read (buf.data(), (int) buf.size());
-            if (n < 0) { tmp.deleteFile(); return "The download was interrupted."; }
-            if (n == 0) break;
-            out.write (buf.data(), (size_t) n);
-            got += n;
-            if (progress) progress (from + (to - from) * (float) juce::jmin<double> (1.0, (double) got / (double) total), "Downloading the separation models (first time only)");
+            // The file must be closed before it is renamed: Windows refuses to move an open file.
+            juce::FileOutputStream out (tmp);
+            if (out.failedToOpen())
+                return "Can't write the model to disk (" + tmp.getFullPathName() + "): " + out.getStatus().getErrorMessage();
+
+            std::vector<char> buf (1 << 16);
+            while (! stream->isExhausted())
+            {
+                if (cancelled && cancelled()) { out.flush(); return "Cancelled."; }
+                const int n = stream->read (buf.data(), (int) buf.size());
+                if (n < 0) return "The download was interrupted.";
+                if (n == 0) break;
+                if (! out.write (buf.data(), (size_t) n))
+                    return "Can't write the model to disk: " + out.getStatus().getErrorMessage();
+                got += n;
+                if (progress) progress (from + (to - from) * (float) juce::jmin<double> (1.0, (double) got / (double) total), "Downloading the separation models (first time only)");
+            }
+            out.flush();
         }
-        out.flush();
         if (got < m.minBytes) { tmp.deleteFile(); return "The model download was incomplete. Try again."; }
         dest.deleteFile();
-        if (! tmp.moveFileTo (dest)) return "Couldn't save the model.";
+        if (! tmp.moveFileTo (dest))
+        {
+            // Some Windows setups (antivirus scanning the new file) block a rename for a moment; copy instead.
+            if (! tmp.copyFileTo (dest))
+                return "Couldn't save the model to " + dest.getFullPathName() + ". Check that the folder is writable and has 110 MB free.";
+            tmp.deleteFile();
+        }
         return {};
     }
 }
