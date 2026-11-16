@@ -49,7 +49,7 @@ using cloud::CloudStore;
         if (key == "lead_vocal") return juce::Colour (0xFFC2410C).withMultipliedBrightness (0.95f);
         if (key == "backing_vocals") return juce::Colour (0xFF2563A8);
         const bool right = key.endsWith ("_r");
-        const auto part = cloud::trackPart (key);
+        const auto part = key.startsWith ("harm_") ? key.fromFirstOccurrenceOf ("_", false, false) : cloud::trackPart (key);
         if (part == "soprano") return juce::Colour (right ? 0xFF9A8BDB : 0xFF7C6AC9);
         if (part == "alto")    return juce::Colour (right ? 0xFF3AA79C : 0xFF0F8C80);
         if (part == "tenor")   return juce::Colour (right ? 0xFFCF9A47 : 0xFFB7791F);

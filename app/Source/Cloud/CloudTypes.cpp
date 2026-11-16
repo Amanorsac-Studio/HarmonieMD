@@ -36,6 +36,7 @@ juce::String trackLabel (const juce::String& key)
 {
     if (key == "song") return "Song";
     if (key == "instrumental") return "Instrumental";
+    if (key.startsWith ("harm_")) { const auto p = key.fromFirstOccurrenceOf ("_", false, false); return p.substring (0, 1).toUpperCase() + p.substring (1) + " notes"; }
     if (key == "lead_vocal") return "Lead vocal";
     if (key == "backing_vocals") return "Backing vocals";
     const auto part = trackPart (key);
@@ -99,6 +100,7 @@ Song parseSong (const juce::var& v)
     s.isPublic = flag (v, "is_public", false);
     s.avgRating = num (v, "avg_rating"); s.ratingCount = (int) num (v, "rating_count");
     s.choirNotes = parseChoirNotes (v["choir_notes"]);
+    if (v["harmony"].isObject()) s.harmony = v["harmony"];
     return s;
 }
 

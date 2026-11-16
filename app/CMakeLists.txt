@@ -84,6 +84,7 @@ set(HARMONIE_CORE_SOURCES
     Source/Logic/Planning.cpp
     Source/Logic/Music.cpp
     Source/Logic/Reports.cpp
+    Source/Logic/Harmony.cpp
     Source/Audio/LatencyDetector.cpp
     Source/Audio/PartSynth.cpp
     Source/Cloud/Supabase.cpp
@@ -191,6 +192,22 @@ if(UNIX AND NOT APPLE)
     set_target_properties(HarmonieSplit PROPERTIES BUILD_RPATH "$ORIGIN")
 endif()
 
+# Command-line harmony generator, for checking results on real songs.
+juce_add_console_app(HarmonieHarmony PRODUCT_NAME "HarmonieHarmony")
+target_sources(HarmonieHarmony PRIVATE ${HARMONIE_SEPARATION_SOURCES} Source/Logic/Harmony.cpp Tools/HarmonyMain.cpp)
+target_include_directories(HarmonieHarmony PRIVATE Source)
+target_compile_definitions(HarmonieHarmony PRIVATE ${HARMONIE_DEFINITIONS})
+target_link_libraries(HarmonieHarmony
+    PRIVATE HarmonieOrt juce::juce_core juce::juce_audio_basics juce::juce_audio_formats
+        $<$<BOOL:${HARMONIE_USE_CURL}>:CURL::libcurl>
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+add_custom_command(TARGET HarmonieHarmony POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${HARMONIE_ORT_RUNTIME_FILES} $<TARGET_FILE_DIR:HarmonieHarmony>
+    COMMAND_EXPAND_LISTS)
+if(UNIX AND NOT APPLE)
+    set_target_properties(HarmonieHarmony PROPERTIES BUILD_RPATH "$ORIGIN")
+endif()
+
 # ---------------------------------------------------------------------------
 # Tests: a console runner for the core logic
 # ---------------------------------------------------------------------------
@@ -204,7 +221,9 @@ target_sources(HarmonieTests PRIVATE
     Tests/SchedulingTests.cpp
     Tests/MusicTests.cpp
     Tests/AudioTests.cpp
-    Tests/CloudTests.cpp)
+    Tests/CloudTests.cpp
+    Tests/HarmonyTests.cpp
+    Source/Separation/Fft.cpp)
 
 target_include_directories(HarmonieTests PRIVATE Source)
 target_compile_definitions(HarmonieTests PRIVATE ${HARMONIE_DEFINITIONS})

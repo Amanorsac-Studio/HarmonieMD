@@ -1,6 +1,7 @@
 #include "PageList.h"
 #include "CloudCommon.h"
 #include "../../Separation/Splitter.h"
+#include "../../Logic/Harmony.h"
 
 // The worship-team app: the same team, setlists, songs and takes as the web app.
 
@@ -706,6 +707,7 @@ public:
         formats.registerBasicFormats();
         for (auto& k : cloud::trackKeys()) lanes[k] = {};
         for (auto& k : stemKeys()) lanes[k] = {};
+        for (auto& k : harmKeys()) lanes[k] = {};
         loadMix();
         setupSliders();
         // Screenshot preset: mixer open on a lane with some settings.
@@ -732,6 +734,7 @@ public:
             loaded = true;
             status = err;
             ensureAudio();
+            loadHarmony();
             if (autoSplit) { autoSplit = false; startSplit(); }
             refresh();
         });
@@ -802,6 +805,8 @@ public:
         chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
         chip ("Mixer", mixerOpen, [this] { mixerOpen = ! mixerOpen; refresh(); }, Icon::Sliders);
         if (canRec)
+            chip (harmonising ? String ("Writing…"_u) : String ("Harmony"), harmonising || ! harm.empty(), [this] { if (! harmonising) harmonyMenu(); }, Icon::Music);
+        if (canRec)
             chip (splitting ? String ("Splitting…"_u) : hasStems() ? String ("Split again") : String ("Split stems"), splitting,
                   [this] { if (! splitting) startSplit(); }, Icon::Sliders);
         chip (e.clickEnabled() ? "Click on" : "Click off", e.clickEnabled(), [this]
@@ -869,6 +874,8 @@ public:
         juce::StringArray keys = cloud::trackKeys();
         for (auto& stem : stemKeys())
             if (hasStems()) keys.add (stem);
+        if (! harm.empty())
+            keys.addArray (harmKeys());
         const int avail = H - top - 28 - footH;
         const int rowH = juce::jmax (44, avail / keys.size());
         int y = top + 28;
@@ -880,6 +887,7 @@ public:
             const auto colour = laneColour (key);
             juce::Array<cloud::Clip> laneClips;
             for (auto& cl : clips) if (cl.trackKey == key) laneClips.add (cl);
+            const bool isHarm = key.startsWith ("harm_");
             const bool isStem = ! cloud::trackKeys().contains (key);
             const bool isArmed = canRec && ! isStem && armed == key;
 
@@ -893,13 +901,14 @@ public:
             const int textW = headW - (canRec ? 150 : 110);
             c.text (cloud::trackLabel (key), { 32, y + (rowH >= 56 ? 6 : 2), textW, 22 }, sans (15.0f, Weight::Semibold), ink);
             c.hit ({ 0, y, headW - 112, rowH }, "Mix " + cloud::trackLabel (key), [this, key] { selected = key; mixerOpen = true; refresh(); });
-            if (rowH >= 50)
+            if (rowH >= 62)
                 c.progress ({ 32.0f, (float) y + rowH - 11.0f, (float) juce::jmax (40, headW - 160), 4.0f }, juce::jlimit (0.0f, 1.0f, lane.gain), colour.withAlpha (0.8f));
             if (rowH >= 50)
             {
                 int activeCount = 0;
                 for (auto& cl : laneClips) if (cl.active) ++activeCount;
-                String sub = isStem ? String ("Split from the Song track")
+                String sub = isHarm ? String ("Generated, plays as piano")
+                           : isStem ? String ("Split from the Song track")
                            : laneClips.isEmpty() ? String ("No audio yet")
                            : laneClips.size() > activeCount ? plural (laneClips.size(), "take")
                            : pendingCount (laneClips) > 0 ? "Loading…"_u : String ("Ready");
@@ -920,9 +929,24 @@ public:
             if (canRec && key != "song" && ! isStem)
                 small ({}, isArmed, [this, key] { armed = key; refresh(); }, "Arm " + cloud::trackLabel (key) + " for recording", Icon::Mic);
 
+            if (isHarm)
+            {
+                const auto& notes = harmNotes (key);
+                int lo = 127, hi = 0;
+                for (auto& nt : notes) { lo = juce::jmin (lo, nt.midi); hi = juce::jmax (hi, nt.midi); }
+                const float span = (float) juce::jmax (5, hi - lo);
+                const float noteH = juce::jlimit (3.0f, 9.0f, ((float) rowH - 14.0f) / (span + 1.0f));
+                for (auto& nt : notes)
+                {
+                    const float ny = (float) y + 7.0f + ((float) (hi - nt.midi) / span) * ((float) rowH - 14.0f - noteH);
+                    c.fill (juce::Rectangle<float> (laneX + (float) (nt.start / total * laneW), ny, juce::jmax (2.0f, (float) (nt.dur / total * laneW) - 1.0f), noteH),
+                            colour.withAlpha (lane.mute ? 0.35f : 0.9f), 2.0f);
+                }
+            }
             // Clips: active solid, earlier takes faded underneath.
             for (auto& cl : laneClips)
             {
+                if (isHarm) break;
                 auto r = juce::Rectangle<float> (laneX + (float) (cl.start / total * laneW), (float) y + 6.0f,
                                                  juce::jmax (3.0f, (float) (cl.duration / total * laneW)), (float) rowH - 12.0f);
                 if (! cl.active)
@@ -1102,7 +1126,176 @@ private:
         return k;
     }
 
-    juce::Array<cloud::Clip> allClips() const { return ctx.cloud.clips (songId); }
+    juce::Array<cloud::Clip> allClips() const
+    {
+        auto all = ctx.cloud.clips (songId);
+        all.addArray (harmClips);
+        return all;
+    }
+
+    // ---- Harmony notes ----------------------------------------------------------------------
+    static const juce::StringArray& harmKeys()
+    {
+        static const juce::StringArray k { "harm_soprano", "harm_alto", "harm_tenor", "harm_bass" };
+        return k;
+    }
+
+    const std::vector<harmony::Note>& harmNotes (const String& key) const
+    {
+        return key == "harm_soprano" ? harm.parts.soprano : key == "harm_alto" ? harm.parts.alto : key == "harm_tenor" ? harm.parts.tenor : harm.parts.bass;
+    }
+
+    juce::File harmonyFile() const { return ctx.dataDir().getChildFile ("harmony").getChildFile (songId + ".json"); }
+
+    /** Notes saved on the song (shared), else notes made on this computer. */
+    void loadHarmony()
+    {
+        juce::var v;
+        if (auto* s = ctx.cloud.song (songId)) v = s->harmony;
+        if (! v.isObject()) v = juce::JSON::parse (harmonyFile());
+        auto r = harmony::fromVar (v);
+        if (! r.empty()) showHarmony (r);
+    }
+
+    /** Turns the notes into piano audio on their own lanes. */
+    void showHarmony (const harmony::Result& r)
+    {
+        harm = r;
+        harmClips.clear();
+        double len = 1.0;
+        for (auto& k : harmKeys()) for (auto& n : harmNotes (k)) len = juce::jmax (len, n.end() + 0.5);
+        for (auto& k : harmKeys())
+        {
+            cloud::Clip c;
+            c.id = "gen-" + k;
+            c.songId = songId;
+            c.trackKey = k;
+            c.duration = len;
+            harmClips.add (c);
+            const auto audio = harmony::renderPiano (harmNotes (k), 44100.0, len);
+            auto buf = std::make_shared<juce::AudioBuffer<float>> (1, (int) audio.size());
+            buf->copyFrom (0, 0, audio.data(), (int) audio.size());
+            buffers[c.id] = { buf, 44100.0 };
+        }
+        rebuild();
+        refresh();
+    }
+
+    void harmonyMenu()
+    {
+        // What to listen to for the melody, best first.
+        struct Source { String key, label; bool poly; };
+        juce::Array<Source> sources;
+        auto hasAudio = [this] (const String& key)
+        {
+            for (auto& cl : ctx.cloud.clips (songId)) if (cl.trackKey == key && cl.active && buffers.count (cl.id) > 0) return true;
+            return false;
+        };
+        if (hasAudio ("soprano_l")) sources.add ({ "soprano_l", "From the Soprano L recording (most accurate)", false });
+        if (hasAudio ("soprano_r")) sources.add ({ "soprano_r", "From the Soprano R recording", false });
+        if (hasAudio ("lead_vocal")) sources.add ({ "lead_vocal", "From the lead vocal", false });
+        if (hasAudio ("backing_vocals")) sources.add ({ "backing_vocals", "From the backing vocals' top line (rougher)", true });
+        if (sources.isEmpty())
+        {
+            ctx.say ("Harmony needs a melody to listen to: record the soprano, or use Split stems first.");
+            return;
+        }
+        juce::StringArray items;
+        for (auto& s : sources) items.add (s.label);
+        if (! harm.empty()) items.add ("Remove the harmony notes");
+        choose (items, [this, sources] (int i)
+        {
+            if (i >= sources.size()) { clearHarmony(); return; }
+            generateHarmony (sources[i].key, sources[i].poly);
+        });
+    }
+
+    void clearHarmony()
+    {
+        harm = {};
+        for (auto& c : harmClips) buffers.erase (c.id);
+        harmClips.clear();
+        harmonyFile().deleteFile();
+        if (ctx.cloud.isMD()) ctx.cloud.saveHarmony (songId, juce::var(), {});
+        rebuild();
+        refresh();
+    }
+
+    /** One mono signal at 44.1 kHz for a lane, placed on the song's timeline. */
+    std::vector<float> laneMono (const String& key) const
+    {
+        std::vector<float> out;
+        for (auto& cl : ctx.cloud.clips (songId))
+        {
+            auto it = buffers.find (cl.id);
+            if (cl.trackKey != key || ! cl.active || it == buffers.end()) continue;
+            const auto& [buf, rate] = it->second;
+            const double ratio = rate / 44100.0;
+            const int from = (int) (cl.offset * rate);
+            const int n = (int) ((buf->getNumSamples() - from) / ratio);
+            const size_t at = (size_t) juce::jmax (0.0, cl.start * 44100.0);
+            if (n <= 0) continue;
+            if (out.size() < at + (size_t) n) out.resize (at + (size_t) n, 0.0f);
+            for (int i = 0; i < n; ++i)
+            {
+                const int si = from + (int) (i * ratio);
+                float v = 0;
+                for (int ch = 0; ch < buf->getNumChannels(); ++ch) v += buf->getSample (ch, si);
+                out[at + (size_t) i] += v / (float) buf->getNumChannels();
+            }
+        }
+        return out;
+    }
+
+    void generateHarmony (const String& sourceKey, bool poly)
+    {
+        auto lead = std::make_shared<std::vector<float>> (laneMono (sourceKey));
+        auto band = std::make_shared<std::vector<float>> (laneMono ("instrumental"));
+        if (band->empty()) *band = laneMono ("song");
+        if (lead->empty()) { ctx.say ("That part has no audio loaded yet."); return; }
+        const auto* song = ctx.cloud.song (songId);
+        const double bpm = song != nullptr ? song->bpm : 0.0;
+        const String key = song != nullptr && song->key != "?" ? song->key : String();
+        harmonising = true;
+        refresh();
+        splitPool.addJob ([this, safe = juce::Component::SafePointer<CloudStudioPage> (this), lead, band, bpm, key, poly]
+        {
+            auto r = harmony::generate (lead->data(), (int) lead->size(), band->empty() ? nullptr : band->data(), (int) band->size(), 44100.0, bpm, key);
+            if (poly)
+            {
+                int root = 0; bool minor = false;
+                harmony::parseKey (r.key, root, minor);
+                r.melody = harmony::detectTopLine (lead->data(), (int) lead->size(), 44100.0);
+                r.parts = harmony::harmonise (r.melody, r.chords, root, minor);
+            }
+            juce::MessageManager::callAsync ([safe, r]
+            {
+                if (safe == nullptr) return;
+                safe->harmonising = false;
+                if (r.empty())
+                {
+                    safe->ctx.say ("Couldn't hear a clear melody in that part.");
+                    safe->refresh();
+                    return;
+                }
+                const auto v = harmony::toVar (r);
+                safe->harmonyFile().getParentDirectory().createDirectory();
+                safe->harmonyFile().replaceWithText (juce::JSON::toString (v));
+                safe->showHarmony (r);
+                const auto count = String ((int) r.parts.alto.size());
+                if (safe->ctx.cloud.isMD() && safe->ctx.cloud.songIsMine (safe->songId))
+                    safe->ctx.cloud.saveHarmony (safe->songId, v, [safe, count] (String e)
+                    {
+                        if (safe == nullptr) return;
+                        safe->ctx.say (e.isNotEmpty() ? "Harmony written (" + count + " notes), kept on this computer. " + e
+                                                      : "Harmony written in " + safe->harm.key + " (" + count + " notes) and saved for the team.");
+                    });
+                else
+                    safe->ctx.say ("Harmony written (" + count + " notes).");
+            });
+        });
+    }
+
 
     bool hasStems() const
     {
@@ -1548,6 +1741,9 @@ private:
     bool splitting = false;
     float splitFraction = 0.0f;
     String splitWhat;
+    harmony::Result harm;
+    juce::Array<cloud::Clip> harmClips;
+    bool harmonising = false;
     juce::Slider volSlider, bassSlider, midSlider, trebleSlider;
     bool mixerOpen = false, syncing = false, autoSplit = false;
     String selected { "song" }, sliderFor;

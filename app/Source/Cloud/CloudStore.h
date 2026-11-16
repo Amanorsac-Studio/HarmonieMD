@@ -89,6 +89,8 @@ public:
                       const std::function<void (float)>& progress, Done);
     void updateChart (const juce::String& songId, const juce::String& chart, const juce::String& timeSig,
                       const juce::String& sequence, const juce::String& arrangementNotes, Done);
+    /** Saves generated harmony notes on the song for the whole team (MD). */
+    void saveHarmony (const juce::String& songId, const juce::var& harmony, Done);
     void saveChoirNotes (const juce::String& songId, const ChoirNotes&, Done);
 
     // --- Scheduling ----------------------------------------------------------------------

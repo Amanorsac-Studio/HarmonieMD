@@ -43,6 +43,7 @@ struct Song
     bool isPublic = false, hasAudio = false;
     double avgRating = 0; int ratingCount = 0;
     ChoirNotes choirNotes;
+    juce::var harmony;   // generated harmony notes (Logic/Harmony.h), or void
 };
 
 struct SetlistSong { juce::String songId, setlistSongId; int practiced = 0; };

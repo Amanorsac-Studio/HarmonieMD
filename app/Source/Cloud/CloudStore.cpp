@@ -414,6 +414,7 @@ String CloudStore::friendly (const Response& r)
     const auto m = r.message();
     if (m.contains ("MEMBER_LIMIT_REACHED")) return "Your plan's member limit is reached. Upgrade the plan in the web app to approve more people.";
     if (m.containsIgnoreCase ("row-level security") || r.status == 403) return "You don't have permission to do that.";
+    if (m.contains ("harmony")) return "Sharing harmony notes needs a database update: run supabase/apply-to-live-4.sql in the Supabase SQL editor.";
     if (m.contains ("choir_notes")) return "Choir notes need a database update: run supabase/apply-to-live-3.sql in the Supabase SQL editor.";
     return m;
 }
@@ -521,6 +522,16 @@ void CloudStore::deleteSetlist (const String& id, Done done)
     {
         if (e.isEmpty() && setlist (id) != nullptr) e = "The setlist wasn't deleted. Only the music director can delete setlists.";
         if (done) done (e);
+    });
+}
+
+void CloudStore::saveHarmony (const String& songId, const juce::var& harmony, Done done)
+{
+    for (auto& s : libraryList) if (s.id == songId) s.harmony = harmony;
+    auto row = obj ({ { "harmony", harmony } });
+    run<Response> ([this, songId, row] { return client.update ("song_library?id=" + eq (songId), row); }, [done] (Response r)
+    {
+        if (done) done (r.ok() ? String() : friendly (r));
     });
 }
 
@@ -1070,6 +1081,8 @@ void CloudStore::loadDemo()
         for (auto* f : { "instrumental.wav", "lead_vocal.wav", "backing_vocals.wav" })
             juce::File (src).getChildFile (f).copyFileTo (cacheFolder().getChildFile ("stems/demo-1").getChildFile (f));
     }
+    if (auto h = juce::SystemStats::getEnvironmentVariable ("HMD_DEMO_HARMONY", {}); h.isNotEmpty())
+        libraryList.getReference (0).harmony = juce::JSON::parse (juce::File (h));
     demo = true;
     setState (State::Ready);
 }
