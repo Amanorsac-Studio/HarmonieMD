@@ -17,7 +17,7 @@ enum class Route
     // Volunteer
     VHome, VSchedule, VAssignment, VAvailability, VRehearse, VInbox, VMe, VChartReader,
     // Worship team (shared with the web app through Supabase)
-    SignIn, Setlists, Setlist, TeamSongs, Explore, CloudStudio, TeamPage, Notices, CloudSong, ChoirNotes
+    SignIn, Setlists, Setlist, TeamSongs, Explore, CloudStudio, TeamPage, Notices, CloudSong, ChoirNotes, ChoirNotesList
 };
 
 /** Routes of the worship-team app. Everything else is the older local planner. */

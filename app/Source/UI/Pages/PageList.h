@@ -45,4 +45,5 @@ std::unique_ptr<Page> makeTeamPage (AppContext&);
 std::unique_ptr<Page> makeNotices (AppContext&);
 std::unique_ptr<Page> makeCloudSong (AppContext&, const juce::String& songId);
 std::unique_ptr<Page> makeChoirNotes (AppContext&, const juce::String& songId);
+std::unique_ptr<Page> makeChoirNotesList (AppContext&);
 } // namespace hmd

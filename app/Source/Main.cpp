@@ -1,4 +1,5 @@
 #include "UI/MainComponent.h"
+#include "UI/ChoirSheetImage.h"
 
 namespace hmd
 {
@@ -27,6 +28,8 @@ public:
             { "14-song", { Route::CloudSong, "s1" }, dw, 1500, "demo" },
             { "15-choir-notes", { Route::ChoirNotes, "s1" }, dw, dh, "demo" },
             { "16-harmony-editor", { Route::CloudStudio, "s1|l1|notes" }, dw, dh, "demo" },
+            { "17-choir-notes-list", { Route::ChoirNotesList, {} }, dw, dh, "demo" },
+            { "18-choir-view", { Route::CloudStudio, "s1|l1|choir" }, dw, dh, "demo" },
             { "10-sign-in-small", { Route::SignIn, {} }, 820, 760, "demo" },
         };
         startTimer (50);
@@ -44,6 +47,10 @@ private:
             capture (shots[(size_t) index - 1]);
         if (index >= (int) shots.size())
         {
+            // Also write the choir-notes phone pictures for the demo song, to check their layout.
+            if (auto dir = juce::SystemStats::getEnvironmentVariable ("HMD_SHEET_OUT", {}); dir.isNotEmpty())
+                if (auto* s = main.context().cloud.song ("s1"))
+                    saveChoirSheetImages (*s, s->choirNotes, juce::File (dir));
             if (onDone) onDone();
             return;
         }

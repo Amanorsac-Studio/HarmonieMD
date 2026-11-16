@@ -1,5 +1,6 @@
 #include "PageList.h"
 #include "CloudCommon.h"
+#include "../ChoirSheetImage.h"
 
 // Team, notices, song details and choir notes: the music director's tools, on the same
 // Supabase data as the web app.
@@ -610,7 +611,7 @@ public:
         const auto col = column (c);
         const int x = col.getX(), w = col.getWidth();
         int y = 26;
-        c.button ({ x - 10, y, 140, 32 }, "Back to song", BtnStyle::Link, [this] { flushNow(); ctx.go (Route::CloudSong, songId); }, Icon::ChevronLeft);
+        c.button ({ x - 10, y, 140, 32 }, "Choir notes", BtnStyle::Link, [this] { flushNow(); ctx.go (Route::ChoirNotesList); }, Icon::ChevronLeft);
         y += 44;
         auto* s = cloud.song (songId);
         if (s == nullptr)
@@ -622,7 +623,7 @@ public:
         const bool md = cloud.isMD() && cloud.songIsMine (songId);
 
         eyebrow (c, "Choir notes", x, y, w);
-        y = heading (c, s->title, x, y + 18, w - 360, 36.0f) + 6;
+        y = heading (c, s->title, x, y + 18, w - 420, 36.0f) + 6;
 
         // Export
         {
@@ -634,6 +635,7 @@ public:
                 c.button ({ bx, 46, bw, 42 }, label, BtnStyle::Secondary, std::move (fn), ic);
                 bx -= 10;
             };
+            btn ("Phone images", Icon::Download, [this] { savePhoneImages(); });
             btn ("Copy text", Icon::File, [this]
             {
                 if (auto* sg = ctx.cloud.song (songId))
@@ -783,6 +785,27 @@ public:
     }
 
 private:
+    /** Phone-shaped pictures of the sheet, to send in WhatsApp. */
+    void savePhoneImages()
+    {
+        if (notes.rows.isEmpty()) { ctx.say ("Add some sections first."); return; }
+        chooser = std::make_unique<juce::FileChooser> ("Choose where to save the pictures",
+                                                       juce::File::getSpecialLocation (juce::File::userPicturesDirectory));
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                              [this, safe = Component::SafePointer<ChoirNotesPage> (this)] (const juce::FileChooser& fc)
+        {
+            if (safe == nullptr) return;
+            const auto folder = fc.getResult();
+            if (folder == juce::File()) return;
+            auto* s = ctx.cloud.song (songId);
+            if (s == nullptr) return;
+            const auto files = saveChoirSheetImages (*s, notes, folder);
+            if (files.isEmpty()) { ctx.say ("Couldn't save the pictures there."); return; }
+            ctx.say (files.size() == 1 ? String ("Saved 1 picture, ready to send") : "Saved " + String (files.size()) + " pictures, ready to send");
+            files[0].revealToUser();
+        });
+    }
+
     void edited()
     {
         dirty = true;
@@ -843,6 +866,7 @@ private:
     }
 
     String songId, status;
+    std::unique_ptr<juce::FileChooser> chooser;
     cloud::ChoirNotes notes;
     juce::TextEditor leadEditor, artistEditor;
     juce::OwnedArray<juce::TextEditor> noteEditors;
@@ -850,6 +874,78 @@ private:
     bool dirty = false;
 };
 
+// ===========================================================================
+// Choir notes: every song's rehearsal sheet
+// ===========================================================================
+class ChoirNotesListPage : public Page
+{
+public:
+    explicit ChoirNotesListPage (AppContext& c) : Page (c) {}
+    String title() const override { return "Choir notes"; }
+
+    void render (Canvas& c) override
+    {
+        auto& cloud = ctx.cloud;
+        const auto col = column (c);
+        const int x = col.getX(), w = col.getWidth();
+        int y = 36;
+        eyebrow (c, cloud.team().name, x, y, w);
+        y = heading (c, "Choir notes", x, y + 18, w) + 8;
+        y += c.paragraph (cloud.isMD() ? "A rehearsal sheet for each song: the sections, how many times each is sung, who sings, and your notes. Open a song to write or change its sheet."
+                                       : "Your music director's rehearsal sheet for each song: the sections, how many times, who sings, and notes.",
+                          x, y, w, sans (16.0f), muted, 3) + 22;
+        if (teamStateMessage (c, ctx, x, y, w)) return;
+        if (cloud.library().isEmpty())
+        {
+            c.paragraph ("No songs yet. Add a song first, then write its choir notes.", x, y, w, sans (16.0f), muted);
+            return;
+        }
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            bool any = false;
+            for (auto& s : cloud.library())
+            {
+                const bool has = ! s.choirNotes.rows.isEmpty();
+                if (has != (pass == 0)) continue;
+                if (! has && ! cloud.isMD()) continue;
+                if (! any)
+                {
+                    eyebrow (c, pass == 0 ? "Sheets" : "Songs without a sheet yet", x, y, w);
+                    y += 26;
+                    any = true;
+                }
+                Rectangle<int> row (x, y, w, 72);
+                c.card (row, c.hovered (row) ? surface2 : surface);
+                c.iconCircle (Icon::File, { (float) x + 16.0f, (float) y + 16.0f, 40.0f, 40.0f }, has ? amberBg : sunken, has ? amberText : muted);
+                c.text (s.title, { x + 72, y + 12, w - 330, 26 }, sans (17.0f, Weight::Semibold), ink);
+                String detail;
+                if (has)
+                {
+                    juce::StringArray secs;
+                    for (auto& r : s.choirNotes.rows) if (secs.size() < 6) secs.add (r.sec);
+                    detail = plural (s.choirNotes.rows.size(), "section") + " · "_u + secs.joinIntoString (", ");
+                    if (s.choirNotes.lead.isNotEmpty()) detail << " · Lead: "_u << s.choirNotes.lead;
+                }
+                else detail = "Write the sheet";
+                c.text (detail, { x + 72, y + 38, w - 250, 22 }, sans (14.0f), muted);
+                int bx = x + w - 44;
+                c.icon (Icon::ChevronRight, { (float) bx, (float) y + 26.0f, 20.0f, 20.0f }, muted);
+                if (s.key.isNotEmpty() && s.key != "?")
+                {
+                    bx -= juce::jmax (28, Canvas::measure (prettyChord (s.key), sans (13.0f, Weight::Bold)) + 12) + 12;
+                    c.keyChip (bx, y + 36, prettyChord (s.key));
+                }
+                const auto id = s.id;
+                c.hit (row, "Choir notes for " + s.title, [this, id] { ctx.go (Route::ChoirNotes, id); }, false, 12.0f);
+                y += 82;
+            }
+            if (any) y += 14;
+        }
+        c.setContentHeight (y + 40);
+    }
+};
+
+std::unique_ptr<Page> makeChoirNotesList (AppContext& c)                 { return std::make_unique<ChoirNotesListPage> (c); }
 std::unique_ptr<Page> makeTeamPage (AppContext& c)                       { return std::make_unique<TeamPageImpl> (c); }
 std::unique_ptr<Page> makeNotices (AppContext& c)                        { return std::make_unique<NoticesPageImpl> (c); }
 std::unique_ptr<Page> makeCloudSong (AppContext& c, const String& id)    { return std::make_unique<CloudSongPage> (c, id); }

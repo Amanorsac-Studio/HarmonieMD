@@ -44,6 +44,7 @@ std::unique_ptr<Page> createPage (AppContext& c, const Nav& n)
         case Route::Notices:       return makeNotices (c);
         case Route::CloudSong:     return makeCloudSong (c, n.id);
         case Route::ChoirNotes:    return makeChoirNotes (c, n.id);
+        case Route::ChoirNotesList: return makeChoirNotesList (c);
     }
     return makeToday (c);
 }

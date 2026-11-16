@@ -708,6 +708,7 @@ public:
         showChart = parts[2] == "chart";
         autoSplit = parts[2] == "split";
         openNotes = parts[2] == "notes";
+        const bool forceChoir = parts[2] == "choir";
         formats.registerBasicFormats();
         for (auto& k : cloud::trackKeys()) lanes[k] = {};
         for (auto& k : stemKeys()) lanes[k] = {};
@@ -717,6 +718,7 @@ public:
         // Screenshot preset: mixer open on a lane with some settings.
         if (parts[2] == "mixer") { mixerOpen = true; selected = "alto_l"; lanes["alto_l"].bass = 4.5f; lanes["alto_l"].treble = -3.0f; lanes["alto_l"].gain = 0.7f; }
         if (ctx.cloud.canRecord()) armed = "soprano_l";
+        choirView = forceChoir || ! (ctx.cloud.canRecord() && ctx.cloud.songIsMine (songId));   // members practise; MDs start with the tools
 
         auto& e = ctx.audio;
         e.stop();
@@ -790,7 +792,9 @@ public:
             c.button ({ 40, 80, 120, 40 }, "Back", BtnStyle::Secondary, [this] { ctx.back(); });
             return;
         }
-        const bool canRec = cloud.canRecord() && cloud.songIsMine (songId);
+        const bool mayRecord = cloud.canRecord() && cloud.songIsMine (songId);
+        // Choir view is for learning a part; MD view has the lanes, recording and tools.
+        const bool canRec = mayRecord && ! choirView;
         const auto clips = allClips();
 
         // ---- Header and transport
@@ -814,7 +818,15 @@ public:
             x -= 8;
         };
         chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
-        chip ("Mixer", mixerOpen, [this] { mixerOpen = ! mixerOpen; refresh(); }, Icon::Sliders);
+        if (! choirView)
+            chip ("Mixer", mixerOpen, [this] { mixerOpen = ! mixerOpen; refresh(); }, Icon::Sliders);
+        if (mayRecord && ! editing)
+            chip (choirView ? "Switch to MD view" : "Switch to Choir view", false, [this]
+            {
+                choirView = ! choirView;
+                if (choirView) mixerOpen = false;
+                refresh();
+            }, Icon::Swap);
         if (canRec)
             chip (harmonising ? harmonyWhat : editing ? String ("Close editor") : String ("Harmony"), harmonising || editing || ! harm.empty(),
                   [this] { if (harmonising) return; if (editing) { closeEditor(); return; } harmonyMenu(); }, Icon::Music);
@@ -858,7 +870,7 @@ public:
         // ---- Body: lanes (+ chart)
         const int footH = 80;
         const int chartW = showChart ? juce::jmin (420, W / 3) : 0;
-        const int mixW = mixerOpen ? 300 : 0;
+        const int mixW = mixerOpen && ! choirView ? 300 : 0;
         const int bodyW = W - chartW - mixW;
         const int headW = 268;
         const int laneX = headW, laneW = bodyW - headW;
@@ -866,7 +878,9 @@ public:
         double total = juce::jmax (30.0, e.lengthSeconds(), e.positionSeconds() + 8.0);
         for (auto& cl : clips) total = juce::jmax (total, cl.end() + 4.0);
 
-        if (editing)
+        if (choirView)
+            renderChoir (c, top, bodyW, H - footH, total);
+        else if (editing)
             renderEditor (c, top, bodyW, H - footH, total);
         else
         {
@@ -1033,7 +1047,7 @@ public:
         }
 
         // ---- Mixer
-        if (mixerOpen)
+        if (mixerOpen && ! choirView)
         {
             const int mx = bodyW + chartW;
             c.fill (Rectangle<int> (mx, top, mixW, H - top - footH), surface);
@@ -1115,6 +1129,13 @@ public:
             c.text (line1, { fx, fy, W - fx - 420, footH }, sans (15.0f), status.isNotEmpty() ? redText : muted);
 
         int rx = W - 24;
+        if (cloud.songIsMine (songId))
+        {
+            const int bw = Canvas::buttonWidth ("Choir notes", Icon::File);
+            rx -= bw;
+            c.button ({ rx, fy + 18, bw, 44 }, "Choir notes", BtnStyle::Secondary, [this] { ctx.go (Route::ChoirNotes, songId); }, Icon::File);
+            rx -= 10;
+        }
         if (setlistId.isNotEmpty() && cloud.me() != nullptr)
         {
             const bool done = cloud.practiced (songId);
@@ -1171,7 +1192,12 @@ private:
         if (auto* s = ctx.cloud.song (songId)) v = s->harmony;
         if (! v.isObject()) v = juce::JSON::parse (harmonyFile());
         auto r = harmony::fromVar (v);
-        if (! r.empty()) showHarmony (r);
+        if (r.empty()) return;
+        // In choir view the piano guide starts off for parts that already have a real recording.
+        if (choirView && ! mixFile().existsAsFile())
+            for (auto* part : { "soprano", "alto", "tenor", "bass" })
+                lanes["harm_" + String (part)].mute = laneHasAudio (String (part) + "_l") || laneHasAudio (String (part) + "_r");
+        showHarmony (r);
     }
 
     /** Turns the notes into piano audio on their own lanes. */
@@ -1416,6 +1442,202 @@ private:
                 safe->harmonyDone (r, "The choir's parts, as heard");
             });
         });
+    }
+
+    // ---- Choir view ---------------------------------------------------------------------------
+    /** The voice this member sings: "soprano", "alto", "tenor", "bass", or empty. */
+    String myPart() const
+    {
+        if (auto* me = ctx.cloud.me())
+            for (auto* p : { "soprano", "alto", "tenor", "bass" })
+                if (me->part.containsIgnoreCase (p)) return p;
+        return {};
+    }
+
+    struct Group { String name, part; juce::StringArray keys; juce::Colour colour; };
+
+    juce::Array<Group> choirGroups() const
+    {
+        juce::Array<Group> g;
+        if (hasStems())
+        {
+            g.add ({ "Instrumental", {}, { "instrumental" }, laneColour ("instrumental") });
+            g.add ({ "Lead vocal", {}, { "lead_vocal" }, laneColour ("lead_vocal") });
+            g.add ({ "Backing vocals", {}, { "backing_vocals" }, laneColour ("backing_vocals") });
+        }
+        else
+            g.add ({ "Song", {}, { "song" }, laneColour ("song") });
+        for (auto* p : { "soprano", "alto", "tenor", "bass" })
+        {
+            const String part (p);
+            g.add ({ part.substring (0, 1).toUpperCase() + part.substring (1), part, { part + "_l", part + "_r" }, laneColour (part + "_l") });
+        }
+        return g;
+    }
+
+    bool groupHasAudio (const Group& g) const
+    {
+        for (auto& k : g.keys) if (laneHasAudio (k)) return true;
+        return false;
+    }
+
+    bool guideOn (const String& part) const
+    {
+        auto it = lanes.find ("harm_" + part);
+        return it != lanes.end() && ! it->second.mute;
+    }
+
+    /** Only my part / everything but my part / everything. */
+    void focus (int mode)
+    {
+        const auto mine = myPart();
+        for (auto& [key, lane] : lanes)
+        {
+            const bool isMine = mine.isNotEmpty() && (key.startsWith (mine) || key == "harm_" + mine);
+            const bool backing = key == "song" || key == "instrumental";
+            lane.solo = false;
+            if (key.startsWith ("harm_")) continue;     // the piano guides keep their own switches
+            lane.mute = mode == 1 ? ! (isMine || backing) : mode == 2 ? isMine : false;
+        }
+        focusMode = mode;
+        applyMix();
+        saveMix();
+        refresh();
+    }
+
+    void renderChoir (Canvas& c, int top, int bodyW, int bottom, double total)
+    {
+        auto& e = ctx.audio;
+        const int x0 = 28, w = bodyW - 56;
+        int y = top + 18;
+        const auto mine = myPart();
+
+        // Timeline: the whole song, click to jump.
+        Rectangle<int> tl (x0, y, w, 72);
+        c.card (tl, surface);
+        const auto clips = allClips();
+        for (auto& cl : clips)
+        {
+            if (! cl.active || ! (cl.trackKey == "song" || cl.trackKey == "instrumental")) continue;
+            auto pk = peaks.find (cl.id);
+            if (pk == peaks.end()) continue;
+            auto r = juce::Rectangle<float> ((float) x0 + 8.0f + (float) (cl.start / total * (w - 16)), (float) y + 8.0f,
+                                             (float) (cl.duration / total * (w - 16)), 56.0f);
+            c.waveform (r, pk->second, green.withAlpha (0.75f));
+        }
+        const int px = x0 + 8 + (int) (juce::jmax (0.0, e.positionSeconds()) / total * (w - 16));
+        c.fill (Rectangle<int> (px - 1, y + 4, 2, 64), red);
+        c.hit (tl, "Song timeline: click to jump", [this, x0, w, total]
+        {
+            ctx.audio.setPositionSeconds (juce::jlimit (0.0, total, (getMouseXYRelative().x - x0 - 8) / (double) (w - 16) * total));
+            refresh();
+        }, false, 12.0f);
+        c.text (studio::timeText (juce::jmax (0.0, e.positionSeconds())) + " / " + studio::timeText (e.lengthSeconds()), { x0, y + 76, 200, 20 }, sans (13.0f), muted);
+        y += 106;
+
+        // My part
+        if (mine.isNotEmpty())
+        {
+            const auto label = mine.substring (0, 1).toUpperCase() + mine.substring (1);
+            c.text ("You sing " + label, { x0, y, 260, 40 }, serif (22.0f), ink);
+            int bx = x0 + 250;
+            auto pick = [&] (const String& text, int mode)
+            {
+                const int bw = Canvas::buttonWidth (text) + 4;
+                c.button ({ bx, y, bw, 40 }, text, focusMode == mode ? BtnStyle::ChipOn : BtnStyle::Chip, [this, mode] { focus (mode); });
+                bx += bw + 8;
+            };
+            pick ("Everything", 0);
+            pick ("Only my part", 1);
+            pick ("Without my part (I sing it)", 2);
+            y += 58;
+        }
+
+        // A card per part.
+        const auto groups = choirGroups();
+        const int cols = juce::jlimit (2, 4, w / 250);
+        const int gap = 14, cw = (w - gap * (cols - 1)) / cols, ch = harm.empty() ? 132 : 172;
+        bool anySolo = false;
+        for (auto& [k, l] : lanes) anySolo = anySolo || l.solo;
+        for (int i = 0; i < groups.size(); ++i)
+        {
+            const auto& g = groups.getReference (i);
+            const int cx = x0 + (i % cols) * (cw + gap), cy = y + (i / cols) * (ch + gap);
+            auto& first = lanes[g.keys[0]];
+            const bool isMine = mine.isNotEmpty() && g.part == mine;
+            const bool has = groupHasAudio (g);
+            const bool silent = first.mute || (anySolo && ! first.solo);
+            Rectangle<int> card (cx, cy, cw, ch);
+            c.card (card, isMine ? greenTint : surface, isMine ? green : line);
+            c.fill (juce::Rectangle<float> ((float) cx + 16.0f, (float) cy + 20.0f, 12.0f, 12.0f), g.colour.withAlpha (silent ? 0.35f : 1.0f), 6.0f);
+            c.text (g.name, { cx + 36, cy + 10, cw - 150, 30 }, sans (17.0f, Weight::Bold), silent ? muted : ink);
+            if (isMine) c.badge (cx + cw - 16 - Canvas::badgeWidth ("Your part"), cy + 25, Tone::Ok, "Your part");
+            c.text (has ? String (juce::roundToInt (first.gain * 100.0f)) + "%" : String ("No audio yet"), { cx + 16, cy + 42, cw - 32, 20 }, sans (13.5f), has ? muted : faint);
+
+            // Volume: click the bar, or step it.
+            Rectangle<int> bar (cx + 54, cy + 72, cw - 108, 10);
+            c.progress (bar.toFloat(), juce::jlimit (0.0f, 1.0f, first.gain), g.colour.withAlpha (silent ? 0.35f : 0.9f));
+            const auto keys = g.keys;
+            auto setGain = [this, keys] (float v)
+            {
+                for (auto& k : keys) lanes[k].gain = juce::jlimit (0.0f, 1.0f, v);
+                applyMix();
+                saveMix();
+                refresh();
+            };
+            c.hit (bar.expanded (0, 10), g.name + " volume", [this, bar, setGain] { setGain ((float) (getMouseXYRelative().x - bar.getX()) / (float) bar.getWidth()); }, false, 6.0f);
+            c.button ({ cx + 12, cy + 60, 34, 34 }, "-", BtnStyle::Chip, [setGain, v = first.gain] { setGain (v - 0.1f); }, Icon::None, true, g.name + " quieter");
+            c.button ({ cx + cw - 46, cy + 60, 34, 34 }, "+", BtnStyle::Chip, [setGain, v = first.gain] { setGain (v + 0.1f); }, Icon::None, true, g.name + " louder");
+
+            const int half = (cw - 36) / 2;
+            c.button ({ cx + 12, cy + 100, half, 34 }, first.mute ? "Muted" : "Mute", first.mute ? BtnStyle::ChipOn : BtnStyle::Chip, [this, keys]
+            {
+                const bool m = ! lanes[keys[0]].mute;
+                for (auto& k : keys) lanes[k].mute = m;
+                focusMode = -1;
+                applyMix(); saveMix(); refresh();
+            }, Icon::None, true, (first.mute ? "Unmute " : "Mute ") + g.name);
+            c.button ({ cx + 24 + half, cy + 100, half, 34 }, first.solo ? "Solo on" : "Solo", first.solo ? BtnStyle::ChipOn : BtnStyle::Chip, [this, keys]
+            {
+                const bool so = ! lanes[keys[0]].solo;
+                for (auto& k : keys) lanes[k].solo = so;
+                applyMix(); refresh();
+            }, Icon::None, true, (first.solo ? "Unsolo " : "Solo ") + g.name);
+
+            // The generated notes for this voice, as a piano guide.
+            if (! harm.empty() && g.part.isNotEmpty())
+            {
+                const bool on = guideOn (g.part);
+                const auto part = g.part;
+                c.button ({ cx + 12, cy + 140, cw - 24, 26 }, on ? "Piano guide: on" : "Piano guide: off", on ? BtnStyle::ChipOn : BtnStyle::Chip, [this, part]
+                {
+                    auto& l = lanes["harm_" + part];
+                    l.mute = ! l.mute;
+                    applyMix(); saveMix(); refresh();
+                }, Icon::None, true, "Piano guide for " + g.name);
+            }
+        }
+        y += ((groups.size() + cols - 1) / cols) * (ch + gap) + 8;
+
+        // The rehearsal sheet, to read while singing.
+        const auto* song = ctx.cloud.song (songId);
+        if (song != nullptr && ! song->choirNotes.rows.isEmpty() && y < bottom - 60)
+        {
+            eyebrow (c, "Choir notes", x0, y, 200);
+            y += 24;
+            int i = 0;
+            for (auto& r : song->choirNotes.rows)
+            {
+                if (y > bottom - 30) break;
+                const String times = String (r.times) + (r.half ? String::fromUTF8 ("\xc2\xbd") : String()) + String::fromUTF8 ("\xc3\x97");
+                c.text (String (++i), { x0, y, 24, 26 }, sans (14.0f, Weight::Bold), amberText);
+                c.text (r.sec, { x0 + 28, y, 150, 26 }, sans (15.0f, Weight::Semibold), ink);
+                c.text (times, { x0 + 180, y, 50, 26 }, sans (14.5f, Weight::Semibold), amberText);
+                c.text (r.parts, { x0 + 232, y, 150, 26 }, sans (14.5f), inkSoft);
+                c.text (r.notes, { x0 + 390, y, w - 390, 26 }, sans (14.5f), muted);
+                y += 28;
+            }
+        }
     }
 
     // ---- Note editor ----------------------------------------------------------------------------
@@ -1962,10 +2184,11 @@ private:
     String splitWhat;
     harmony::Result harm;
     juce::Array<cloud::Clip> harmClips;
-    bool harmonising = false, editing = false, notesDirty = false;
+    bool harmonising = false, editing = false, notesDirty = false, choirView = false;
     String harmonyWhat;
     PianoRoll roll;
     juce::uint32 renderAfterEdit = 0;
+    int focusMode = 0;
     juce::Slider volSlider, bassSlider, midSlider, trebleSlider;
     bool mixerOpen = false, syncing = false, autoSplit = false, openNotes = false;
     String selected { "song" }, sliderFor;

@@ -13,7 +13,8 @@ namespace
         if (r == Route::PersonProfile) return Route::People;
         if (r == Route::SongDetail)    return Route::Songs;
         if (r == Route::Setlist)       return Route::Setlists;
-        if (r == Route::CloudSong || r == Route::ChoirNotes) return Route::TeamSongs;
+        if (r == Route::CloudSong) return Route::TeamSongs;
+        if (r == Route::ChoirNotes) return Route::ChoirNotesList;
         return r;
     }
 
@@ -74,6 +75,7 @@ void Sidebar::render (Canvas& c)
         }
         item (Route::Setlists, Icon::Plans, "Setlists");
         item (Route::TeamSongs, Icon::Music, "Songs");
+        item (Route::ChoirNotesList, Icon::File, "Choir notes");
         {
             const int pend = cloud.isMD() ? cloud.pendingCount() : 0;
             const int rowY = y;

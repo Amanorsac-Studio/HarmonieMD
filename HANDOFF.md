@@ -68,6 +68,15 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 - Not on the desktop yet: service order editing, song leaders (`song_assignments`), explorer ratings, profile photo, billing.
 - DB to run: `supabase/apply-to-live-3.sql` (010 + 011).
 
+## Choir view / MD view and choir notes on desktop (2026-11-16)
+- Studio has two views. **Choir view** (the only view for members; MDs/AMDs switch with a button): song timeline, "You sing <part>"
+  with Everything / Only my part / Without my part, a card per part (volume, mute, solo, piano guide for generated notes), and the
+  song's choir notes to read. **MD view**: lanes, recording, mixer, Split stems, Harmony, note editor.
+- **Choir notes** now has its own sidebar entry (list of sheets), a link from the Studio footer, and **Phone images**
+  (1080x1920 PNGs, `UI/ChoirSheetImage`, same layout as the web). No PDF on desktop.
+- The web choir notes panel (and every other web change on this branch) is NOT on the live site: nothing has been merged to
+  `main` or deployed.
+
 ## Harmony (desktop, 2026-11-16)
 Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. Studio > Harmony (MD/AMD).
 
