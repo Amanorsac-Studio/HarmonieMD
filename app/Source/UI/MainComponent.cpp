@@ -13,6 +13,7 @@ namespace
         if (r == Route::PersonProfile) return Route::People;
         if (r == Route::SongDetail)    return Route::Songs;
         if (r == Route::Setlist)       return Route::Setlists;
+        if (r == Route::CloudSong || r == Route::ChoirNotes) return Route::TeamSongs;
         return r;
     }
 
@@ -73,6 +74,17 @@ void Sidebar::render (Canvas& c)
         }
         item (Route::Setlists, Icon::Plans, "Setlists");
         item (Route::TeamSongs, Icon::Music, "Songs");
+        {
+            const int pend = cloud.isMD() ? cloud.pendingCount() : 0;
+            const int rowY = y;
+            item (Route::TeamPage, Icon::Teams, "Team");
+            if (pend > 0 && c.painting())
+            {
+                c.fill (juce::Rectangle<float> ((float) w - 52.0f, (float) rowY + 11.0f, 22.0f, 20.0f), juce::Colour (0xFFE7C27A), 10.0f);
+                c.text (juce::String (pend), { w - 52, rowY + 11, 22, 20 }, sans (12.0f, Weight::Bold), amberText, juce::Justification::centred);
+            }
+        }
+        item (Route::Notices, Icon::Message, "Notices");
         y += 10;
     }
     item (Route::Explore, Icon::Search, "Explore");

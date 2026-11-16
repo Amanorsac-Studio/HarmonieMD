@@ -22,6 +22,10 @@ public:
             { "08-explore", { Route::Explore, {} }, dw, dh, "demo" },
             { "09-audio-settings", { Route::Settings, {}, 2 }, dw, dh, "demo" },
             { "11-studio-mixer", { Route::CloudStudio, "s1|l1|mixer" }, dw, dh, "demo" },
+            { "12-team", { Route::TeamPage, {} }, dw, dh, "demo" },
+            { "13-notices", { Route::Notices, {} }, dw, dh, "demo" },
+            { "14-song", { Route::CloudSong, "s1" }, dw, 1500, "demo" },
+            { "15-choir-notes", { Route::ChoirNotes, "s1" }, dw, dh, "demo" },
             { "10-sign-in-small", { Route::SignIn, {} }, 820, 760, "demo" },
         };
         startTimer (50);

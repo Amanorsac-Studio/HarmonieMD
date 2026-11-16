@@ -4,6 +4,7 @@ import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, 
 import Timeline from './Timeline'
 import FaderCard from './FaderCard'
 import ChartPanel from './ChartPanel'
+import ChoirNotesPanel from './ChoirNotesPanel'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconChevronRight,
   IconCheck, IconMusic, IconRefresh, IconSliders,
@@ -185,6 +186,7 @@ export default function ChoirView() {
       )}
 
       <ChartPanel song={song} isMD={isMD} />
+      <ChoirNotesPanel song={song} isMD={isMD} />
 
       <div className="reverb-bar" style={{ marginBottom: 16 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconSliders size={12} /> Vocal Reverb</label>

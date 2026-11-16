@@ -1,3 +1,4 @@
+import ChoirNotesPanel from './ChoirNotesPanel'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, setReverbLive, setPitchLive, ensureSongLoaded, refreshSongFromCloud, resetAudioEngine, saveSongToCloud, doSeek } from '../audio/engine'
@@ -171,6 +172,8 @@ export default function MDMode() {
       <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 14 }}>
         ARM a track before recording, then press Record in the Multi-Track Editor. A new take replaces any take in the same time range — non-overlapping takes elsewhere on the track are kept. Double-click a track to open the editor.
       </div>
+
+      {song && <ChoirNotesPanel song={song} isMD={isMD} />}
 
       <div className="reverb-bar">
         <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconSliders size={12} /> Vocal Reverb</label>

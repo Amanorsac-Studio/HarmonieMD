@@ -52,6 +52,22 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
   sit ~25 ms later on desktop than on web.
 - MP3 decoding is now enabled (`JUCE_USE_MP3AUDIOFORMAT=1`); before this the desktop could not play web-uploaded MP3 parts.
 
+## Team, scheduling, songs and choir notes (desktop, added 2026-11-16)
+- Desktop nav: Setlists, Songs, Team (pending-approval badge), Notices, Explore, Audio settings.
+- **Team**: join code, approve/decline, Asst. MD toggle, remove, plan member count, "Away today" tags, my availability (add/remove dates).
+- **Scheduling** (on a setlist): MD adds/removes people (members marked away on the service date are flagged), adds/removes songs
+  (from the library or a new one), edits details/notes, deletes the setlist. Members still confirm or decline.
+- **Songs**: New song, details page (edit title/key/BPM/time, upload or replace an audio file per lane, edit the chord chart,
+  add to a setlist, share on Explore, delete) and a **Split stems** button.
+- **Notices**: post (normal/important) and delete; everyone reads.
+- **Choir notes** (both apps): per-song rehearsal sheet in `song_library.choir_notes` (migration 010). Web: edit, copy, phone
+  images, print/PDF, tap tempo (`web/src/components/ChoirNotesPanel.jsx`, `web/src/lib/choirNotes.js`). Desktop: edit + copy text
+  (no phone images or PDF yet).
+- **Security fix** (migration 011): before it, any member could set their own role to `md` or approve themselves, because the
+  "members can update own row" policy (001) can't limit columns. Triggers now allow only the MD to change role/status/team.
+- Not on the desktop yet: service order editing, song leaders (`song_assignments`), explorer ratings, profile photo, billing.
+- DB to run: `supabase/apply-to-live-3.sql` (010 + 011).
+
 ## Volume and EQ (desktop)
 - Studio `Mixer` panel: click a lane name, then Volume plus Bass (250 Hz shelf), Mid (1 kHz bell, Q 0.9), Treble (4 kHz shelf),
   +-12 dB, same bands as the web mixer. Per-lane biquads run in `AudioEngine::renderTracks` (`Audio/Eq.h`).

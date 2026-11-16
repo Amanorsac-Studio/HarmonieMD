@@ -78,6 +78,40 @@ struct CloudTests : juce::UnitTest
         expectEquals ((int) p.size(), 1500);
         expectWithinAbsoluteError (p[3], 0.9f, 0.0001f);
 
+        beginTest ("choir notes: same JSON and same copied text as the web app");
+        {
+            auto raw = juce::JSON::parse (R"({"id":"s","title":"Thank You Lord","song_key":"G","bpm":72,"time_sig":"4/4",
+                "choir_notes":{"lead":"Abena","artist":"Grace Chapel","rows":[
+                  {"sec":"Intro","times":1,"half":false,"parts":"Band only","notes":"Keys pad, no drums"},
+                  {"sec":"Tag","times":2,"half":true,"parts":"All","notes":""}]}})");
+            auto song = parseSong (raw);
+            expectEquals (song.choirNotes.rows.size(), 2);
+            expect (song.choirNotes.rows[1].half);
+            expectEquals (song.choirNotes.lead, juce::String ("Abena"));
+            // Byte-for-byte what web/src/lib/choirNotes.js sheetText() produces for the same song.
+            const auto expected = juce::String::fromUTF8 ("THANK YOU LORD\nKey G \xc2\xb7 72 bpm \xc2\xb7 4/4 \xc2\xb7 Lead: Abena \xc2\xb7 Grace Chapel\n\n"
+                                                         "1. Intro  \xc3\x97" "1  [Band only]  \xe2\x80\x94 Keys pad, no drums\n"
+                                                         "2. Tag  \xc3\x97" "2\xc2\xbd  [All]\n\namanorsac.studio/choir-notes");
+            expectEquals (choirSheetText (song), expected);
+            // Round trip, and rows are clamped to what the sheet allows.
+            auto again = parseChoirNotes (choirNotesToVar (song.choirNotes));
+            expectEquals (again.rows.size(), 2);
+            expectEquals (again.rows[0].notes, juce::String ("Keys pad, no drums"));
+            auto odd = parseChoirNotes (juce::JSON::parse (R"({"rows":[{"sec":"Verse","times":99,"parts":"Lead"}]})"));
+            expectEquals (odd.rows[0].times, 8);
+            expect (parseChoirNotes (juce::var()).empty(), "no sheet yet");
+        }
+
+        beginTest ("availability and notices");
+        {
+            auto a = parseAway (juce::JSON::parse (R"({"id":"a","member_id":"m","from_date":"2026-12-24","to_date":"2026-12-26","note":"Trip"})"));
+            expect (a.covers ("2026-12-24") && a.covers ("2026-12-25") && a.covers ("2026-12-26"));
+            expect (! a.covers ("2026-12-23") && ! a.covers ("2026-12-27"));
+            auto n = parseNotice (juce::JSON::parse (R"({"id":"n","title":"T","body":"B","priority":"important","created_at":"2026-11-12T18:00:00Z","team_members":{"name":"Ama"}})"));
+            expectEquals (n.createdBy, juce::String ("Ama"));
+            expectEquals (n.priority, juce::String ("important"));
+        }
+
         if (juce::SystemStats::getEnvironmentVariable ("HMD_LIVE", {}) == "1")
         {
             beginTest ("live: guests see public songs and their audio");

@@ -323,6 +323,7 @@ void CloudStore::setPublished (const String& setlistId, bool published, Done don
 
 void CloudStore::loadSetlistDetail (const String& setlistId, Done done)
 {
+    if (demo) { sendChangeMessage(); if (done) done ({}); return; }
     run<std::pair<Response, Response>> ([this, setlistId]
     {
         return std::make_pair (client.select ("setlist_items?select=*&setlist_id=" + eq (setlistId) + "&order=position"),
@@ -401,6 +402,306 @@ void CloudStore::markPracticed (const String& setlistId, const String& songId, D
                         if (x.songId == songId) ++x.practiced;
         sendChangeMessage();
         if (done) done (r.ok() ? String() : r.message());
+    });
+}
+
+
+// ---------------------------------------------------------------------------
+// Writes (MD tools, scheduling, notices)
+// ---------------------------------------------------------------------------
+String CloudStore::friendly (const Response& r)
+{
+    const auto m = r.message();
+    if (m.contains ("MEMBER_LIMIT_REACHED")) return "Your plan's member limit is reached. Upgrade the plan in the web app to approve more people.";
+    if (m.containsIgnoreCase ("row-level security") || r.status == 403) return "You don't have permission to do that.";
+    if (m.contains ("choir_notes")) return "Choir notes need a database update: run supabase/apply-to-live-3.sql in the Supabase SQL editor.";
+    return m;
+}
+
+void CloudStore::mutate (std::function<Response()> work, Done done)
+{
+    run<Response> (std::move (work), [this, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        reload (done);
+    });
+}
+
+int CloudStore::pendingCount() const
+{
+    int n = 0;
+    for (auto& m : memberList) if (m.status == "pending") ++n;
+    return n;
+}
+
+void CloudStore::approveMember (const String& id, Done done)
+{
+    mutate ([this, id] { return client.update ("team_members?id=" + eq (id), obj ({ { "status", "approved" } })); }, done);
+}
+
+void CloudStore::setAsstMd (const String& id, bool on, Done done)
+{
+    mutate ([this, id, on] { return client.update ("team_members?id=" + eq (id), obj ({ { "role", on ? "amd" : "choir" } })); }, done);
+}
+
+void CloudStore::removeMember (const String& id, Done done)
+{
+    mutate ([this, id] { return client.remove ("team_members?id=" + eq (id)); }, done);
+}
+
+void CloudStore::createSong (const String& title, const String& key, double bpm, const String& timeSig,
+                             std::function<void (String, String)> done)
+{
+    auto row = obj ({ { "title", title }, { "song_key", key }, { "bpm", bpm }, { "time_sig", timeSig },
+                      { "team_id", teamInfo.id }, { "created_by_name", meInfo.name } });
+    run<Response> ([this, row] { return client.insert ("song_library", row); }, [this, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r), {}); return; }
+        const auto id = rows (r).isEmpty() ? String() : rows (r)[0]["id"].toString();
+        reload ([done, id] (String e) { if (done) done (e, id); });
+    });
+}
+
+void CloudStore::updateSong (const String& songId, const String& title, const String& key, double bpm, const String& timeSig, Done done)
+{
+    auto row = obj ({ { "title", title }, { "song_key", key }, { "bpm", bpm }, { "time_sig", timeSig } });
+    mutate ([this, songId, row] { return client.update ("song_library?id=" + eq (songId), row); }, done);
+}
+
+void CloudStore::deleteSong (const String& songId, Done done)
+{
+    mutate ([this, songId] { return client.remove ("song_library?id=" + eq (songId)); }, [this, songId, done] (String e)
+    {
+        if (e.isEmpty() && songIsMine (songId)) e = "The song wasn't deleted. Only the music director can delete songs.";
+        clipsBySong.erase (songId);
+        if (done) done (e);
+    });
+}
+
+void CloudStore::setSongPublic (const String& songId, bool isPublic, Done done)
+{
+    mutate ([this, songId, isPublic] { return client.update ("song_library?id=" + eq (songId), obj ({ { "is_public", isPublic } })); }, done);
+}
+
+void CloudStore::addSongToSetlist (const String& setlistId, const String& songId, Done done)
+{
+    int position = 1;
+    if (auto* s = setlist (setlistId)) position = s->songs.size() + 1;
+    auto row = obj ({ { "setlist_id", setlistId }, { "song_library_id", songId }, { "position", position }, { "team_id", teamInfo.id } });
+    mutate ([this, row] { return client.upsert ("setlist_songs", row, "setlist_id,song_library_id"); }, done);
+}
+
+void CloudStore::removeSongFromSetlist (const String& setlistSongId, Done done)
+{
+    mutate ([this, setlistSongId] { return client.remove ("setlist_songs?id=" + eq (setlistSongId)); }, done);
+}
+
+void CloudStore::updateChart (const String& songId, const String& chart, const String& timeSig, const String& sequence,
+                              const String& arrangementNotes, Done done)
+{
+    auto row = obj ({ { "chart", chart }, { "time_sig", timeSig }, { "sequence", sequence }, { "arrangement_notes", arrangementNotes } });
+    mutate ([this, songId, row] { return client.update ("song_library?id=" + eq (songId), row); }, done);
+}
+
+void CloudStore::updateSetlist (const String& id, const String& title, const String& serviceDate, const String& times,
+                                const String& callTime, const String& location, const String& description, const String& notes, Done done)
+{
+    juce::Array<juce::var> t;
+    for (auto& x : juce::StringArray::fromTokens (times, ",; ", {}))
+        if (x.trim().isNotEmpty()) t.add (x.trim());
+    auto row = obj ({ { "title", title }, { "service_date", serviceDate.isEmpty() ? juce::var() : juce::var (serviceDate) },
+                      { "service_times", t }, { "call_time", callTime }, { "location", location },
+                      { "description", description }, { "md_notes", notes } });
+    mutate ([this, id, row] { return client.update ("setlists?id=" + eq (id), row); }, done);
+}
+
+void CloudStore::deleteSetlist (const String& id, Done done)
+{
+    mutate ([this, id] { return client.remove ("setlists?id=" + eq (id)); }, [this, id, done] (String e)
+    {
+        if (e.isEmpty() && setlist (id) != nullptr) e = "The setlist wasn't deleted. Only the music director can delete setlists.";
+        if (done) done (e);
+    });
+}
+
+void CloudStore::saveChoirNotes (const String& songId, const ChoirNotes& notes, Done done)
+{
+    for (auto& s : libraryList) if (s.id == songId) s.choirNotes = notes;
+    sendChangeMessage();
+    auto row = obj ({ { "choir_notes", choirNotesToVar (notes) } });
+    run<Response> ([this, songId, row] { return client.update ("song_library?id=" + eq (songId), row); }, [done] (Response r)
+    {
+        if (done) done (r.ok() ? String() : friendly (r));
+    });
+}
+
+void CloudStore::uploadTrack (const String& songId, const String& trackKey, const juce::File& audio,
+                              const std::function<void (float)>& progress, Done done)
+{
+    struct Result { String error; };
+    const auto teamId = teamInfo.id;
+    auto report = [progress] (float f)
+    {
+        if (! progress) return;
+        juce::MessageManager::callAsync ([progress, f] { progress (f); });
+    };
+    run<Result> ([this, songId, trackKey, audio, teamId, report]
+    {
+        Result res;
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (audio));
+        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0)
+        {
+            res.error = "That file isn't audio this app can read (try MP3, WAV, FLAC or AIFF).";
+            return res;
+        }
+        report (0.1f);
+        const int n = (int) juce::jmin<juce::int64> (reader->lengthInSamples, 1 << 28);
+        juce::AudioBuffer<float> buf (1, n);
+        reader->read (&buf, 0, n, 0, true, false);
+        Clip c;
+        c.songId = songId;
+        c.trackKey = trackKey;
+        c.duration = (double) reader->lengthInSamples / reader->sampleRate;
+        const auto peaks = webPeaks (buf.getReadPointer (0), n);
+
+        juce::MemoryBlock data;
+        if (! audio.loadFileAsData (data)) { res.error = "Couldn't read the file."; return res; }
+        report (0.25f);
+
+        // What is on this lane now; removed once the new one is safely saved.
+        auto old = client.select ("audio_clips?select=id,file_path&song_id=" + eq (songId) + "&track_key=" + eq (trackKey));
+
+        const auto ext = audio.getFileExtension().toLowerCase();
+        c.filePath = songId + "/" + trackKey + "-" + String (juce::Time::currentTimeMillis()) + (ext.isEmpty() ? String (".wav") : ext);
+        const String type = ext == ".mp3" ? "audio/mpeg" : ext == ".flac" ? "audio/flac" : ext == ".wav" ? "audio/wav" : (ext == ".aif" || ext == ".aiff") ? "audio/aiff" : "application/octet-stream";
+        auto up = client.upload ("audio-tracks", c.filePath, data, type);
+        if (! up.ok()) { res.error = "Upload failed: " + friendly (up); return res; }
+        report (0.8f);
+
+        auto ins = client.insert ("audio_clips", clipRow (c, teamId, peaks, true));
+        if (! ins.ok() && missingTakeColumns (ins))
+            ins = client.insert ("audio_clips", clipRow (c, teamId, peaks, false));
+        if (! ins.ok())
+        {
+            client.removeObject ("audio-tracks", c.filePath);
+            res.error = "Saving the track failed: " + friendly (ins);
+            return res;
+        }
+        const auto newId = rows (ins).isEmpty() ? String() : rows (ins)[0]["id"].toString();
+        for (auto& o : rows (old))
+            if (o["id"].toString() != newId)
+            {
+                client.remove ("audio_clips?id=" + eq (o["id"].toString()));
+                client.removeObject ("audio-tracks", o["file_path"].toString());
+            }
+        report (1.0f);
+        return res;
+    }, [this, songId, done] (Result res)
+    {
+        if (res.error.isNotEmpty()) { if (done) done (res.error); return; }
+        for (auto& s : libraryList) if (s.id == songId) s.hasAudio = true;
+        clipsBySong.erase (songId);
+        loadClips (songId, done);
+    });
+}
+
+void CloudStore::invite (const String& setlistId, const String& memberId, Done done)
+{
+    auto row = obj ({ { "setlist_id", setlistId }, { "member_id", memberId }, { "status", "invited" }, { "team_id", teamInfo.id } });
+    run<Response> ([this, row] { return client.upsert ("setlist_attendance", row, "setlist_id,member_id"); }, [this, setlistId, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadSetlistDetail (setlistId, done);
+    });
+}
+
+void CloudStore::removeFromSetlist (const String& setlistId, const String& attendanceId, Done done)
+{
+    run<Response> ([this, attendanceId] { return client.remove ("setlist_attendance?id=" + eq (attendanceId)); }, [this, setlistId, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadSetlistDetail (setlistId, done);
+    });
+}
+
+void CloudStore::loadAvailability (Done done)
+{
+    if (demo) { sendChangeMessage(); if (done) done ({}); return; }
+    run<Response> ([this] { return client.select ("member_availability?select=*&team_id=" + eq (teamInfo.id) + "&order=from_date"); }, [this, done] (Response r)
+    {
+        if (r.ok())
+        {
+            awayList.clear();
+            for (auto& v : rows (r)) awayList.add (parseAway (v));
+            sendChangeMessage();
+        }
+        if (done) done (r.ok() ? String() : friendly (r));
+    });
+}
+
+bool CloudStore::isAway (const String& memberId, const String& day) const
+{
+    if (day.length() < 10) return false;
+    for (auto& a : awayList)
+        if (a.memberId == memberId && a.covers (day.substring (0, 10))) return true;
+    return false;
+}
+
+void CloudStore::addAway (const String& from, const String& to, const String& note, Done done)
+{
+    auto row = obj ({ { "team_id", teamInfo.id }, { "member_id", meInfo.id }, { "from_date", from }, { "to_date", to.isEmpty() ? from : to },
+                      { "note", note.isEmpty() ? juce::var() : juce::var (note) } });
+    run<Response> ([this, row] { return client.insert ("member_availability", row); }, [this, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadAvailability (done);
+    });
+}
+
+void CloudStore::removeAway (const String& id, Done done)
+{
+    run<Response> ([this, id] { return client.remove ("member_availability?id=" + eq (id)); }, [this, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadAvailability (done);
+    });
+}
+
+void CloudStore::loadNotices (Done done)
+{
+    if (demo) { sendChangeMessage(); if (done) done ({}); return; }
+    run<Response> ([this] { return client.select ("announcements?select=*,team_members(name)&team_id=" + eq (teamInfo.id) + "&order=created_at.desc"); },
+                   [this, done] (Response r)
+    {
+        if (r.ok())
+        {
+            noticeList.clear();
+            for (auto& v : rows (r)) noticeList.add (parseNotice (v));
+            sendChangeMessage();
+        }
+        if (done) done (r.ok() ? String() : friendly (r));
+    });
+}
+
+void CloudStore::postNotice (const String& title, const String& body, const String& priority, Done done)
+{
+    auto row = obj ({ { "title", title }, { "body", body }, { "priority", priority.isEmpty() ? String ("normal") : priority },
+                      { "team_id", teamInfo.id }, { "created_by", meInfo.id } });
+    run<Response> ([this, row] { return client.insert ("announcements", row); }, [this, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadNotices (done);
+    });
+}
+
+void CloudStore::deleteNotice (const String& id, Done done)
+{
+    run<Response> ([this, id] { return client.remove ("announcements?id=" + eq (id)); }, [this, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadNotices (done);
     });
 }
 
@@ -699,6 +1000,26 @@ void CloudStore::loadDemo()
     att.add ({ "a3", "m4", "invited" });
     att.add ({ "a4", "m5", "declined" });
     att.add ({ "a5", "m6", "confirmed" });
+
+    memberList.add (parseMember (obj ({ { "id", "m7" }, { "name", "Naa Adjei" }, { "part", "soprano" }, { "role", "choir" }, { "status", "pending" } })));
+    memberList.getReference (4).role = "amd";
+    awayList.clear();
+    awayList.add ({ "w1", "m4", "2026-11-14", "2026-11-16", "Family trip" });
+    awayList.add ({ "w2", "m1", "2026-12-24", "2026-12-26", "Christmas travel" });
+    noticeList.clear();
+    noticeList.add ({ "n1", "Rehearsal moved to 6:30", "Thursday rehearsal starts at 6:30 this week because of the youth event. Please bring your choir notes.", "important", "2026-11-12T18:00:00Z", "Ama Mensah" });
+    noticeList.add ({ "n2", "New song: Thank You Lord", "It's in the library with all four parts. Learn your part before Sunday.", "normal", "2026-11-09T10:00:00Z", "Ama Mensah" });
+    {
+        auto& n = libraryList.getReference (0).choirNotes;
+        n.lead = "Abena"; n.artist = "Grace Chapel";
+        auto row = [] (const char* sec, int t, bool h, const char* parts, const char* note)
+        { ChoirRow r; r.sec = sec; r.times = t; r.half = h; r.parts = parts; r.notes = String::fromUTF8 (note); return r; };
+        n.rows.add (row ("Intro", 1, false, "Band only", "Keys pad, no drums"));
+        n.rows.add (row ("Verse", 2, false, "Lead", "Soft \xc2\xb7 breathe after line 2"));
+        n.rows.add (row ("Chorus", 2, false, "All", "Build \xc2\xb7 sopranos on the high line second time"));
+        n.rows.add (row ("Bridge", 4, false, "Call & response", "Lead ad-lib \xc2\xb7 band out on the 3rd"));
+        n.rows.add (row ("Tag", 2, true, "All", "Hold last note"));
+    }
 
     publicList.clear();
     for (auto s : libraryList) { s.isPublic = true; s.hasAudio = true; s.teamName = teamInfo.name; s.avgRating = 4.6; s.ratingCount = 5; publicList.add (s); }

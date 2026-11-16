@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
+import { normaliseNotes } from '../lib/choirNotes'
 
 function genJoinCode(name) {
   const prefix = name.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || 'TEAM'
@@ -291,6 +292,7 @@ export const useStore = create((set, get) => ({
           title: ss.song_library?.title || '', key: ss.song_library?.song_key || '?', bpm: ss.song_library?.bpm || 0,
           chart: ss.song_library?.chart || '', timeSig: ss.song_library?.time_sig || '4/4',
           sequence: ss.song_library?.sequence || '', arrangementNotes: ss.song_library?.arrangement_notes || '',
+          choirNotes: normaliseNotes(ss.song_library?.choir_notes),
           practiced: ss.practiced_count || 0,
         }))
       }))
@@ -300,6 +302,7 @@ export const useStore = create((set, get) => ({
       const mappedLibrary = (library || []).map(s => ({
         id: s.id, title: s.title, key: s.song_key, bpm: s.bpm, isPublic: !!s.is_public,
         chart: s.chart || '', timeSig: s.time_sig || '4/4', sequence: s.sequence || '', arrangementNotes: s.arrangement_notes || '',
+        choirNotes: normaliseNotes(s.choir_notes),
         category: s.category || null, coverImageUrl: s.cover_image_url || null,
         hasAudio: songsWithAudio.has(s.id),
         previewPeaks: previewBySong[s.id]?.peaks || null,
@@ -402,6 +405,24 @@ export const useStore = create((set, get) => ({
     const { error } = await supabase.from('song_library').update(payload).eq('id', songId)
     if (get()._worshipError(error)) return false
     await get().loadDB()
+    return true
+  },
+
+  // Choir notes (migration 010): the rehearsal sheet kept with the song. MD only.
+  choirNotesSchemaMissing: false,
+  updateChoirNotes: async (songId, notes) => {
+    const { error } = await supabase.from('song_library').update({ choir_notes: normaliseNotes(notes) }).eq('id', songId)
+    if (error) {
+      if (/choir_notes|schema cache/i.test(error.message || '')) set({ choirNotesSchemaMissing: true })
+      else console.error('updateChoirNotes failed:', error)
+      return false
+    }
+    // Reflect it straight away so the sheet doesn't flicker, then refresh from the server.
+    set(st => ({ db: {
+      ...st.db,
+      library: st.db.library.map(x => x.id === songId ? { ...x, choirNotes: normaliseNotes(notes) } : x),
+      setlists: st.db.setlists.map(sl => ({ ...sl, songs: sl.songs.map(x => x.id === songId ? { ...x, choirNotes: normaliseNotes(notes) } : x) })),
+    } }))
     return true
   },
 

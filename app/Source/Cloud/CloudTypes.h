@@ -25,12 +25,24 @@ struct Member
     juce::String roleLabel() const;
 };
 
+/** One line of a choir notes sheet: which section, how many times, who sings, and a note. */
+struct ChoirRow { juce::String sec, parts, notes; int times = 1; bool half = false; };
+
+/** A song's rehearsal sheet (song_library.choir_notes). Key, tempo, time and title are the song's own. */
+struct ChoirNotes
+{
+    juce::String lead, artist;
+    juce::Array<ChoirRow> rows;
+    bool empty() const { return rows.isEmpty() && lead.isEmpty() && artist.isEmpty(); }
+};
+
 struct Song
 {
     juce::String id, title, key, timeSig { "4/4" }, chart, sequence, arrangementNotes, category, teamName, createdBy;
     double bpm = 0;
     bool isPublic = false, hasAudio = false;
     double avgRating = 0; int ratingCount = 0;
+    ChoirNotes choirNotes;
 };
 
 struct SetlistSong { juce::String songId, setlistSongId; int practiced = 0; };
@@ -54,6 +66,15 @@ struct ServiceItem
 
 struct Attendance { juce::String id, memberId, status; };
 
+/** A member's "I can't serve" dates (yyyy-mm-dd, inclusive). */
+struct Away
+{
+    juce::String id, memberId, from, to, note;
+    bool covers (const juce::String& day) const { return day >= from && day <= to; }
+};
+
+struct Notice { juce::String id, title, body, priority, createdAt, createdBy; };
+
 struct Clip
 {
     juce::String id, songId, trackKey, filePath;
@@ -71,6 +92,12 @@ Member parseMember (const juce::var&);
 Song parseSong (const juce::var&);
 Setlist parseSetlist (const juce::var&);
 ServiceItem parseItem (const juce::var&);
+Away parseAway (const juce::var&);
+Notice parseNotice (const juce::var&);
+ChoirNotes parseChoirNotes (const juce::var&);
+juce::var choirNotesToVar (const ChoirNotes&);
+/** The plain-text sheet, same layout as the web app's Copy button. */
+juce::String choirSheetText (const Song&);
 Attendance parseAttendance (const juce::var&);
 Clip parseClip (const juce::var&);
 

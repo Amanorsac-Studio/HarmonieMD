@@ -13,7 +13,9 @@ Every file is safe to re-run.
 | 007_clip_edit_state | Saves clip gain, fades, mute and lock (the editor already wrote these; the columns were missing) |
 | 008_worship_team | Service order, service date/times/call time, song charts, member availability |
 | 009_guest_listen | Lets signed-out visitors play public songs (the old check could never see the song) |
+| 010_choir_notes | Adds `song_library.choir_notes` (jsonb): the per-song rehearsal sheet (sections, repeats, parts, notes) |
+| 011_member_guard | Security: only the music director can change a member's role, approval or team (before this any member could make themselves MD) |
 
-The live project had 000–004. `apply-to-live.sql` added 007 + 008; `apply-to-live-2.sql` adds 005, 006 and 009.
+The live project had 000–004. `apply-to-live.sql` added 007 + 008; `apply-to-live-2.sql` adds 005, 006 and 009. `apply-to-live-3.sql` adds 010 (choir notes) and 011 (member guard).
 
 `functions/` holds the Stripe edge functions; see `BILLING-SETUP.md`.

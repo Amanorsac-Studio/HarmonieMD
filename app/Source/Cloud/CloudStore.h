@@ -53,6 +53,11 @@ public:
     void loadPublicSongs (Done = {});
     void createSetlist (const juce::String& title, const juce::String& isoDate, Done);
     void setPublished (const juce::String& setlistId, bool published, Done = {});
+    /** MD: title, date, service times ("9:00, 11:00"), call time, location, description and notes for the team. */
+    void updateSetlist (const juce::String& setlistId, const juce::String& title, const juce::String& serviceDate,
+                        const juce::String& times, const juce::String& callTime, const juce::String& location,
+                        const juce::String& description, const juce::String& notes, Done);
+    void deleteSetlist (const juce::String& setlistId, Done);
 
     /** Service order and RSVPs for one setlist. */
     void loadSetlistDetail (const juce::String& setlistId, Done = {});
@@ -62,6 +67,45 @@ public:
     void respond (const juce::String& setlistId, const juce::String& status, Done = {});
     void markPracticed (const juce::String& setlistId, const juce::String& songId, Done = {});
     bool practiced (const juce::String& songId) const { return practicedSongs.contains (songId); }
+
+    // --- Team (MD) -------------------------------------------------------------------
+    int pendingCount() const;
+    void approveMember (const juce::String& memberId, Done);
+    void setAsstMd (const juce::String& memberId, bool on, Done);
+    void removeMember (const juce::String& memberId, Done);
+
+    // --- Songs (MD) ------------------------------------------------------------------
+    /** Creates a library song; `done` gets the error (or empty) and the new song's id. */
+    void createSong (const juce::String& title, const juce::String& key, double bpm, const juce::String& timeSig,
+                     std::function<void (juce::String error, juce::String newId)> done);
+    void updateSong (const juce::String& songId, const juce::String& title, const juce::String& key, double bpm,
+                     const juce::String& timeSig, Done);
+    void deleteSong (const juce::String& songId, Done);
+    void setSongPublic (const juce::String& songId, bool isPublic, Done);
+    void addSongToSetlist (const juce::String& setlistId, const juce::String& songId, Done);
+    void removeSongFromSetlist (const juce::String& setlistSongId, Done);
+    /** Uploads an audio file as the song's track for one lane (replacing what was there). */
+    void uploadTrack (const juce::String& songId, const juce::String& trackKey, const juce::File& audio,
+                      const std::function<void (float)>& progress, Done);
+    void updateChart (const juce::String& songId, const juce::String& chart, const juce::String& timeSig,
+                      const juce::String& sequence, const juce::String& arrangementNotes, Done);
+    void saveChoirNotes (const juce::String& songId, const ChoirNotes&, Done);
+
+    // --- Scheduling ----------------------------------------------------------------------
+    void invite (const juce::String& setlistId, const juce::String& memberId, Done);
+    void removeFromSetlist (const juce::String& setlistId, const juce::String& attendanceId, Done);
+    void loadAvailability (Done = {});
+    const juce::Array<Away>& availability() const { return awayList; }
+    /** True if the member has marked this date (yyyy-mm-dd) as away. */
+    bool isAway (const juce::String& memberId, const juce::String& day) const;
+    void addAway (const juce::String& from, const juce::String& to, const juce::String& note, Done);
+    void removeAway (const juce::String& id, Done);
+
+    // --- Notices ---------------------------------------------------------------------------
+    void loadNotices (Done = {});
+    const juce::Array<Notice>& notices() const { return noticeList; }
+    void postNotice (const juce::String& title, const juce::String& body, const juce::String& priority, Done);
+    void deleteNotice (const juce::String& id, Done);
 
     // --- Takes -----------------------------------------------------------------------
     void loadClips (const juce::String& songId, Done = {});
@@ -93,6 +137,9 @@ private:
     template <typename Result>
     void run (std::function<Result()> work, std::function<void (Result)> done);
 
+    /** Runs a write on the pool, then reloads the team's data so every screen is current. */
+    void mutate (std::function<Response()> work, Done);
+    static juce::String friendly (const Response&);
     void setState (State, const juce::String& error = {});
     void saveSession();
     void savePending();
@@ -123,6 +170,8 @@ private:
     std::set<juce::String> dirtyActive;                       // cloud clip ids whose active flag changed
     std::set<juce::String> dirtyMuted;                        // cloud clip ids to mute on the next save
     juce::StringArray practicedSongs;
+    juce::Array<Away> awayList;
+    juce::Array<Notice> noticeList;
     bool takesColumns = true;
     bool demo = false;
 };

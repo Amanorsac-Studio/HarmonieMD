@@ -41,4 +41,8 @@ std::unique_ptr<Page> makeTeamSongs (AppContext&);
 std::unique_ptr<Page> makeExplore (AppContext&);
 /** `id` is "songId" or "songId|setlistId". */
 std::unique_ptr<Page> makeCloudStudio (AppContext&, const juce::String& id);
+std::unique_ptr<Page> makeTeamPage (AppContext&);
+std::unique_ptr<Page> makeNotices (AppContext&);
+std::unique_ptr<Page> makeCloudSong (AppContext&, const juce::String& songId);
+std::unique_ptr<Page> makeChoirNotes (AppContext&, const juce::String& songId);
 } // namespace hmd

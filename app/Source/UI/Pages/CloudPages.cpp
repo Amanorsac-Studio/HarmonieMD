@@ -1,4 +1,5 @@
 #include "PageList.h"
+#include "CloudCommon.h"
 #include "../../Separation/Splitter.h"
 
 // The worship-team app: the same team, setlists, songs and takes as the web app.
@@ -8,82 +9,7 @@ namespace hmd
 using namespace ui;
 using cloud::CloudStore;
 
-namespace
-{
-    constexpr int maxW = 1040;
-
-    bool near (float a, float b) { return std::abs (a - b) < 0.001f; }
-
-    /** Column the page content sits in. */
-    Rectangle<int> column (Canvas& c)
-    {
-        const int w = juce::jmin (maxW, c.width() - 2 * pad);
-        return { (c.width() - w) / 2, 0, w, c.height() };
-    }
-
-    /** Messages for when the team can't be shown. Returns true if it drew one. */
-    bool teamStateMessage (Canvas& c, AppContext& ctx, int x, int y, int w)
-    {
-        auto& cloud = ctx.cloud;
-        String title, body;
-        switch (cloud.state())
-        {
-            case CloudStore::State::Ready: return false;
-            case CloudStore::State::Loading: title = "Loading your team"_u; body = "Getting setlists and songs from HarmonieMD…"_u; break;
-            case CloudStore::State::SignedOut: title = "Signed out"; body = cloud.lastError().isNotEmpty() ? cloud.lastError() : "Sign in to see your team's setlists."; break;
-            case CloudStore::State::NoTeam: title = "You're not on a team yet"_u; body = "Join your team with its join code, or create a team, in the HarmonieMD web app. Then choose Refresh."; break;
-            case CloudStore::State::Pending: title = "Waiting for approval"; body = "Your music director needs to approve you before you can see " + cloud.team().name + ". You can explore public songs meanwhile."; break;
-            case CloudStore::State::Error: title = "Couldn't load your team"_u; body = cloud.lastError(); break;
-        }
-        c.card ({ x, y, w, 150 });
-        c.text (title, { x + 24, y + 20, w - 48, 30 }, serif (22.0f), ink);
-        c.paragraph (body, x + 24, y + 56, w - 48, sans (15.5f), muted, 2);
-        if (cloud.state() == CloudStore::State::SignedOut)
-            c.button ({ x + 24, y + 98, 120, 38 }, "Sign in", BtnStyle::Primary, [&ctx] { ctx.go (Route::SignIn); });
-        else if (cloud.state() != CloudStore::State::Loading)
-            c.button ({ x + 24, y + 98, 120, 38 }, "Refresh", BtnStyle::Secondary, [&ctx] { ctx.cloud.reload(); });
-        return true;
-    }
-
-    juce::Colour laneColour (const String& key)
-    {
-        if (key == "song") return juce::Colour (0xFF1F8A55);
-        if (key == "instrumental") return juce::Colour (0xFF5E6863);
-        if (key == "lead_vocal") return juce::Colour (0xFFC2410C).withMultipliedBrightness (0.95f);
-        if (key == "backing_vocals") return juce::Colour (0xFF2563A8);
-        const bool right = key.endsWith ("_r");
-        const auto part = cloud::trackPart (key);
-        if (part == "soprano") return juce::Colour (right ? 0xFF9A8BDB : 0xFF7C6AC9);
-        if (part == "alto")    return juce::Colour (right ? 0xFF3AA79C : 0xFF0F8C80);
-        if (part == "tenor")   return juce::Colour (right ? 0xFFCF9A47 : 0xFFB7791F);
-        if (part == "bass")    return juce::Colour (right ? 0xFFD97C45 : 0xFFC2571A);
-        return muted;
-    }
-
-    void songRow (Canvas& c, AppContext& ctx, const cloud::Song& s, Rectangle<int> row, const String& openId, const String& detail)
-    {
-        if (c.hovered (row))
-            c.fill (row.toFloat(), greenTint, 10.0f);
-        c.hline (row.getBottom() - 1, row.getX(), row.getRight(), lineSoft);
-        c.iconCircle (Icon::Music, { (float) row.getX() + 6.0f, (float) row.getCentreY() - 20.0f, 40.0f, 40.0f }, greenSoft, green);
-        c.text (s.title, { row.getX() + 60, row.getY() + 10, row.getWidth() - 300, 24 }, sans (17.0f, Weight::Semibold), ink);
-        c.text (detail, { row.getX() + 60, row.getY() + 34, row.getWidth() - 300, 20 }, sans (14.0f), muted);
-        int bx = row.getRight() - 16;
-        if (s.key.isNotEmpty() && s.key != "?")
-        {
-            const int kw = juce::jmax (28, Canvas::measure (prettyChord (s.key), sans (13.0f, Weight::Bold)) + 12);
-            bx -= kw;
-            c.keyChip (bx, row.getCentreY(), prettyChord (s.key));
-            bx -= 10;
-        }
-        if (s.hasAudio)
-        {
-            bx -= Canvas::badgeWidth ("Audio");
-            c.badge (bx, row.getCentreY(), Tone::Ok, "Audio");
-        }
-        c.hit (row, "Open " + s.title, [&ctx, openId] { ctx.go (Route::CloudStudio, openId); }, false, 10.0f);
-    }
-} // namespace
+using namespace cloudui;
 
 // ===========================================================================
 // Sign in
@@ -287,6 +213,7 @@ public:
     SetlistPage (AppContext& c, const String& id) : Page (c), setlistId (id)
     {
         ctx.cloud.loadSetlistDetail (setlistId);
+        ctx.cloud.loadAvailability();
     }
 
     String title() const override
@@ -324,7 +251,24 @@ public:
             });
         }
         c.badge (x, y + 12, s->published() ? Tone::Ok : Tone::Draft, s->published() ? "Published" : "Draft");
-        y += 34;
+        if (cloud.isMD())
+        {
+            c.button ({ x + 110, y - 2, 130, 38 }, "Edit details", BtnStyle::Chip, [this] { editDetails(); }, Icon::Edit);
+            c.button ({ x + 250, y - 2, 120, 38 }, "Delete", BtnStyle::Chip, [this, t = s->title]
+            {
+                confirm ("Delete " + t + "?", "The setlist and its roster are removed for everyone. The songs stay in the library.", "Delete", [this]
+                {
+                    ctx.cloud.deleteSetlist (setlistId, [safe = juce::Component::SafePointer<SetlistPage> (this)] (String e)
+                    {
+                        if (safe == nullptr) return;
+                        if (e.isNotEmpty()) { safe->ctx.say (e); return; }
+                        safe->ctx.say ("Setlist deleted");
+                        safe->ctx.go (Route::Setlists);
+                    });
+                });
+            }, Icon::Trash);
+        }
+        y += cloud.isMD() ? 52 : 34;
 
         // Service details
         {
@@ -425,10 +369,12 @@ public:
 
         // Songs
         sectionTitle (c, "Songs", x, y, w);
+        if (cloud.isMD())
+            c.button ({ x + w - 140, y - 4, 140, 40 }, "Add song", BtnStyle::Secondary, [this] { addSong(); }, Icon::Plus);
         y += 44;
         if (s->songs.isEmpty())
         {
-            c.paragraph (cloud.isMD() ? "Add songs to this setlist in the web app's Library." : "No songs on this setlist yet.", x, y, w, sans (15.5f), muted, 2);
+            c.paragraph (cloud.isMD() ? "No songs yet. Choose Add song to pick from the library or write a new one." : "No songs on this setlist yet.", x, y, w, sans (15.5f), muted, 2);
             y += 40;
         }
         for (auto& ss : s->songs)
@@ -437,12 +383,17 @@ public:
             if (song == nullptr) continue;
             Rectangle<int> row (x, y, w, 64);
             String detail;
-            if (song->bpm > 0) detail << String ((int) song->bpm) << " bpm · ";
+            if (song->bpm > 0) detail << String ((int) song->bpm) << " bpm · "_u;
             detail << song->timeSig;
-            if (ss.practiced > 0) detail << " · practised " << plural (ss.practiced, "time");
-            songRow (c, ctx, *song, row.withTrimmedRight (180), ss.songId + "|" + setlistId, detail);
+            if (ss.practiced > 0) detail << " · practised "_u << plural (ss.practiced, "time");
+            songRow (c, ctx, *song, row.withTrimmedRight (cloud.isMD() ? 228 : 180), ss.songId + "|" + setlistId, detail);
             const bool done = cloud.practiced (ss.songId);
             const auto songId = ss.songId;
+            if (cloud.isMD())
+                c.iconButton ({ x + w - 216, y + 12, 40, 40 }, Icon::Cross, "Remove " + song->title + " from this setlist", [this, sid = ss.setlistSongId]
+                {
+                    ctx.cloud.removeSongFromSetlist (sid, [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Removed from the setlist")); refresh(); });
+                }, muted);
             c.button ({ x + w - 168, y + 12, 160, 40 }, done ? String ("Practised") : String ("Mark practised"), done ? BtnStyle::ChipOn : BtnStyle::Chip,
                       [this, songId] { ctx.cloud.markPracticed (setlistId, songId, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); }); },
                       done ? Icon::Check : Icon::None, ! done);
@@ -452,11 +403,14 @@ public:
 
         // Team
         sectionTitle (c, "Team", x, y, w);
+        if (cloud.isMD())
+            c.button ({ x + w - 170, y - 4, 170, 40 }, "Add people", BtnStyle::Secondary, [this] { addPeople(); }, Icon::Plus);
         y += 44;
         const auto& att = cloud.attendance (setlistId);
+        const auto day = s->serviceDate.isNotEmpty() ? s->serviceDate : s->date;
         if (att.isEmpty())
         {
-            c.paragraph ("No one has been added to this service yet.", x, y, w, sans (15.5f), muted);
+            c.paragraph (cloud.isMD() ? "No one has been added to this service yet. Choose Add people." : "No one has been added to this service yet.", x, y, w, sans (15.5f), muted);
             y += 36;
         }
         for (auto* group : { "confirmed", "invited", "declined" })
@@ -475,13 +429,25 @@ public:
                     y += 24;
                     any = true;
                 }
-                const int tw = Canvas::measure (m->name, sans (15.0f)) + 56;
+                const bool away = cloud.isAway (m->id, day);
+                const int nameW = Canvas::measure (m->name, sans (15.0f));
+                const int awayW = away ? Canvas::badgeWidth ("Away") + 8 : 0;
+                const int tw = nameW + 56 + awayW + (cloud.isMD() ? 30 : 0);
                 if (cx + tw > x + w) { cx = x; y += 46; }
                 c.fill (Rectangle<int> (cx, y, tw, 38).toFloat(), surface, 19.0f);
-                c.outline (Rectangle<int> (cx, y, tw, 38).toFloat(), line, 19.0f);
+                c.outline (Rectangle<int> (cx, y, tw, 38).toFloat(), away ? amberLine : line, 19.0f);
                 c.avatar ({ (float) cx + 5.0f, (float) y + 5.0f, 28.0f, 28.0f }, m->initials,
                           gs == "confirmed" ? okBg : gs == "declined" ? redBg : sunken, gs == "confirmed" ? okText : gs == "declined" ? redText : inkSoft);
-                c.text (m->name, { cx + 40, y, tw - 44, 38 }, sans (15.0f), ink);
+                c.text (m->name, { cx + 40, y, nameW + 8, 38 }, sans (15.0f), ink);
+                if (away) c.badge (cx + 44 + nameW, y + 19, Tone::Pending, "Away");
+                if (cloud.isMD())
+                {
+                    c.text ("\xc3\x97", { cx + tw - 30, y, 24, 38 }, sans (18.0f), muted, juce::Justification::centred);
+                    c.hit ({ cx + tw - 32, y, 32, 38 }, "Remove " + m->name + " from this service", [this, aid = a.id]
+                    {
+                        ctx.cloud.removeFromSetlist (setlistId, aid, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+                    }, false, 16.0f);
+                }
                 cx += tw + 8;
             }
             if (any) y += 56;
@@ -490,6 +456,79 @@ public:
     }
 
 private:
+    void addSong()
+    {
+        auto* sl = ctx.cloud.setlist (setlistId);
+        if (sl == nullptr) return;
+        juce::StringArray names, ids;
+        for (auto& song : ctx.cloud.library())
+        {
+            bool has = false;
+            for (auto& x : sl->songs) has = has || x.songId == song.id;
+            if (has) continue;
+            names.add (song.title + (song.key.isNotEmpty() && song.key != "?" ? "  ·  "_u + prettyChord (song.key) : String()));
+            ids.add (song.id);
+        }
+        names.add ("New song…");
+        ids.add ("");
+        choose (names, [this, ids] (int i)
+        {
+            if (ids[i].isNotEmpty())
+            {
+                ctx.cloud.addSongToSetlist (setlistId, ids[i], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Added")); refresh(); });
+                return;
+            }
+            askText ("New song", "It joins the library and this setlist.", { "Title", "Key (like G or Bb)", "BPM", "Time signature" }, { "", "G", "72", "4/4" }, "Create", [this] (juce::StringArray v)
+            {
+                if (v[0].isEmpty()) return;
+                ctx.cloud.createSong (v[0], v[1], v[2].getDoubleValue(), v[3].isEmpty() ? String ("4/4") : v[3],
+                                      [this, safe = juce::Component::SafePointer<SetlistPage> (this)] (String e, String newId)
+                {
+                    if (safe == nullptr) return;
+                    if (e.isNotEmpty() || newId.isEmpty()) { ctx.say (e.isNotEmpty() ? e : String ("Couldn't create the song")); return; }
+                    ctx.cloud.addSongToSetlist (setlistId, newId, [this] (String e2) { ctx.say (e2.isNotEmpty() ? e2 : String ("Song created and added")); refresh(); });
+                });
+            });
+        });
+    }
+
+    void addPeople()
+    {
+        auto* sl = ctx.cloud.setlist (setlistId);
+        if (sl == nullptr) return;
+        const auto day = sl->serviceDate.isNotEmpty() ? sl->serviceDate : sl->date;
+        juce::StringArray names, ids;
+        for (auto& m : ctx.cloud.members())
+        {
+            if (! m.approved() || m.isMD()) continue;
+            bool on = false;
+            for (auto& a : ctx.cloud.attendance (setlistId)) on = on || a.memberId == m.id;
+            if (on) continue;
+            names.add (m.name + (m.part.isNotEmpty() ? "  ·  "_u + m.part : String()) + (ctx.cloud.isAway (m.id, day) ? "  (away that day)" : String()));
+            ids.add (m.id);
+        }
+        if (names.isEmpty()) { ctx.say ("Everyone approved is already on this service."); return; }
+        choose (names, [this, ids] (int i)
+        {
+            ctx.cloud.invite (setlistId, ids[i], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Added. They can confirm from their app.")); refresh(); });
+        });
+    }
+
+    void editDetails()
+    {
+        auto* s = ctx.cloud.setlist (setlistId);
+        if (s == nullptr) return;
+        askText ("Edit setlist", "Date as 2026-12-25. Times like 9:00, 11:00.",
+                 { "Title", "Service date", "Service times", "Team call time", "Location", "Description", "Notes for the team" },
+                 { s->title, s->serviceDate, s->serviceTimes.joinIntoString (", "), s->callTime, s->location, s->description, s->notes }, "Save",
+                 [this] (juce::StringArray v)
+        {
+            if (v[0].isEmpty()) { ctx.say ("A setlist needs a title."); return; }
+            if (v[1].isNotEmpty() && Date::fromKey (v[1]).year <= 1970) { ctx.say ("Enter the date like 2026-12-25."); return; }
+            ctx.cloud.updateSetlist (setlistId, v[0], v[1], v[2], v[3], v[4], v[5], v[6], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Saved")); refresh(); });
+        });
+    }
+
     void respond (const String& status)
     {
         ctx.cloud.respond (setlistId, status, [this, status] (String e)
@@ -518,24 +557,48 @@ public:
         int y = 36;
         eyebrow (c, cloud.team().name, x, y, w);
         y = heading (c, "Songs", x, y + 18, w) + 8;
-        y += c.paragraph ("Every song your team rehearses. Open one to practise your part or record a take.", x, y, w, sans (16.0f), muted, 2) + 20;
+        y += c.paragraph ("Every song your team rehearses. Open one to practise your part, record a take, or see its choir notes.", x, y, w, sans (16.0f), muted, 2) + 20;
+        if (cloud.isMD())
+        {
+            const int bw = Canvas::buttonWidth ("New song", Icon::Plus);
+            c.button ({ x + w - bw, 50, bw, 44 }, "New song", BtnStyle::Primary, [this] { newSong(); }, Icon::Plus);
+        }
         if (teamStateMessage (c, ctx, x, y, w)) return;
         if (cloud.library().isEmpty())
         {
-            c.paragraph ("No songs yet. Add them in the web app's Library.", x, y, w, sans (16.0f), muted);
+            c.paragraph (cloud.isMD() ? "No songs yet. Choose New song to add your first one." : "No songs yet. Your music director adds them here.", x, y, w, sans (16.0f), muted);
             return;
         }
         for (auto& s : cloud.library())
         {
             String detail;
-            if (s.bpm > 0) detail << String ((int) s.bpm) << " bpm · ";
+            if (s.bpm > 0) detail << String ((int) s.bpm) << " bpm · "_u;
             detail << s.timeSig;
-            if (s.isPublic) detail << " · on Explore";
-            if (s.chart.isNotEmpty()) detail << " · chart";
-            songRow (c, ctx, s, { x, y, w, 66 }, s.id, detail);
+            if (s.isPublic) detail << " · on Explore"_u;
+            if (s.chart.isNotEmpty()) detail << " · chart"_u;
+            if (! s.choirNotes.empty()) detail << " · choir notes"_u;
+            songRow (c, ctx, s, { x, y, w, 66 }, s.id, detail, Route::CloudSong);
             y += 70;
         }
         c.setContentHeight (y + 40);
+    }
+
+private:
+    void newSong()
+    {
+        askText ("New song", "You can add the audio parts and chart on the next screen.", { "Title", "Key (like G or Bb)", "BPM", "Time signature" }, { "", "G", "72", "4/4" }, "Create",
+                 [this] (juce::StringArray v)
+        {
+            if (v[0].isEmpty()) return;
+            ctx.cloud.createSong (v[0], v[1], v[2].getDoubleValue(), v[3].isEmpty() ? String ("4/4") : v[3],
+                                  [this, safe = juce::Component::SafePointer<TeamSongsPage> (this)] (String e, String newId)
+            {
+                if (safe == nullptr) return;
+                if (e.isNotEmpty() || newId.isEmpty()) { ctx.say (e.isNotEmpty() ? e : String ("Couldn't create the song")); return; }
+                ctx.say ("Song created");
+                ctx.go (Route::CloudSong, newId);
+            });
+        });
     }
 };
 
@@ -639,6 +702,7 @@ public:
         songId = parts[0];
         setlistId = parts[1];
         showChart = parts[2] == "chart";
+        autoSplit = parts[2] == "split";
         formats.registerBasicFormats();
         for (auto& k : cloud::trackKeys()) lanes[k] = {};
         for (auto& k : stemKeys()) lanes[k] = {};
@@ -668,6 +732,7 @@ public:
             loaded = true;
             status = err;
             ensureAudio();
+            if (autoSplit) { autoSplit = false; startSplit(); }
             refresh();
         });
         startTimerHz (20);
@@ -720,8 +785,8 @@ public:
         c.hline (headH - 1, 0, W, line);
         c.iconButton ({ 16, 24, 44, 44 }, Icon::ChevronLeft, "Back", [this] { ctx.back(); });
         String meta;
-        if (song->key.isNotEmpty()) meta << prettyChord (song->key) << " · ";
-        if (song->bpm > 0) meta << String ((int) song->bpm) << " bpm · ";
+        if (song->key.isNotEmpty()) meta << prettyChord (song->key) << " · "_u;
+        if (song->bpm > 0) meta << String ((int) song->bpm) << " bpm · "_u;
         meta << song->timeSig;
         eyebrow (c, meta, 70, 18, 420);
         c.text (song->title, { 70, 38, juce::jmax (200, W - 820), 36 }, serif (25.0f), ink);
@@ -1374,7 +1439,7 @@ private:
         for (int i = 0; i < takes.size(); ++i)
         {
             const auto& t = takes.getReference (i);
-            items.add ("Take " + String (t.take) + "  ·  " + studio::timeText (t.start) + "–"_u + studio::timeText (t.end()) + (t.local() ? "  ·  not saved" : ""));
+            items.add ("Take " + String (t.take) + "  ·  "_u + studio::timeText (t.start) + "–"_u + studio::timeText (t.end()) + (t.local() ? "  ·  not saved"_u : ""));
             if (t.active) ticked = i;
         }
         choose (items, [this, takes] (int i)
@@ -1484,7 +1549,7 @@ private:
     float splitFraction = 0.0f;
     String splitWhat;
     juce::Slider volSlider, bassSlider, midSlider, trebleSlider;
-    bool mixerOpen = false, syncing = false;
+    bool mixerOpen = false, syncing = false, autoSplit = false;
     String selected { "song" }, sliderFor;
     juce::AudioFormatManager formats;
     juce::ThreadPool decodePool { 2 };

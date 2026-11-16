@@ -98,6 +98,7 @@ Song parseSong (const juce::var& v)
     s.category = str (v, "category"); s.teamName = str (v, "team_name"); s.createdBy = str (v, "created_by_name");
     s.isPublic = flag (v, "is_public", false);
     s.avgRating = num (v, "avg_rating"); s.ratingCount = (int) num (v, "rating_count");
+    s.choirNotes = parseChoirNotes (v["choir_notes"]);
     return s;
 }
 
@@ -119,6 +120,82 @@ ServiceItem parseItem (const juce::var& v)
     i.position = (int) num (v, "position"); i.lengthSec = (int) num (v, "length_sec");
     i.cues = strings (v["cues"]);
     return i;
+}
+
+ChoirNotes parseChoirNotes (const juce::var& v)
+{
+    ChoirNotes n;
+    if (! v.isObject()) return n;
+    n.lead = str (v, "lead");
+    n.artist = str (v, "artist");
+    if (auto* a = v["rows"].getArray())
+        for (auto& r : *a)
+        {
+            ChoirRow row;
+            row.sec = str (r, "sec");
+            row.parts = str (r, "parts");
+            row.notes = str (r, "notes");
+            row.times = juce::jlimit (1, 8, (int) num (r, "times", 1));
+            row.half = flag (r, "half", false);
+            n.rows.add (row);
+        }
+    return n;
+}
+
+juce::var choirNotesToVar (const ChoirNotes& n)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("lead", n.lead);
+    o->setProperty ("artist", n.artist);
+    juce::Array<juce::var> rows;
+    for (auto& r : n.rows)
+    {
+        auto* e = new juce::DynamicObject();
+        e->setProperty ("sec", r.sec);
+        e->setProperty ("times", r.times);
+        e->setProperty ("half", r.half);
+        e->setProperty ("parts", r.parts);
+        e->setProperty ("notes", r.notes);
+        rows.add (juce::var (e));
+    }
+    o->setProperty ("rows", rows);
+    return juce::var (o);
+}
+
+juce::String choirSheetText (const Song& s)
+{
+    auto u = [] (const char* t) { return juce::String::fromUTF8 (t); };
+    const auto dot = u (" \xc2\xb7 ");
+    juce::StringArray lines;
+    lines.add ((s.title.isEmpty() ? juce::String ("Untitled") : s.title).toUpperCase());
+    juce::String facts = "Key " + (s.key.isEmpty() ? juce::String ("C") : s.key);
+    if (s.bpm > 0) facts += dot + juce::String ((int) s.bpm) + " bpm";
+    facts += dot + s.timeSig;
+    if (s.choirNotes.lead.isNotEmpty()) facts += dot + "Lead: " + s.choirNotes.lead;
+    if (s.choirNotes.artist.isNotEmpty()) facts += dot + s.choirNotes.artist;
+    lines.add (facts);
+    lines.add ({});
+    int i = 1;
+    for (auto& r : s.choirNotes.rows)
+    {
+        juce::String l = juce::String (i++) + ". " + r.sec + "  " + u ("\xc3\x97") + juce::String (r.times) + (r.half ? u ("\xc2\xbd") : juce::String())
+                       + "  [" + r.parts + "]";
+        if (r.notes.isNotEmpty()) l += "  " + u ("\xe2\x80\x94") + " " + r.notes;
+        lines.add (l);
+    }
+    lines.add ({});
+    lines.add ("amanorsac.studio/choir-notes");
+    return lines.joinIntoString ("\n");
+}
+
+Away parseAway (const juce::var& v)
+{
+    return { str (v, "id"), str (v, "member_id"), str (v, "from_date"), str (v, "to_date"), str (v, "note") };
+}
+
+Notice parseNotice (const juce::var& v)
+{
+    return { str (v, "id"), str (v, "title"), str (v, "body"), str (v, "priority"), str (v, "created_at"), str (v["team_members"], "name") };
 }
 
 Attendance parseAttendance (const juce::var& v)
