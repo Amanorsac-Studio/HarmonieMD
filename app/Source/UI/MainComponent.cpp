@@ -290,6 +290,7 @@ MainComponent::MainComponent (Store& store, AudioEngine& audio, cloud::CloudStor
     ctx.navigate = [this] (Nav n) { navigate (n); };
     ctx.back = [this] { goBack(); };
     ctx.toast = [this] (const juce::String& s) { showToast (s); };
+    ui::setDialogHost (this);
 
     viewport.setScrollBarsShown (true, false);
     viewport.setScrollBarThickness (10);
@@ -308,7 +309,7 @@ MainComponent::MainComponent (Store& store, AudioEngine& audio, cloud::CloudStor
 
     navigate ({ cloudStore.signedIn() ? Route::Setlists : Route::SignIn, {} }, false);
 
-    startTimerHz (4);
+    startTimerHz (30);
 }
 
 MainComponent::~MainComponent()
@@ -425,6 +426,20 @@ void MainComponent::paint (juce::Graphics& g)
 
 void MainComponent::paintOverChildren (juce::Graphics& g)
 {
+    // Loading or saving: a thin bar that sweeps along the top of the page area.
+    if (ctx.cloud.busy())
+    {
+        const int x0 = sidebar.isVisible() ? sidebar.getRight() : 0, w = getWidth() - x0;
+        const float phase = (float) std::fmod (juce::Time::getMillisecondCounterHiRes() / 1100.0, 1.0);
+        const float bw = (float) w * 0.3f;
+        g.setColour (theme::green.withAlpha (0.14f));
+        g.fillRect (x0, 0, w, 3);
+        g.setColour (theme::green);
+        g.saveState();
+        g.reduceClipRegion (x0, 0, w, 3);
+        g.fillRect ((float) x0 - bw + phase * ((float) w + bw), 0.0f, bw, 3.0f);
+        g.restoreState();
+    }
     if (toastText.isEmpty())
         return;
     const auto font = sans (16.0f, Weight::Semibold);
@@ -483,6 +498,9 @@ void MainComponent::showToast (const juce::String& s)
 
 void MainComponent::timerCallback()
 {
+    if (ctx.cloud.busy() || wasBusy)
+        repaint (0, 0, getWidth(), 4);
+    wasBusy = ctx.cloud.busy();
     if (toastText.isNotEmpty() && juce::Time::getMillisecondCounter() > toastUntil)
     {
         toastText = {};

@@ -47,6 +47,28 @@ private:
             capture (shots[(size_t) index - 1]);
         if (index >= (int) shots.size())
         {
+            // The in-app dialogs, to check how they look.
+            if (juce::SystemStats::getEnvironmentVariable ("HMD_DIALOG_TEST", {}) == "1" && dialogStep < 2)
+            {
+                main.setSize (1440, 900);
+                if (dialogStep == 0)
+                {
+                    main.navigate ({ Route::Setlist, "l1" }, false);
+                    ui::askText ("New item", "Length in minutes (5) or minutes:seconds (5:30). Separate cues with a comma.",
+                                 { "Title", "Who", "Length", "Notes for the team" }, { "Offering", "Pastor James", "5", "" }, "Save", [] (juce::StringArray) {});
+                }
+                else
+                {
+                    capture ({ "20-dialog-form", {}, 1440, 900, "demo" });
+                    for (int i = main.getNumChildComponents(); --i >= 0;)
+                        if (main.getChildComponent (i)->getTitle() == "New item") delete main.getChildComponent (i);
+                    ui::confirm ("Delete Sunday Service?", "The setlist and its roster are removed for everyone. The songs stay in the library.", "Delete", [] {});
+                }
+                ++dialogStep;
+                startTimer (500);
+                return;
+            }
+            if (dialogStep == 2) { capture ({ "21-dialog-confirm", {}, 1440, 900, "demo" }); ++dialogStep; }
             // Drag-and-drop self-check: drag the 4th row of the service order up to 2nd place with real mouse events.
             if (juce::SystemStats::getEnvironmentVariable ("HMD_DRAG_TEST", {}) == "1" && ! dragTested)
             {
@@ -124,6 +146,7 @@ private:
     std::vector<Shot> shots;
     int index = 0;
     bool dragTested = false;
+    int dialogStep = 0;
 };
 } // namespace hmd
 

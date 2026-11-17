@@ -54,39 +54,175 @@ void dateBlock (Canvas& c, Rectangle<int> r, const Date& d, bool dark)
     c.text (String (d.day), r, serif (26.0f), dark ? dText : ink, juce::Justification::centredTop);
 }
 
+// ---------------------------------------------------------------------------
+// In-app dialogs: a dimmed page with a card in the middle, in the app's own style.
+// ---------------------------------------------------------------------------
+namespace
+{
+    juce::Component::SafePointer<juce::Component> dialogHost;
+
+    class Sheet : public juce::Component
+    {
+    public:
+        Sheet (const String& t, const String& m, const juce::StringArray& labels, const juce::StringArray& defaults,
+               const String& okText, bool danger, std::function<void (juce::StringArray)> done)
+            : title (t), message (m), onOk (std::move (done))
+        {
+            setWantsKeyboardFocus (true);
+            setTitle (title);
+            for (int i = 0; i < labels.size(); ++i)
+            {
+                auto* e = editors.add (new juce::TextEditor());
+                // Longer free-text fields get room for several lines.
+                const bool multi = labels[i].containsIgnoreCase ("message") || labels[i].containsIgnoreCase ("notes for") || labels[i].containsIgnoreCase ("description");
+                styleEditor (*e, {}, multi);
+                e->setText (defaults[i], false);
+                e->setTitle (labels[i]);
+                e->onEscapeKey = [this] { close (false); };
+                if (! multi) e->onReturnKey = [this] { close (true); };
+                addAndMakeVisible (e);
+                names.add (labels[i]);
+                tall.add (multi);
+            }
+            ok.setButtonText (okText);
+            ok.getProperties().set ("primary", true);
+            ok.getProperties().set ("danger", danger);
+            ok.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
+            ok.onClick = [this] { close (true); };
+            cancel.setButtonText ("Cancel");
+            cancel.onClick = [this] { close (false); };
+            addAndMakeVisible (ok);
+            addAndMakeVisible (cancel);
+        }
+
+        void show (juce::Component& host)
+        {
+            host.addAndMakeVisible (this);
+            setBounds (host.getLocalBounds());
+            toFront (true);
+            setAlpha (0.0f);
+            juce::Desktop::getInstance().getAnimator().fadeIn (this, 130);
+            if (! editors.isEmpty()) { editors[0]->grabKeyboardFocus(); editors[0]->selectAll(); }
+            else ok.grabKeyboardFocus();
+        }
+
+        void parentSizeChanged() override { if (auto* p = getParentComponent()) setBounds (p->getLocalBounds()); }
+
+        juce::Rectangle<int> card() const
+        {
+            const int w = juce::jmin (520, getWidth() - 32);
+            int h = 28 + 34;
+            if (message.isNotEmpty()) h += Canvas::paragraphHeight (message, w - 56, sans (15.0f)) + 14;
+            for (int i = 0; i < editors.size(); ++i) h += 24 + (tall[i] ? 96 : 44) + 12;
+            h += 12 + 46 + 24;
+            h = juce::jmin (h, getHeight() - 24);
+            return { (getWidth() - w) / 2, juce::jmax (12, (getHeight() - h) / 2 - 20), w, h };
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (juce::Colour (0xFF10201A).withAlpha (0.42f));
+            const auto c = card();
+            juce::DropShadow (juce::Colours::black.withAlpha (0.22f), 28, { 0, 10 }).drawForRectangle (g, c);
+            g.setColour (surface);
+            g.fillRoundedRectangle (c.toFloat(), 14.0f);
+            int y = c.getY() + 26;
+            g.setColour (ink);
+            g.setFont (serif (24.0f));
+            g.drawText (title, c.getX() + 28, y, c.getWidth() - 56, 32, juce::Justification::centredLeft);
+            y += 40;
+            if (message.isNotEmpty())
+            {
+                juce::AttributedString a;
+                a.append (message, sans (15.0f), muted);
+                a.setLineSpacing (2.0f);
+                juce::TextLayout tl;
+                tl.createLayout (a, (float) c.getWidth() - 56.0f);
+                tl.draw (g, { (float) c.getX() + 28.0f, (float) y, (float) c.getWidth() - 56.0f, tl.getHeight() });
+                y += (int) tl.getHeight() + 14;
+            }
+            g.setFont (sans (12.0f, Weight::Bold));
+            for (int i = 0; i < editors.size(); ++i)
+            {
+                g.setColour (muted);
+                g.drawText (names[i].toUpperCase(), c.getX() + 28, y, c.getWidth() - 56, 18, juce::Justification::centredLeft);
+                y += 24 + (tall[i] ? 96 : 44) + 12;
+            }
+        }
+
+        void resized() override
+        {
+            const auto c = card();
+            int y = c.getY() + 26 + 40;
+            if (message.isNotEmpty()) y += Canvas::paragraphHeight (message, c.getWidth() - 56, sans (15.0f)) + 14;
+            for (int i = 0; i < editors.size(); ++i)
+            {
+                const int h = tall[i] ? 96 : 44;
+                editors[i]->setBounds (c.getX() + 28, y + 24, c.getWidth() - 56, h);
+                y += 24 + h + 12;
+            }
+            const int okW = juce::jmax (110, Canvas::measure (ok.getButtonText(), sans (15.0f, Weight::Semibold)) + 44);
+            ok.setBounds (c.getRight() - 28 - okW, c.getBottom() - 24 - 46, okW, 46);
+            cancel.setBounds (ok.getX() - 10 - 104, ok.getY(), 104, 46);
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (! card().contains (e.getPosition())) close (false);
+        }
+
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            if (k == juce::KeyPress::escapeKey) { close (false); return true; }
+            if (k == juce::KeyPress::returnKey && editors.isEmpty()) { close (true); return true; }
+            return false;
+        }
+
+    private:
+        void close (bool accepted)
+        {
+            if (closing) return;
+            closing = true;
+            juce::StringArray values;
+            for (auto* e : editors) values.add (e->getText().trim());
+            auto done = accepted ? onOk : nullptr;
+            juce::Desktop::getInstance().getAnimator().fadeOut (this, 90);
+            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Sheet> (this), done, values]
+            {
+                if (safe != nullptr) delete safe.getComponent();
+                if (done) done (values);
+            });
+        }
+
+        String title, message;
+        juce::StringArray names;
+        juce::Array<bool> tall;
+        juce::OwnedArray<juce::TextEditor> editors;
+        juce::TextButton ok, cancel;
+        std::function<void (juce::StringArray)> onOk;
+        bool closing = false;
+    };
+
+    void showSheet (const String& title, const String& message, const juce::StringArray& labels, const juce::StringArray& defaults,
+                    const String& okText, bool danger, std::function<void (juce::StringArray)> onOk)
+    {
+        if (dialogHost == nullptr) return;
+        (new Sheet (title, message, labels, defaults, okText, danger, std::move (onOk)))->show (*dialogHost);
+    }
+}
+
+void setDialogHost (juce::Component* host) { dialogHost = host; }
+
 void askText (const String& title, const String& message, const juce::StringArray& labels, const juce::StringArray& defaults,
               const String& okText, std::function<void (juce::StringArray)> onOk)
 {
-    auto* w = new juce::AlertWindow (title, message, juce::MessageBoxIconType::NoIcon);
-    for (int i = 0; i < labels.size(); ++i)
-        w->addTextEditor ("f" + String (i), defaults[i], labels[i]);
-    w->addButton (okText, 1, juce::KeyPress (juce::KeyPress::returnKey));
-    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    for (int i = 0; i < w->getNumButtons(); ++i)
-        if (auto* b = dynamic_cast<juce::TextButton*> (w->getButton (i)))
-            b->getProperties().set ("primary", i == 0);
-
-    w->enterModalState (true, juce::ModalCallbackFunction::create ([w, n = labels.size(), onOk] (int result)
-    {
-        if (result == 1)
-        {
-            juce::StringArray values;
-            for (int i = 0; i < n; ++i)
-                values.add (w->getTextEditorContents ("f" + String (i)).trim());
-            onOk (values);
-        }
-    }), true);
+    showSheet (title, message, labels, defaults, okText, false, std::move (onOk));
 }
 
 void confirm (const String& title, const String& message, const String& okText, std::function<void()> onOk)
 {
-    auto opts = juce::MessageBoxOptions()
-                    .withIconType (juce::MessageBoxIconType::NoIcon)
-                    .withTitle (title)
-                    .withMessage (message)
-                    .withButton (okText)
-                    .withButton ("Cancel");
-    juce::AlertWindow::showAsync (opts, [onOk] (int result) { if (result == 1) onOk(); });
+    const bool danger = okText.containsIgnoreCase ("delete") || okText.containsIgnoreCase ("remove") || okText.containsIgnoreCase ("clear") || okText.containsIgnoreCase ("decline");
+    showSheet (title, message, {}, {}, okText, danger, [onOk] (juce::StringArray) { if (onOk) onOk(); });
 }
 
 void choose (const juce::StringArray& items, std::function<void (int)> onPick, int ticked)

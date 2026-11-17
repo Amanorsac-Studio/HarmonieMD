@@ -29,6 +29,8 @@ public:
     void reload (Done = {});
 
     State state() const { return currentState; }
+    /** True while anything is being loaded or saved. */
+    bool busy() const { return busyCount > 0; }
     juce::String lastError() const { return errorText; }
     bool signedIn() const { return demo || client.signedIn(); }
     juce::String email() const { return demo ? juce::String ("ama@gracechapel.org") : client.session().email; }
@@ -182,6 +184,7 @@ private:
     juce::StringArray practicedSongs;
     juce::Array<Away> awayList;
     juce::Array<Notice> noticeList;
+    int busyCount = 0;
     bool takesColumns = true;
     bool demo = false;
 };

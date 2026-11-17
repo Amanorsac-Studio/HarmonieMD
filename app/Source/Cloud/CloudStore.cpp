@@ -59,13 +59,16 @@ template <typename Result>
 void CloudStore::run (std::function<Result()> work, std::function<void (Result)> done)
 {
     auto flag = alive;
-    pool.addJob ([work = std::move (work), done = std::move (done), flag]
+    ++busyCount;
+    pool.addJob ([this, work = std::move (work), done = std::move (done), flag]
     {
         auto result = std::make_shared<Result> (work());
-        juce::MessageManager::callAsync ([done, result, flag]
+        juce::MessageManager::callAsync ([this, done, result, flag]
         {
-            if (*flag && done)
-                done (*result);
+            if (! *flag) return;
+            --busyCount;
+            if (done) done (*result);
+            if (busyCount == 0) sendChangeMessage();
         });
     });
 }

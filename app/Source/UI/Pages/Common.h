@@ -73,6 +73,9 @@ namespace ui
     /** A date block: "SUN" over "15". */
     void dateBlock (Canvas&, Rectangle<int>, const Date&, bool dark = false);
 
+    /** Where in-app dialogs appear (the main window's content). Set once at startup. */
+    void setDialogHost (juce::Component*);
+
     /** One-line text field dialog(s). */
     void askText (const String& title, const String& message, const juce::StringArray& labels, const juce::StringArray& defaults,
                   const String& okText, std::function<void (juce::StringArray)> onOk);

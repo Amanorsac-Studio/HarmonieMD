@@ -95,5 +95,6 @@ private:
 
     juce::String toastText;
     juce::uint32 toastUntil = 0;
+    bool wasBusy = false;
 };
 } // namespace hmd

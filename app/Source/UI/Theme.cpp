@@ -110,13 +110,65 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, cons
 {
     auto r = b.getLocalBounds().toFloat().reduced (0.5f);
     const bool primary = b.getProperties()["primary"];
-    auto fillC = primary ? green : surface;
-    if (over)  fillC = primary ? greenDark : surface2;
-    if (down)  fillC = fillC.darker (0.05f);
+    const bool danger = b.getProperties()["danger"];
+    const auto main = danger ? red : green;
+    auto fillC = primary ? main : surface;
+    if (over)  fillC = primary ? main.darker (0.18f) : surface2;
+    if (down)  fillC = fillC.darker (0.08f);
     g.setColour (fillC);
     g.fillRoundedRectangle (r, 8.0f);
-    g.setColour (primary ? green : control);
+    g.setColour (primary ? main : control);
     g.drawRoundedRectangle (r, 8.0f, 1.0f);
+    if (b.hasKeyboardFocus (true))
+    {
+        g.setColour (main.withAlpha (0.35f));
+        g.drawRoundedRectangle (r.expanded (2.0f), 10.0f, 2.0f);
+    }
+}
+
+// Menus: roomier rows, a soft rounded highlight and a tick for the current choice.
+void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int, int& idealWidth, int& idealHeight)
+{
+    if (isSeparator) { idealWidth = 50; idealHeight = 9; return; }
+    idealHeight = 38;
+    idealWidth = juce::GlyphArrangement::getStringWidthInt (sans (15.0f), text) + 64;
+}
+
+void LookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
+{
+    g.fillAll (surface);
+    g.setColour (line);
+    g.drawRect (0, 0, width, height, 1);
+}
+
+void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked,
+                                     bool, const juce::String& text, const juce::String&, const juce::Drawable*, const juce::Colour*)
+{
+    if (isSeparator)
+    {
+        g.setColour (lineSoft);
+        g.fillRect (area.reduced (10, 0).withSizeKeepingCentre (area.getWidth() - 20, 1));
+        return;
+    }
+    auto r = area.reduced (5, 2);
+    if (isHighlighted && isActive)
+    {
+        g.setColour (greenSoft);
+        g.fillRoundedRectangle (r.toFloat(), 7.0f);
+    }
+    g.setColour (isActive ? ink : faint);
+    g.setFont (sans (15.0f, isTicked ? Weight::Semibold : Weight::Regular));
+    g.drawText (text, r.withTrimmedLeft (34).withTrimmedRight (8), juce::Justification::centredLeft, true);
+    if (isTicked)
+    {
+        juce::Path tick;
+        const float x = (float) r.getX() + 12.0f, y = (float) r.getCentreY();
+        tick.startNewSubPath (x, y);
+        tick.lineTo (x + 4.5f, y + 4.5f);
+        tick.lineTo (x + 12.0f, y - 5.0f);
+        g.setColour (green);
+        g.strokePath (tick, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
 }
 
 void LookAndFeel::fillTextEditorBackground (juce::Graphics& g, int w, int h, juce::TextEditor& e)
