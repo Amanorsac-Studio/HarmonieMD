@@ -93,6 +93,14 @@ public:
     void saveHarmony (const juce::String& songId, const juce::var& harmony, Done);
     void saveChoirNotes (const juce::String& songId, const ChoirNotes&, Done);
 
+    // --- Service order (MD) -------------------------------------------------------------
+    /** Adds the item (empty id) or saves changes to it. */
+    void saveServiceItem (const juce::String& setlistId, const ServiceItem&, Done);
+    void deleteServiceItem (const juce::String& setlistId, const juce::String& itemId, Done);
+    /** Moves a row; the new order shows at once and is saved in the background. */
+    void moveServiceItem (const juce::String& setlistId, int from, int to, Done = {});
+    void moveSetlistSong (const juce::String& setlistId, int from, int to, Done = {});
+
     // --- Scheduling ----------------------------------------------------------------------
     void invite (const juce::String& setlistId, const juce::String& memberId, Done);
     void removeFromSetlist (const juce::String& setlistId, const juce::String& attendanceId, Done);

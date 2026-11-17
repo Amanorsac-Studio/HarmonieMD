@@ -618,6 +618,90 @@ void CloudStore::uploadTrack (const String& songId, const String& trackKey, cons
     });
 }
 
+void CloudStore::saveServiceItem (const String& setlistId, const ServiceItem& it, Done done)
+{
+    juce::Array<juce::var> cues;
+    for (auto& c : it.cues) cues.add (c);
+    const auto nul = juce::var();
+    auto row = obj ({ { "setlist_id", setlistId }, { "team_id", teamInfo.id }, { "kind", it.kind.isEmpty() ? String ("item") : it.kind },
+                      { "title", it.title }, { "who", it.who.isEmpty() ? nul : juce::var (it.who) }, { "length_sec", it.lengthSec },
+                      { "song_library_id", it.songId.isEmpty() ? nul : juce::var (it.songId) }, { "song_key", it.key.isEmpty() ? nul : juce::var (it.key) },
+                      { "notes", it.notes.isEmpty() ? nul : juce::var (it.notes) }, { "cues", cues },
+                      { "position", it.id.isEmpty() ? serviceOrder (setlistId).size() : it.position } });
+    const auto id = it.id;
+    run<Response> ([this, id, row] { return id.isEmpty() ? client.insert ("setlist_items", row) : client.update ("setlist_items?id=" + eq (id), row); },
+                   [this, setlistId, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadSetlistDetail (setlistId, done);
+    });
+}
+
+void CloudStore::deleteServiceItem (const String& setlistId, const String& itemId, Done done)
+{
+    run<Response> ([this, itemId] { return client.remove ("setlist_items?id=" + eq (itemId)); }, [this, setlistId, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadSetlistDetail (setlistId, done);
+    });
+}
+
+void CloudStore::moveServiceItem (const String& setlistId, int from, int to, Done done)
+{
+    auto& items = orderBySetlist[setlistId];
+    if (! juce::isPositiveAndBelow (from, items.size()) || ! juce::isPositiveAndBelow (to, items.size()) || from == to) return;
+    items.move (from, to);
+    juce::StringArray ids;
+    for (int i = 0; i < items.size(); ++i) { items.getReference (i).position = i; ids.add (items[i].id); }
+    sendChangeMessage();
+    if (demo) return;
+    run<Response> ([this, ids]
+    {
+        Response last;
+        last.status = 200;
+        for (int i = 0; i < ids.size(); ++i)
+        {
+            auto r = client.update ("setlist_items?id=" + eq (ids[i]), obj ({ { "position", i } }));
+            if (! r.ok()) last = r;
+        }
+        return last;
+    }, [this, setlistId, done] (Response r)
+    {
+        if (! r.ok()) loadSetlistDetail (setlistId);   // show what the server really has
+        if (done) done (r.ok() ? String() : friendly (r));
+    });
+}
+
+void CloudStore::moveSetlistSong (const String& setlistId, int from, int to, Done done)
+{
+    for (auto& sl : setlistList)
+    {
+        if (sl.id != setlistId) continue;
+        if (! juce::isPositiveAndBelow (from, sl.songs.size()) || ! juce::isPositiveAndBelow (to, sl.songs.size()) || from == to) return;
+        sl.songs.move (from, to);
+        juce::StringArray ids;
+        for (auto& x : sl.songs) ids.add (x.setlistSongId);
+        sendChangeMessage();
+        if (demo) return;
+        run<Response> ([this, ids]
+        {
+            Response last;
+            last.status = 200;
+            for (int i = 0; i < ids.size(); ++i)
+            {
+                auto r = client.update ("setlist_songs?id=" + eq (ids[i]), obj ({ { "position", i + 1 } }));
+                if (! r.ok()) last = r;
+            }
+            return last;
+        }, [this, done] (Response r)
+        {
+            if (! r.ok()) reload();
+            if (done) done (r.ok() ? String() : friendly (r));
+        });
+        return;
+    }
+}
+
 void CloudStore::invite (const String& setlistId, const String& memberId, Done done)
 {
     auto row = obj ({ { "setlist_id", setlistId }, { "member_id", memberId }, { "status", "invited" }, { "team_id", teamInfo.id } });

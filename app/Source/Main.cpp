@@ -47,6 +47,41 @@ private:
             capture (shots[(size_t) index - 1]);
         if (index >= (int) shots.size())
         {
+            // Drag-and-drop self-check: drag the 4th row of the service order up to 2nd place with real mouse events.
+            if (juce::SystemStats::getEnvironmentVariable ("HMD_DRAG_TEST", {}) == "1" && ! dragTested)
+            {
+                dragTested = true;
+                main.setSize (1440, 900);
+                main.navigate ({ Route::Setlist, "l1" }, false);
+                juce::Timer::callAfterDelay (500, [this]
+                {
+                    auto& cloud = main.context().cloud;
+                    auto titles = [&cloud] { juce::StringArray t; for (auto& it : cloud.serviceOrder ("l1")) t.add (it.title); return t.joinIntoString (" | "); };
+                    std::cout << "before drag: " << titles() << std::endl;
+                    juce::Array<DragGrip*> grips;
+                    for (auto* ch : main.currentPage()->getChildren())
+                        if (auto* g = dynamic_cast<DragGrip*> (ch)) if (g->isVisible()) grips.add (g);
+                    std::cout << "drag handles on the page: " << grips.size() << std::endl;
+                    if (grips.size() > 3 && grips[3]->list != nullptr)
+                    {
+                        auto* g = grips[3];
+                        auto src = juce::Desktop::getInstance().getMainMouseSource();
+                        const auto targetY = (float) (g->list->rows[1].getY() + 4 - g->getY());
+                        auto ev = [&] (float y, bool dragged)
+                        {
+                            return juce::MouseEvent (src, juce::Point<float> (10.0f, y), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, g, g,
+                                                     juce::Time::getCurrentTime(), juce::Point<float> (10.0f, 10.0f), juce::Time::getCurrentTime(), 1, dragged);
+                        };
+                        g->mouseDrag (ev (targetY, true));
+                        std::cout << "while dragging: row " << g->list->dragging << " would land in slot " << g->list->target << std::endl;
+                        capture ({ "19-dragging", {}, 1440, 900, "demo" });
+                        g->mouseUp (ev (targetY, true));
+                    }
+                    std::cout << "after drag:  " << titles() << std::endl;
+                    startTimer (400);
+                });
+                return;
+            }
             // Also write the choir-notes phone pictures for the demo song, to check their layout.
             if (auto dir = juce::SystemStats::getEnvironmentVariable ("HMD_SHEET_OUT", {}); dir.isNotEmpty())
                 if (auto* s = main.context().cloud.song ("s1"))
@@ -88,6 +123,7 @@ private:
     juce::File folder;
     std::vector<Shot> shots;
     int index = 0;
+    bool dragTested = false;
 };
 } // namespace hmd
 

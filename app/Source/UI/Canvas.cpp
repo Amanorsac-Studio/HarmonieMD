@@ -430,6 +430,91 @@ void Canvas::place (juce::Component& c, juce::Rectangle<int> r)
     page.placed.add (&c);
 }
 
+// ---------------------------------------------------------------------------
+// Drag to reorder
+// ---------------------------------------------------------------------------
+void DragGrip::paint (juce::Graphics& g)
+{
+    // Six dots, the usual "grab here" mark.
+    const auto c = getLocalBounds().toFloat().getCentre();
+    g.setColour (isMouseOverOrDragging() || hasKeyboardFocus (false) ? theme::green : theme::faint);
+    for (int col = 0; col < 2; ++col)
+        for (int row = 0; row < 3; ++row)
+            g.fillEllipse (c.x - 5.0f + col * 7.0f, c.y - 8.0f + row * 7.0f, 3.2f, 3.2f);
+    if (hasKeyboardFocus (false))
+    {
+        g.setColour (theme::green);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 5.0f, 1.5f);
+    }
+}
+
+void DragGrip::mouseDrag (const juce::MouseEvent& e)
+{
+    if (list == nullptr || getParentComponent() == nullptr) return;
+    const int y = e.getEventRelativeTo (getParentComponent()).y;
+    int slot = list->rows.size();
+    for (int i = 0; i < list->rows.size(); ++i)
+        if (y < list->rows[i].getCentreY()) { slot = i; break; }
+    if (list->dragging != index || list->target != slot)
+    {
+        list->dragging = index;
+        list->target = slot;
+        getParentComponent()->repaint();
+    }
+}
+
+void DragGrip::mouseUp (const juce::MouseEvent&)
+{
+    if (list == nullptr || list->dragging < 0) return;
+    const int from = list->dragging;
+    const int to = list->target > from ? list->target - 1 : list->target;
+    list->dragging = list->target = -1;
+    if (auto* p = getParentComponent()) p->repaint();
+    if (to != from && to >= 0 && onMove)
+    {
+        auto move = onMove;   // the page may rebuild this grip while handling the move
+        move (from, to);
+    }
+}
+
+bool DragGrip::keyPressed (const juce::KeyPress& k)
+{
+    if (list == nullptr || ! onMove) return false;
+    const int to = k == juce::KeyPress::upKey ? index - 1 : k == juce::KeyPress::downKey ? index + 1 : -1;
+    if (to < 0 || to >= list->rows.size()) return k == juce::KeyPress::upKey || k == juce::KeyPress::downKey;
+    auto move = onMove;
+    move (index, to);
+    return true;
+}
+
+void Canvas::grip (DragList& list, int index, juce::Rectangle<int> row, juce::Rectangle<int> handle, const juce::String& name,
+                   std::function<void (int, int)> onMove)
+{
+    if (g != nullptr)
+    {
+        if (list.dragging == index)
+            fill (row.toFloat(), theme::green.withAlpha (0.08f), 8.0f);
+        return;
+    }
+    if (index == 0) list.rows.clearQuick();
+    list.rows.set (index, row);
+    Page::GripSpec spec;
+    spec.bounds = handle;
+    spec.name = name;
+    spec.list = &list;
+    spec.index = index;
+    spec.onMove = std::move (onMove);
+    page.pendingGrips.add (spec);
+}
+
+void Canvas::dropLine (const DragList& list, int x, int w)
+{
+    if (g == nullptr || list.dragging < 0 || list.rows.isEmpty()) return;
+    const int y = list.target < list.rows.size() ? list.rows[juce::jmax (0, list.target)].getY() - 2 : list.rows.getLast().getBottom() + 1;
+    fill (juce::Rectangle<float> ((float) x, (float) y - 1.5f, (float) w, 3.0f), theme::green, 1.5f);
+    fill (juce::Rectangle<float> ((float) x - 4.0f, (float) y - 5.0f, 10.0f, 10.0f), theme::green, 5.0f);
+}
+
 bool Canvas::hovered (juce::Rectangle<int> r) const
 {
     auto* h = page.hitAt (r);
@@ -481,6 +566,7 @@ void Page::layoutPass()
     inLayout = true;
 
     pendingHits.clear();
+    pendingGrips.clear();
     placed.clear();
     contentHeight = getHeight();
     Canvas c (*this, nullptr);
@@ -510,9 +596,27 @@ void Page::layoutPass()
         h->onStateChange = [this] { repaint(); };
     }
 
+    // Drag handles, reused the same way so a drag in progress survives a refresh.
+    while (grips.size() > pendingGrips.size())
+        grips.removeLast();
+    for (int i = 0; i < pendingGrips.size(); ++i)
+    {
+        const auto& spec = pendingGrips.getReference (i);
+        if (i >= grips.size())
+            addAndMakeVisible (grips.add (new DragGrip()));
+        auto* gr = grips[i];
+        gr->setBounds (spec.bounds);
+        gr->list = spec.list;
+        gr->index = spec.index;
+        gr->onMove = spec.onMove;
+        gr->setTitle (spec.name);
+        gr->setDescription ("Drag to reorder, or press the up and down arrow keys.");
+        gr->toFront (false);
+    }
+
     for (auto* child : getChildren())
     {
-        if (dynamic_cast<HitButton*> (child) != nullptr)
+        if (dynamic_cast<HitButton*> (child) != nullptr || dynamic_cast<DragGrip*> (child) != nullptr)
             continue;
         if (! placed.contains (child))
             child->setVisible (false);

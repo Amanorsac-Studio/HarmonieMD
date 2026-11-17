@@ -37,6 +37,30 @@ public:
 
 class Page;
 
+/** The rows of one list that can be reordered by dragging. A page keeps one per list. */
+struct DragList
+{
+    juce::Array<juce::Rectangle<int>> rows;
+    int dragging = -1, target = -1;     // target = the slot the row would land in (0..rows.size())
+};
+
+/** The handle a row is dragged by. Up/Down arrow keys move the row too. */
+class DragGrip : public juce::Component
+{
+public:
+    DragGrip() { setWantsKeyboardFocus (true); setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+    DragList* list = nullptr;
+    int index = 0;
+    std::function<void (int from, int to)> onMove;
+
+    void paint (juce::Graphics&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+};
+
 /** Immediate-mode drawing for pages. The same render() runs twice: once with no Graphics
     to lay out hit areas and child components, then again to paint. */
 class Canvas
@@ -80,6 +104,11 @@ public:
                      juce::Colour colour = theme::ink, bool dark = false);
     void hit (juce::Rectangle<int>, const juce::String& accessibleName, std::function<void()>, bool dark = false, float radius = 0.0f);
     void place (juce::Component&, juce::Rectangle<int>);
+    /** Makes row `index` of a list draggable by `handle`. `onMove (from, to)` gets the new position. */
+    void grip (DragList&, int index, juce::Rectangle<int> row, juce::Rectangle<int> handle, const juce::String& accessibleName,
+               std::function<void (int from, int to)> onMove);
+    /** While a row is being dragged, shows where it would land. Call after drawing the list. */
+    void dropLine (const DragList&, int x, int w);
     bool hovered (juce::Rectangle<int>) const;
     bool pressed (juce::Rectangle<int>) const;
 
@@ -135,8 +164,19 @@ private:
     void layoutPass();
     HitButton* hitAt (juce::Rectangle<int>) const;
 
+    struct GripSpec
+    {
+        juce::Rectangle<int> bounds;
+        juce::String name;
+        DragList* list = nullptr;
+        int index = 0;
+        std::function<void (int, int)> onMove;
+    };
+
     juce::OwnedArray<HitButton> hits;
     juce::Array<HitSpec> pendingHits;
+    juce::OwnedArray<DragGrip> grips;
+    juce::Array<GripSpec> pendingGrips;
     juce::Array<juce::Component*> placed;
     int contentHeight = 0;
     bool inLayout = false;

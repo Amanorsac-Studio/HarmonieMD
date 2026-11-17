@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { clockText, lengthText, minutesOf, prettyChord } from '../lib/music'
+import { useDragReorder, moved } from '../lib/useDragReorder'
 
 // Service details (date, times, call time, location) and the service order:
 // the run sheet the whole team works from on the day. The MD edits; everyone
@@ -25,6 +26,7 @@ export default function ServiceOrder({ setlist, isMD }) {
   const [details, setDetails] = useState({})
 
   useEffect(() => { loadServiceOrder(setlist.id) }, [setlist.id])
+  const drag = useDragReorder((from, to) => reorderServiceItems(setlist.id, moved(items.map(x => x.id), from, to)), isMD)
 
   if (worshipSchemaMissing) {
     return isMD ? (
@@ -129,13 +131,15 @@ export default function ServiceOrder({ setlist, isMD }) {
       ) : (
         <div className="so-list">
           {items.map((x, i) => x.kind === 'header' ? (
-            <div key={x.id} className="so-row so-header">
+            <div key={x.id} {...drag.rowProps(i)} className={'so-row so-header' + (drag.rowProps(i).className || '')}>
+              {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
               <span className="so-title">{x.title}</span>
               {start != null && <span className="so-time">{clockText(Math.floor(starts[i] / 60))}</span>}
               {isMD && <RowTools onUp={() => move(i, -1)} onDown={() => move(i, 1)} onEdit={() => setEditing({ ...x, lengthText: lengthText(x.lengthSec) })} onDelete={() => deleteServiceItem(setlist.id, x.id)} />}
             </div>
           ) : (
-            <div key={x.id} className="so-row">
+            <div key={x.id} {...drag.rowProps(i)} className={'so-row' + (drag.rowProps(i).className || '')}>
+              {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
               <span className="so-time">{start != null ? clockText(Math.floor(starts[i] / 60)) : ''}</span>
               <div className="so-main">
                 <div className="so-title">

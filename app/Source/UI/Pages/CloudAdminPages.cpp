@@ -691,6 +691,14 @@ public:
             Rectangle<int> card (x, y, w, 104);
             c.card (card);
             c.text (String (i + 1), { x + 16, y + 12, 28, 40 }, sans (20.0f, Weight::Bold), amberText);
+            if (md)
+                c.grip (rowDrag, i, card, { x + 10, y + 56, 30, 38 }, "Move section " + String (i + 1), [this] (int from, int to)
+                {
+                    notes.rows.move (from, to);
+                    buildEditors();
+                    edited();
+                    refresh();
+                });
             const int by = y + 12;
             auto pill = [&] (Rectangle<int> rect, const String& label, std::function<void()> fn)
             {
@@ -745,6 +753,7 @@ public:
             y += 116;
         }
 
+        c.dropLine (rowDrag, x, w);
         if (md)
         {
             c.button ({ x, y, 160, 44 }, "Add section", BtnStyle::Primary, [this]
@@ -867,6 +876,7 @@ private:
 
     String songId, status;
     std::unique_ptr<juce::FileChooser> chooser;
+    DragList rowDrag;
     cloud::ChoirNotes notes;
     juce::TextEditor leadEditor, artistEditor;
     juce::OwnedArray<juce::TextEditor> noteEditors;

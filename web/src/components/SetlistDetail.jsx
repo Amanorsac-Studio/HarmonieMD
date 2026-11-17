@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import SongAssignments from './SongAssignments'
 import ServiceOrder from './ServiceOrder'
+import { useDragReorder, moved } from '../lib/useDragReorder'
 import ConfirmModal, { isDontAskSet } from './ConfirmModal'
 
 const REMOVE_SONG_DONT_ASK_KEY = 'hmd_hide_setlist_remove_confirm'
@@ -12,7 +13,7 @@ export default function SetlistDetail() {
     updateSetlist, addSong, deleteSong, updateSong, addExistingSongToSetlist, updateNotes,
     loadAssignments, assignmentsBySong,
     loadAttendance, attendance, inviteMember, removeFromSetlist, respondAttendance,
-    loadAvailability, awayOn,
+    loadAvailability, awayOn, reorderSetlistSongs,
   } = useStore()
 
   const isMD = teamMember?.role === 'md'
@@ -33,6 +34,9 @@ export default function SetlistDetail() {
     loadAttendance(sl.id)
     loadAvailability()
   }, [sl?.id])
+
+  // Declared before the early return below: hooks must run on every render.
+  const songDrag = useDragReorder((from, to) => sl && reorderSetlistSongs(sl.id, moved(sl.songs.map(x => x.setlistSongId), from, to)), isMD)
 
   if (!sl) return <p>Setlist not found.</p>
 
@@ -159,7 +163,8 @@ export default function SetlistDetail() {
       ) : sl.songs.map((song, i) => {
         const leaders = getLeaders(song.id)
         return (
-          <div key={song.id} className="song-row">
+          <div key={song.id} {...songDrag.rowProps(i)} className={'song-row' + (songDrag.rowProps(i).className || '')}>
+            {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
             <div className="snum">{i + 1}</div>
             <div className="sinfo" style={{ flex: 1 }}>
               <div className="stitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

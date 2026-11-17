@@ -399,6 +399,16 @@ export const useStore = create((set, get) => ({
       await supabase.from('setlist_items').update({ position: i }).eq('id', orderedIds[i])
   },
 
+  /** New order of a setlist's songs (ids of setlist_songs rows); shows at once, then saves. */
+  reorderSetlistSongs: async (setlistId, orderedSetlistSongIds) => {
+    set(s => ({ db: { ...s.db, setlists: s.db.setlists.map(sl => sl.id !== setlistId ? sl
+      : { ...sl, songs: orderedSetlistSongIds.map(id => sl.songs.find(x => x.setlistSongId === id)).filter(Boolean) }) } }))
+    for (let i = 0; i < orderedSetlistSongIds.length; i++) {
+      const { error } = await supabase.from('setlist_songs').update({ position: i + 1 }).eq('id', orderedSetlistSongIds[i])
+      if (error) { console.error(error); await get().loadDB(); return }
+    }
+  },
+
   updateSongChart: async (songId, { chart, timeSig, sequence, arrangementNotes, key }) => {
     const payload = { chart: chart ?? null, time_sig: timeSig || '4/4', sequence: sequence || null, arrangement_notes: arrangementNotes || null }
     if (key) payload.song_key = key

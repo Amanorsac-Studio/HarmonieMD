@@ -68,6 +68,16 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 - Not on the desktop yet: service order editing, song leaders (`song_assignments`), explorer ratings, profile photo, billing.
 - DB to run: `supabase/apply-to-live-3.sql` (010 + 011).
 
+## Drag-and-drop, service order editing, Cloudflare (2026-11-17)
+- **Desktop**: `Canvas::grip` / `DragList` / `DragGrip` give any list drag-to-reorder (also Up/Down keys). Used for the service order,
+  setlist songs and choir-notes sections. The service order is now editable on desktop (sections, items, songs from the setlist,
+  edit, delete). `HMD_DRAG_TEST=1` with `--screenshots` drives a real drag and prints the order before/after.
+- **Web**: `lib/useDragReorder.js` adds drag-to-reorder to the service order and setlist songs (`reorderSetlistSongs`).
+- **Cloudflare Pages**: `docs/cloudflare.md`, `web/wrangler.toml`, `web/public/_redirects`, `.github/workflows/deploy-web.yml`
+  (deploys from `main` when the two Cloudflare secrets exist). Not deployed: needs the owner's Cloudflare account.
+- Still missing versus Planning Center: positions/roles per service (who plays what), templates, multi-service plans, item
+  attachments, drag between sections on touch screens, web harmony notes playback.
+
 ## Choir view / MD view and choir notes on desktop (2026-11-16)
 - Studio has two views. **Choir view** (the only view for members; MDs/AMDs switch with a button): song timeline, "You sing <part>"
   with Everything / Only my part / Without my part, a card per part (volume, mute, solo, piano guide for generated notes), and the

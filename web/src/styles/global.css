@@ -471,3 +471,10 @@ main h2,.app-shell h2{font-family:var(--serif)}
   #cn-print .cn-pg-foot b{color:#111;font-weight:600}
   #cn-print .cn-pt tr.sp td,#cn-print .cn-pt tr.sp th{height:24pt;padding:0;border:0}
 }
+
+/* Drag to reorder (service order, setlist songs) */
+.so-grip{cursor:grab;color:var(--muted);font-size:13px;letter-spacing:-2px;user-select:none;flex:none;padding:0 2px}
+[draggable="true"]:active .so-grip{cursor:grabbing}
+.dragging{opacity:.45}
+.drop-before{box-shadow:inset 0 3px 0 var(--accent)}
+.drop-after{box-shadow:inset 0 -3px 0 var(--accent)}

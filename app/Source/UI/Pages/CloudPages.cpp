@@ -322,12 +322,35 @@ public:
 
         // Service order
         const auto& order = cloud.serviceOrder (setlistId);
+        const bool md = cloud.isMD();
         sectionTitle (c, "Service order", x, y, w);
-        y += 44;
+        if (md)
+        {
+            int bx = x + w;
+            auto add = [&] (const String& label, BtnStyle st, std::function<void()> fn)
+            {
+                const int bw = Canvas::buttonWidth (label, Icon::Plus);
+                bx -= bw;
+                c.button ({ bx, y - 4, bw, 40 }, label, st, std::move (fn), Icon::Plus);
+                bx -= 8;
+            };
+            add ("Item", BtnStyle::Primary, [this] { editItem ({}, "item"); });
+            add ("Section", BtnStyle::Secondary, [this] { editItem ({}, "header"); });
+            int missing = 0;
+            for (auto& ss : s->songs)
+            {
+                bool there = false;
+                for (auto& it : order) there = there || it.songId == ss.songId;
+                if (! there) ++missing;
+            }
+            if (missing > 0)
+                add (plural (missing, "song") + " from setlist", BtnStyle::Secondary, [this] { addSongsToOrder(); });
+        }
+        y += 48;
         if (order.isEmpty())
         {
-            c.paragraph (cloud.isMD() ? "Plan the service order in the web app (welcome, songs, message, response). It shows here and on everyone's phone."
-                                      : "The music director hasn't planned the service order yet.",
+            c.paragraph (md ? "Plan the service: add sections (Worship, Message...) and items with a length each, so the team sees the timing. Drag rows to reorder."
+                            : "The music director hasn't planned the service order yet.",
                          x, y, w, sans (15.5f), muted, 2);
             y += 50;
         }
@@ -335,38 +358,61 @@ public:
         {
             const int start = s->serviceTimes.size() > 0 ? minutesOf (s->serviceTimes[0]) : -1;
             int t = start >= 0 ? start * 60 : 0;
-            c.card ({ x, y, w, 0 });
-            for (auto& it : order)
+            const int gx = md ? 30 : 0;      // room for the drag handle
+            const int tools = md ? 84 : 0;   // room for edit and delete
+            for (int i = 0; i < order.size(); ++i)
             {
-                if (it.kind == "header")
-                {
-                    c.fill (Rectangle<int> (x, y, w, 40).toFloat(), sunken, 8.0f);
-                    c.text (it.title.toUpperCase(), { x + 18, y, w - 120, 40 }, sans (13.0f, Weight::Bold), inkSoft);
-                    if (start >= 0) c.text (clockText (t / 60), { x + w - 100, y, 84, 40 }, sans (14.0f, Weight::Semibold), muted, juce::Justification::centredRight);
-                    y += 46;
-                    t += it.lengthSec;
-                    continue;
-                }
+                const auto& it = order.getReference (i);
+                const bool header = it.kind == "header";
                 const String notes = [&] { juce::StringArray n; if (it.notes.isNotEmpty()) n.add (it.notes); n.addArray (it.cues); return n.joinIntoString (" · "_u); }();
-                const int rowH = notes.isEmpty() ? 52 : 74;
+                const int rowH = header ? 44 : notes.isEmpty() ? 52 : 74;
                 Rectangle<int> row (x, y, w, rowH);
-                c.hline (row.getBottom() - 1, x + 12, x + w - 12, lineSoft);
-                if (start >= 0) c.text (clockText (t / 60), { x + 14, y + 14, 60, 24 }, sans (15.0f, Weight::Semibold), muted);
-                int tx = x + 84;
-                c.text (it.title, { tx, y + 14, w - 400, 24 }, sans (16.5f, Weight::Semibold), ink);
-                if (it.kind == "song" && it.key.isNotEmpty())
-                    c.keyChip (tx + Canvas::measure (it.title, sans (16.5f, Weight::Semibold)) + 12, y + 26, prettyChord (it.key));
-                if (notes.isNotEmpty())
-                    c.text (notes, { tx, y + 40, w - 300, 22 }, sans (14.0f), muted);
-                c.text (it.who, { x + w - 300, y + 14, 200, 24 }, sans (15.0f), inkSoft, juce::Justification::centredRight);
-                c.text (lengthText (it.lengthSec), { x + w - 86, y + 14, 70, 24 }, sans (15.0f, Weight::Semibold), ink, juce::Justification::centredRight);
-                if (it.kind == "song" && it.songId.isNotEmpty())
+                if (header)
                 {
-                    const auto open = it.songId + "|" + setlistId;
-                    c.hit (row, "Open " + it.title, [this, open] { ctx.go (Route::CloudStudio, open); }, false, 6.0f);
+                    c.fill (row.withTrimmedBottom (4).toFloat(), sunken, 8.0f);
+                    c.text (it.title.toUpperCase(), { x + 18 + gx, y, w - 240, 40 }, sans (13.0f, Weight::Bold), inkSoft);
+                    if (start >= 0) c.text (clockText (t / 60), { x + w - 100 - tools, y, 84, 40 }, sans (14.0f, Weight::Semibold), muted, juce::Justification::centredRight);
+                }
+                else
+                {
+                    c.hline (row.getBottom() - 1, x + 12, x + w - 12, lineSoft);
+                    if (start >= 0) c.text (clockText (t / 60), { x + 14 + gx, y + 14, 60, 24 }, sans (15.0f, Weight::Semibold), muted);
+                    const int tx = x + 84 + gx;
+                    c.text (it.title, { tx, y + 14, w - 480, 24 }, sans (16.5f, Weight::Semibold), ink);
+                    if (it.kind == "song" && it.key.isNotEmpty())
+                        c.keyChip (tx + Canvas::measure (it.title, sans (16.5f, Weight::Semibold)) + 12, y + 26, prettyChord (it.key));
+                    if (notes.isNotEmpty())
+                        c.text (notes, { tx, y + 40, w - 380, 22 }, sans (14.0f), muted);
+                    c.text (it.who, { x + w - 300 - tools, y + 14, 200, 24 }, sans (15.0f), inkSoft, juce::Justification::centredRight);
+                    c.text (lengthText (it.lengthSec), { x + w - 86 - tools, y + 14, 70, 24 }, sans (15.0f, Weight::Semibold), ink, juce::Justification::centredRight);
+                    if (it.kind == "song" && it.songId.isNotEmpty())
+                    {
+                        const auto open = it.songId + "|" + setlistId;
+                        c.hit (row.withTrimmedLeft (gx).withTrimmedRight (tools), "Open " + it.title, [this, open] { ctx.go (Route::CloudStudio, open); }, false, 6.0f);
+                    }
+                }
+                if (md)
+                {
+                    c.grip (orderDrag, i, row, { x + 2, y + (header ? 2 : rowH / 2 - 18), 26, 36 }, "Move " + it.title, [this] (int from, int to)
+                    {
+                        ctx.cloud.moveServiceItem (setlistId, from, to, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); });
+                    });
+                    const int by = y + (header ? 2 : rowH / 2 - 18);
+                    const auto item = it;
+                    c.iconButton ({ x + w - 80, by, 36, 36 }, Icon::Edit, "Edit " + it.title, [this, item] { editItem (item, item.kind); }, muted);
+                    c.iconButton ({ x + w - 42, by, 36, 36 }, Icon::Trash, "Remove " + it.title, [this, id = it.id]
+                    {
+                        ctx.cloud.deleteServiceItem (setlistId, id, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+                    }, muted);
                 }
                 y += rowH;
                 t += it.lengthSec;
+            }
+            c.dropLine (orderDrag, x, w);
+            if (start >= 0)
+            {
+                c.text ("Ends about " + clockText (t / 60), { x, y + 6, w - 16, 22 }, sans (14.0f), muted, juce::Justification::centredRight);
+                y += 20;
             }
             y += 20;
         }
@@ -381,11 +427,19 @@ public:
             c.paragraph (cloud.isMD() ? "No songs yet. Choose Add song to pick from the library or write a new one." : "No songs on this setlist yet.", x, y, w, sans (15.5f), muted, 2);
             y += 40;
         }
-        for (auto& ss : s->songs)
+        for (int si = 0; si < s->songs.size(); ++si)
         {
+            const auto& ss = s->songs.getReference (si);
             auto* song = cloud.song (ss.songId);
             if (song == nullptr) continue;
             Rectangle<int> row (x, y, w, 64);
+            if (cloud.isMD())
+            {
+                c.grip (songDrag, si, row, { x - 30, y + 14, 26, 36 }, "Move " + song->title, [this] (int from, int to)
+                {
+                    ctx.cloud.moveSetlistSong (setlistId, from, to, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); });
+                });
+            }
             String detail;
             if (song->bpm > 0) detail << String ((int) song->bpm) << " bpm · "_u;
             detail << song->timeSig;
@@ -403,6 +457,7 @@ public:
                       done ? Icon::Check : Icon::None, ! done);
             y += 68;
         }
+        c.dropLine (songDrag, x, w);
         y += 24;
 
         // Team
@@ -460,6 +515,79 @@ public:
     }
 
 private:
+    static int parseLength (const String& text)
+    {
+        const auto t = text.trim();
+        if (t.containsChar (':')) return t.upToFirstOccurrenceOf (":", false, false).getIntValue() * 60 + t.fromFirstOccurrenceOf (":", false, false).getIntValue();
+        return juce::roundToInt (t.getDoubleValue() * 60.0);
+    }
+
+    /** Add (empty id) or change a section heading or an item of the service. */
+    void editItem (cloud::ServiceItem it, const String& kind)
+    {
+        it.kind = kind;
+        const bool isNew = it.id.isEmpty();
+        if (kind == "header")
+        {
+            askText (isNew ? "New section" : "Edit section", "A heading such as Pre-service, Worship or Message.", { "Section name" }, { it.title }, "Save",
+                     [this, it] (juce::StringArray v) mutable
+            {
+                if (v[0].isEmpty()) return;
+                it.title = v[0];
+                it.lengthSec = 0;
+                ctx.cloud.saveServiceItem (setlistId, it, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+            });
+            return;
+        }
+        askText (isNew ? "New item" : "Edit item", "Length in minutes (5) or minutes:seconds (5:30). Separate cues with a comma.",
+                 { "Title", "Who", "Length", "Key (songs)", "Notes", "Cues" },
+                 { it.title, it.who, it.lengthSec > 0 ? lengthText (it.lengthSec) : String ("5"), it.key, it.notes, it.cues.joinIntoString (", ") }, "Save",
+                 [this, it] (juce::StringArray v) mutable
+        {
+            if (v[0].isEmpty()) { ctx.say ("An item needs a title."); return; }
+            it.title = v[0];
+            it.who = v[1];
+            it.lengthSec = juce::jmax (0, parseLength (v[2]));
+            it.key = v[3];
+            it.notes = v[4];
+            it.cues.clear();
+            for (auto& cue : juce::StringArray::fromTokens (v[5], ",", {})) if (cue.trim().isNotEmpty()) it.cues.add (cue.trim());
+            ctx.cloud.saveServiceItem (setlistId, it, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+        });
+    }
+
+    /** Puts every setlist song that isn't in the order yet at the end of it. */
+    void addSongsToOrder()
+    {
+        auto* sl = ctx.cloud.setlist (setlistId);
+        if (sl == nullptr) return;
+        juce::Array<cloud::ServiceItem> toAdd;
+        int position = ctx.cloud.serviceOrder (setlistId).size();
+        for (auto& ss : sl->songs)
+        {
+            bool there = false;
+            for (auto& it : ctx.cloud.serviceOrder (setlistId)) there = there || it.songId == ss.songId;
+            auto* song = ctx.cloud.song (ss.songId);
+            if (there || song == nullptr) continue;
+            cloud::ServiceItem it;
+            it.kind = "song"; it.title = song->title; it.songId = song->id; it.key = song->key == "?" ? String() : song->key;
+            it.who = "Worship team"; it.lengthSec = 300; it.position = position++;
+            toAdd.add (it);
+        }
+        addNext (toAdd, 0);
+    }
+
+    void addNext (juce::Array<cloud::ServiceItem> items, int i)
+    {
+        if (i >= items.size()) { refresh(); return; }
+        ctx.cloud.saveServiceItem (setlistId, items[i], [this, items, i, safe = juce::Component::SafePointer<SetlistPage> (this)] (String e)
+        {
+            if (safe == nullptr) return;
+            if (e.isNotEmpty()) { ctx.say (e); return; }
+            addNext (items, i + 1);
+        });
+    }
+
     void addSong()
     {
         auto* sl = ctx.cloud.setlist (setlistId);
@@ -542,6 +670,7 @@ private:
     }
 
     String setlistId;
+    DragList orderDrag, songDrag;
 };
 
 // ===========================================================================
