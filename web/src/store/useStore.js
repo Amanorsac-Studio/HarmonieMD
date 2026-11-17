@@ -707,7 +707,7 @@ export const useStore = create((set, get) => ({
     const { data, error } = await supabase.from('setlist_attendance').select('*, team_members(name, initials, part)').eq('setlist_id', setlistId)
     if (error) { console.error(error); return }
     set({ attendance: (data || []).map(a => ({
-      id: a.id, setlist_id: a.setlist_id, member_id: a.member_id, status: a.status,
+      id: a.id, setlist_id: a.setlist_id, member_id: a.member_id, status: a.status, position: a.position || '',
       member_name: a.team_members?.name, member_initials: a.team_members?.initials, member_part: a.team_members?.part,
     })) })
   },
@@ -721,6 +721,47 @@ export const useStore = create((set, get) => ({
     const { error } = await supabase.from('setlist_attendance').delete().eq('id', attendanceId)
     if (error) { console.error(error); return }
     await get().loadAttendance(setlistId)
+  },
+  /** MD: what this person plays or sings at this service. */
+  setPosition: async (attendanceId, setlistId, position) => {
+    const value = (position || '').trim()
+    set(s => ({ attendance: s.attendance.map(a => a.id === attendanceId ? { ...a, position: value } : a) }))
+    const { error } = await supabase.from('setlist_attendance').update({ position: value || null }).eq('id', attendanceId)
+    if (error) { console.error(error); await get().loadAttendance(setlistId); return false }
+    return true
+  },
+  /** MD: copies another service's order and team (with positions) into this one. */
+  copyService: async (fromId, toId) => {
+    const teamId = get().team?.id
+    const [items, people, mineItems, minePeople] = await Promise.all([
+      supabase.from('setlist_items').select('*').eq('setlist_id', fromId).order('position'),
+      supabase.from('setlist_attendance').select('*').eq('setlist_id', fromId),
+      supabase.from('setlist_items').select('id').eq('setlist_id', toId),
+      supabase.from('setlist_attendance').select('member_id').eq('setlist_id', toId),
+    ])
+    const failed = [items, people, mineItems, minePeople].find(r => r.error)
+    if (failed) { console.error(failed.error); return false }
+    let next = mineItems.data.length
+    const newItems = items.data.map(r => ({
+      setlist_id: toId, team_id: teamId, kind: r.kind, title: r.title, who: r.who, length_sec: r.length_sec,
+      song_library_id: r.song_library_id, song_key: r.song_key, notes: r.notes, cues: r.cues, position: next++,
+    }))
+    if (newItems.length) {
+      const { error } = await supabase.from('setlist_items').insert(newItems)
+      if (error) { console.error(error); return false }
+    }
+    const already = new Set(minePeople.data.map(r => r.member_id))
+    const newPeople = people.data.filter(r => !already.has(r.member_id)).map(r => {
+      const row = { setlist_id: toId, team_id: teamId, member_id: r.member_id, status: 'invited' }
+      if (r.position) row.position = r.position
+      return row
+    })
+    if (newPeople.length) {
+      const { error } = await supabase.from('setlist_attendance').insert(newPeople)
+      if (error) { console.error(error); return false }
+    }
+    await Promise.all([get().loadServiceOrder(toId), get().loadAttendance(toId)])
+    return true
   },
   respondAttendance: async (attendanceId, setlistId, status) => {
     const { error } = await supabase.from('setlist_attendance').update({ status }).eq('id', attendanceId)

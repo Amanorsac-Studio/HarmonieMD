@@ -12,7 +12,7 @@ export default function SetlistDetail() {
     teamMember, db, dbError, setPage, currentSetlistId,
     updateSetlist, addSong, deleteSong, updateSong, addExistingSongToSetlist, updateNotes,
     loadAssignments, assignmentsBySong,
-    loadAttendance, attendance, inviteMember, removeFromSetlist, respondAttendance,
+    loadAttendance, attendance, inviteMember, removeFromSetlist, respondAttendance, setPosition, copyService,
     loadAvailability, awayOn, reorderSetlistSongs,
   } = useStore()
 
@@ -202,7 +202,12 @@ export default function SetlistDetail() {
               {confirmed.length} confirmed · {declined.length} declined · {invited.length} pending
             </span>
           </h2>
-          {isMD && <button className="btn btn-primary" onClick={() => setModal('roster')}>＋ Add Member</button>}
+          {isMD && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {db.setlists.length > 1 && <button className="btn" onClick={() => setModal('copy')} title="Bring in the service order and team from another service">Copy a service</button>}
+              <button className="btn btn-primary" onClick={() => setModal('roster')}>＋ Add Member</button>
+            </div>
+          )}
         </div>
 
         {attendance.length === 0 ? (
@@ -216,6 +221,12 @@ export default function SetlistDetail() {
               <div style={{ fontSize: 13, fontWeight: 600 }}>{a.member_name}</div>
               <div style={{ fontSize: 11, color: 'var(--muted)' }}>{a.member_part}</div>
             </div>
+            {isMD ? (
+              <input className="pos-input" list="hmd-positions" defaultValue={a.position} key={a.id + a.position} placeholder="Set position"
+                aria-label={`Position for ${a.member_name}`}
+                onBlur={e => e.target.value.trim() !== a.position && setPosition(a.id, sl.id, e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
+            ) : a.position && <span className="pos-chip">{a.position}</span>}
             {awayOn(a.member_id, sl.serviceDate) && (
               <span title={awayOn(a.member_id, sl.serviceDate).note || 'Blocked this date'} style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px dashed var(--warn-line)' }}>Away</span>
             )}
@@ -305,6 +316,33 @@ export default function SetlistDetail() {
               <button className="btn" onClick={() => setModal(null)}>Cancel</button>
               <button className="btn btn-primary" onClick={handleEditSong}>Save</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      <datalist id="hmd-positions">
+        {['Worship leader', 'Soprano', 'Alto', 'Tenor', 'Bass', 'Keys', 'Acoustic guitar', 'Electric guitar', 'Bass guitar', 'Drums', 'Sound', 'Slides'].map(p => <option key={p} value={p} />)}
+      </datalist>
+
+      {/* Copy a service */}
+      {modal === 'copy' && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setModal(null)}>
+          <div className="modal">
+            <h3>Copy a service</h3>
+            <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>Brings in that service's order and its team with their positions. Everyone is asked to confirm again. Nothing here is removed.</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto' }}>
+              {db.setlists.filter(x => x.id !== sl.id).map(x => (
+                <button key={x.id} className="btn" style={{ justifyContent: 'space-between', textAlign: 'left' }} onClick={async () => {
+                  setModal(null)
+                  const ok = await copyService(x.id, sl.id)
+                  setPageErr(ok ? '' : "Couldn't copy that service. Please try again.")
+                }}>
+                  <span style={{ fontWeight: 600 }}>{x.title}</span>
+                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>{x.serviceDate || x.date || ''}</span>
+                </button>
+              ))}
+            </div>
+            <div className="modal-btns"><button className="btn" onClick={() => setModal(null)}>Cancel</button></div>
           </div>
         </div>
       )}

@@ -65,7 +65,8 @@ struct ServiceItem
     juce::StringArray cues;
 };
 
-struct Attendance { juce::String id, memberId, status; };
+/** `position` is what they play or sing at this service ("Keys", "Soprano"). */
+struct Attendance { juce::String id, memberId, status, position; };
 
 /** A member's "I can't serve" dates (yyyy-mm-dd, inclusive). */
 struct Away

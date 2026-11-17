@@ -714,7 +714,7 @@ public:
             {
                 choose (sections(), [this, i] (int k) { notes.rows.getReference (i).sec = sections()[k]; edited(); refresh(); }, sections().indexOf (notes.rows[i].sec));
             });
-            pill ({ x + 300, by, 100, 40 }, String (r.times) + (r.half ? "\xc2\xbd" : "") + "\xc3\x97", [this, i]
+            pill ({ x + 300, by, 100, 40 }, String (r.times) + (r.half ? "\xc2\xbd"_u : String()) + "\xc3\x97"_u, [this, i]
             {
                 juce::StringArray t;
                 for (int k = 1; k <= 8; ++k) t.add (String (k) + juce::String::fromUTF8 ("\xc3\x97"));

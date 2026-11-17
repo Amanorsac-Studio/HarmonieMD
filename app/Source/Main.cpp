@@ -17,6 +17,7 @@ public:
             { "02-explore-guest", { Route::Explore, {} }, dw, dh, "" },
             { "03-setlists", { Route::Setlists, {} }, dw, dh, "demo" },
             { "04-setlist", { Route::Setlist, "l1" }, dw, dh, "demo" },
+            { "19-setlist-team", { Route::Setlist, "l1" }, dw, 1500, "demo" },
             { "05-songs", { Route::TeamSongs, {} }, dw, dh, "demo" },
             { "06-studio", { Route::CloudStudio, "s1|l1" }, dw, dh, "demo" },
             { "07-studio-chart", { Route::CloudStudio, "s1|l1|chart" }, dw, dh, "demo" },

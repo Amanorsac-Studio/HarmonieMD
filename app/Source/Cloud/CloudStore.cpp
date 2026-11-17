@@ -330,7 +330,7 @@ void CloudStore::loadSetlistDetail (const String& setlistId, Done done)
     run<std::pair<Response, Response>> ([this, setlistId]
     {
         return std::make_pair (client.select ("setlist_items?select=*&setlist_id=" + eq (setlistId) + "&order=position"),
-                               client.select ("setlist_attendance?select=id,member_id,status&setlist_id=" + eq (setlistId)));
+                               client.select ("setlist_attendance?select=*&setlist_id=" + eq (setlistId)));
     }, [this, setlistId, done] (std::pair<Response, Response> r)
     {
         auto& order = orderBySetlist[setlistId];
@@ -715,6 +715,65 @@ void CloudStore::invite (const String& setlistId, const String& memberId, Done d
     });
 }
 
+void CloudStore::setPosition (const String& setlistId, const String& attendanceId, const String& position, Done done)
+{
+    auto& att = attendanceBySetlist[setlistId];
+    for (auto& a : att)
+        if (a.id == attendanceId) a.position = position.trim();
+    sendChangeMessage();
+    if (demo) { if (done) done ({}); return; }
+    const auto value = position.trim().isEmpty() ? juce::var() : juce::var (position.trim());
+    run<Response> ([this, attendanceId, value] { return client.update ("setlist_attendance?id=" + eq (attendanceId), obj ({ { "position", value } })); },
+                   [this, setlistId, done] (Response r)
+    {
+        if (! r.ok()) { loadSetlistDetail (setlistId); if (done) done (friendly (r)); return; }
+        if (done) done ({});
+    });
+}
+
+void CloudStore::copyService (const String& fromId, const String& toId, Done done)
+{
+    if (demo) { if (done) done ({}); return; }
+    const auto teamId = teamInfo.id;
+    run<Response> ([this, fromId, toId, teamId]
+    {
+        auto items  = client.select ("setlist_items?select=*&setlist_id=" + eq (fromId) + "&order=position");
+        if (! items.ok()) return items;
+        auto people = client.select ("setlist_attendance?select=*&setlist_id=" + eq (fromId));
+        if (! people.ok()) return people;
+        auto mineItems  = client.select ("setlist_items?select=id&setlist_id=" + eq (toId));
+        auto minePeople = client.select ("setlist_attendance?select=member_id&setlist_id=" + eq (toId));
+        if (! mineItems.ok()) return mineItems;
+        if (! minePeople.ok()) return minePeople;
+
+        int next = rows (mineItems).size();
+        juce::Array<juce::var> newItems;
+        for (auto& v : rows (items))
+            newItems.add (obj ({ { "setlist_id", toId }, { "team_id", teamId }, { "kind", v["kind"] }, { "title", v["title"] }, { "who", v["who"] },
+                                 { "length_sec", v["length_sec"] }, { "song_library_id", v["song_library_id"] }, { "song_key", v["song_key"] },
+                                 { "notes", v["notes"] }, { "cues", v["cues"] }, { "position", next++ } }));
+        if (! newItems.isEmpty())
+            if (auto r = client.insert ("setlist_items", juce::var (newItems)); ! r.ok()) return r;
+
+        juce::StringArray already;
+        for (auto& v : rows (minePeople)) already.add (v["member_id"].toString());
+        juce::Array<juce::var> newPeople;
+        for (auto& v : rows (people))
+            if (! already.contains (v["member_id"].toString()))
+                newPeople.add (obj ({ { "setlist_id", toId }, { "team_id", teamId }, { "member_id", v["member_id"] },
+                                      { "status", "invited" }, { "position", v["position"] } }));
+        if (! newPeople.isEmpty())
+            return client.insert ("setlist_attendance", juce::var (newPeople));
+        Response fine;
+        fine.status = 200;
+        return fine;
+    }, [this, toId, done] (Response r)
+    {
+        if (! r.ok()) { if (done) done (friendly (r)); return; }
+        loadSetlistDetail (toId, done);
+    });
+}
+
 void CloudStore::removeFromSetlist (const String& setlistId, const String& attendanceId, Done done)
 {
     run<Response> ([this, attendanceId] { return client.remove ("setlist_attendance?id=" + eq (attendanceId)); }, [this, setlistId, done] (Response r)
@@ -1093,11 +1152,11 @@ void CloudStore::loadDemo()
 
     auto& att = attendanceBySetlist["l1"];
     att.clear();
-    att.add ({ "a1", "m2", "confirmed" });
-    att.add ({ "a2", "m3", "confirmed" });
-    att.add ({ "a3", "m4", "invited" });
-    att.add ({ "a4", "m5", "declined" });
-    att.add ({ "a5", "m6", "confirmed" });
+    att.add ({ "a1", "m2", "confirmed", "Worship leader" });
+    att.add ({ "a2", "m3", "confirmed", "Keys" });
+    att.add ({ "a3", "m4", "invited", "Alto" });
+    att.add ({ "a4", "m5", "declined", "Drums" });
+    att.add ({ "a5", "m6", "confirmed", {} });
 
     memberList.add (parseMember (obj ({ { "id", "m7" }, { "name", "Naa Adjei" }, { "part", "soprano" }, { "role", "choir" }, { "status", "pending" } })));
     memberList.getReference (4).role = "amd";

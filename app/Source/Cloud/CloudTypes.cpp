@@ -202,7 +202,7 @@ Notice parseNotice (const juce::var& v)
 
 Attendance parseAttendance (const juce::var& v)
 {
-    return { str (v, "id"), str (v, "member_id"), str (v, "status") };
+    return { str (v, "id"), str (v, "member_id"), str (v, "status"), str (v, "position") };
 }
 
 Clip parseClip (const juce::var& v)

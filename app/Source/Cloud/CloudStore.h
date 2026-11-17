@@ -106,6 +106,10 @@ public:
     // --- Scheduling ----------------------------------------------------------------------
     void invite (const juce::String& setlistId, const juce::String& memberId, Done);
     void removeFromSetlist (const juce::String& setlistId, const juce::String& attendanceId, Done);
+    /** MD: what this person plays or sings at this service. Empty clears it. */
+    void setPosition (const juce::String& setlistId, const juce::String& attendanceId, const juce::String& position, Done);
+    /** MD: copies another service's order and team (with their positions) into this one. */
+    void copyService (const juce::String& fromSetlistId, const juce::String& toSetlistId, Done);
     void loadAvailability (Done = {});
     const juce::Array<Away>& availability() const { return awayList; }
     /** True if the member has marked this date (yyyy-mm-dd) as away. */

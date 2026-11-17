@@ -22,7 +22,8 @@ Source Serif 4 headings.
 - We measure latency (test chirp) and place takes by it; a take that would start before 0:00 keeps its alignment with `clip_offset`.
 
 ## Live database status (project krqpqiazohafojnjybuz)
-All migrations 000–009 are live (`apply-to-live.sql` and `apply-to-live-2.sql` were run).
+Migrations 000–012 are live (`apply-to-live.sql` through `apply-to-live-4.sql` were run).
+**Not yet run: `apply-to-live-5.sql` (013 positions).** Until it is, setting a position fails with a message; everything else works.
 Checked: guests see 0 setlists, can list public songs and download their audio; take columns exist.
 
 ## Desktop app: how it fits together
@@ -135,9 +136,18 @@ Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. St
 - Windows installer (preview release) installed and signed in by the owner. Recording + Save on desktop,
   then hearing that take on the web, has not been confirmed yet.
 
+## Positions and copying a service (2026-11-17)
+- `setlist_attendance.position` (013): one line of free text per person per service ("Keys", "Soprano", "Drums, BGV").
+  Trigger `hmd_guard_attendance_update`: a member can still confirm or decline, but only the MD changes position, member or setlist.
+- Desktop: on a service's Team section each person's chip shows their position; the MD clicks the chip to pick one
+  (list plus "Something else..."). `CloudStore::setPosition`.
+- Web: the MD types or picks the position on the roster row (`.pos-input` with a datalist); members see a chip. `setPosition` in the store.
+- "Copy a service" (desktop: Service order header; web: Service Roster header) appends another service's order and adds its team
+  with their positions as invited. This is how templates work for now: keep a service as the pattern and copy it. `copyService` in both stores.
+  It does not copy the setlist's songs themselves; song rows in the order keep their link to the library song.
+
 ## Next
-1. Record and Save a take on desktop; confirm it plays on the web (and a web take plays on desktop).
-2. macOS build: the macOS CI job is cancelled at the GitHub account level; needs enabling there.
-3. Editing service order and charts on desktop (web-only today).
-4. Per-lane volume faders and EQ on desktop (web has them).
-5. Licensing: closed-source distribution needs a commercial JUCE licence.
+1. Harmony notes shown and played on the web (desktop only today).
+2. Record and Save a take on desktop; confirm it plays on the web (and a web take plays on desktop).
+3. macOS build: the macOS CI job is cancelled at the GitHub account level; needs enabling there.
+4. Licensing: closed-source distribution needs a commercial JUCE licence.

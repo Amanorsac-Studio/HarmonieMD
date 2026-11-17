@@ -553,3 +553,9 @@ main h2,.app-shell h2{font-family:var(--serif)}
 @media (prefers-reduced-motion:reduce){.lp .btn{transition:none}.lp .btn:hover{transform:none}}
 .lp-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--key-bg,#E7E4F2);color:var(--key-text,#3B2F75);font-size:11px;font-weight:700;letter-spacing:.03em;vertical-align:middle}
 .lp-section>.lp-wrap>h2+.lp-sub{margin-top:-22px!important}
+
+/* Positions on the service roster */
+.pos-input { width: 150px; font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 20px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); }
+.pos-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--panel); }
+.pos-chip { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: var(--ok-bg); color: var(--green); }
+@media (max-width: 560px) { .pos-input { width: 110px; } }

@@ -336,6 +336,7 @@ public:
             };
             add ("Item", BtnStyle::Primary, [this] { editItem ({}, "item"); });
             add ("Section", BtnStyle::Secondary, [this] { editItem ({}, "header"); });
+            add ("Copy a service", BtnStyle::Secondary, [this] { copyFromService(); });
             int missing = 0;
             for (auto& ss : s->songs)
             {
@@ -489,19 +490,33 @@ public:
                     any = true;
                 }
                 const bool away = cloud.isAway (m->id, day);
+                const bool md = cloud.isMD();
+                const String pos = a.position.isNotEmpty() ? a.position : (md ? String ("Set position") : String());
                 const int nameW = Canvas::measure (m->name, sans (15.0f));
+                const int posW = pos.isNotEmpty() ? Canvas::measure (pos, sans (13.5f)) + 22 : 0;
                 const int awayW = away ? Canvas::badgeWidth ("Away") + 8 : 0;
-                const int tw = nameW + 56 + awayW + (cloud.isMD() ? 30 : 0);
+                const int tw = nameW + 56 + posW + awayW + (md ? 30 : 0);
                 if (cx + tw > x + w) { cx = x; y += 46; }
                 c.fill (Rectangle<int> (cx, y, tw, 38).toFloat(), surface, 19.0f);
                 c.outline (Rectangle<int> (cx, y, tw, 38).toFloat(), away ? amberLine : line, 19.0f);
                 c.avatar ({ (float) cx + 5.0f, (float) y + 5.0f, 28.0f, 28.0f }, m->initials,
                           gs == "confirmed" ? okBg : gs == "declined" ? redBg : sunken, gs == "confirmed" ? okText : gs == "declined" ? redText : inkSoft);
                 c.text (m->name, { cx + 40, y, nameW + 8, 38 }, sans (15.0f), ink);
-                if (away) c.badge (cx + 44 + nameW, y + 19, Tone::Pending, "Away");
-                if (cloud.isMD())
+                if (pos.isNotEmpty())
                 {
-                    c.text ("\xc3\x97", { cx + tw - 30, y, 24, 38 }, sans (18.0f), muted, juce::Justification::centred);
+                    const Rectangle<int> pr (cx + 46 + nameW, y + 7, posW - 6, 24);
+                    c.fill (pr.toFloat(), a.position.isNotEmpty() ? greenSoft : sunken, 12.0f);
+                    c.text (pos, pr, sans (13.5f), a.position.isNotEmpty() ? green : muted, juce::Justification::centred);
+                }
+                if (md)
+                    c.hit ({ cx, y, tw - 32, 38 }, "Choose what " + m->name + " plays or sings", [this, aid = a.id, current = a.position, name = m->name]
+                    {
+                        choosePosition (aid, current, name);
+                    }, false, 19.0f);
+                if (away) c.badge (cx + 44 + nameW + posW, y + 19, Tone::Pending, "Away");
+                if (md)
+                {
+                    c.text ("\xc3\x97"_u, { cx + tw - 30, y, 24, 38 }, sans (18.0f), muted, juce::Justification::centred);
                     c.hit ({ cx + tw - 32, y, 32, 38 }, "Remove " + m->name + " from this service", [this, aid = a.id]
                     {
                         ctx.cloud.removeFromSetlist (setlistId, aid, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
@@ -620,6 +635,47 @@ private:
                     if (e.isNotEmpty() || newId.isEmpty()) { ctx.say (e.isNotEmpty() ? e : String ("Couldn't create the song")); return; }
                     ctx.cloud.addSongToSetlist (setlistId, newId, [this] (String e2) { ctx.say (e2.isNotEmpty() ? e2 : String ("Song created and added")); refresh(); });
                 });
+            });
+        });
+    }
+
+    void choosePosition (const String& attendanceId, const String& current, const String& name)
+    {
+        const juce::StringArray options { "Worship leader", "Soprano", "Alto", "Tenor", "Bass", "Keys", "Acoustic guitar", "Electric guitar",
+                                          "Bass guitar", "Drums", "Sound", "Slides", "Something else...", "No position" };
+        auto set = [this, attendanceId] (const String& p)
+        {
+            ctx.cloud.setPosition (setlistId, attendanceId, p, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+        };
+        choose (options, [this, options, set, current, name] (int i)
+        {
+            if (i == options.size() - 1) { set ({}); return; }
+            if (i == options.size() - 2)
+            {
+                askText ("Position for " + name, "What they play or sing at this service. Use a comma for more than one.", { "Position" }, { current }, "Save",
+                         [set] (juce::StringArray v) { set (v[0]); });
+                return;
+            }
+            set (options[i]);
+        }, options.indexOf (current));
+    }
+
+    void copyFromService()
+    {
+        juce::StringArray names, ids;
+        for (auto& sl : ctx.cloud.setlists())
+        {
+            if (sl.id == setlistId) continue;
+            names.add (sl.title + (sl.date.isNotEmpty() ? "  \xc2\xb7  "_u + sl.date : String()));
+            ids.add (sl.id);
+        }
+        if (names.isEmpty()) { ctx.say ("There is no other service to copy from yet."); return; }
+        choose (names, [this, ids] (int i)
+        {
+            ctx.cloud.copyService (ids[i], setlistId, [this] (String e)
+            {
+                ctx.say (e.isNotEmpty() ? e : String ("Copied the service order and the team. Everyone is asked to confirm again."));
+                refresh();
             });
         });
     }
