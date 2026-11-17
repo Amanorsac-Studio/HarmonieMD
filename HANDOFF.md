@@ -22,8 +22,8 @@ Source Serif 4 headings.
 - We measure latency (test chirp) and place takes by it; a take that would start before 0:00 keeps its alignment with `clip_offset`.
 
 ## Live database status (project krqpqiazohafojnjybuz)
-Migrations 000–012 are live (`apply-to-live.sql` through `apply-to-live-4.sql` were run).
-**Not yet run (checked live 2026-11-17, column missing): `apply-to-live-5.sql` (013 positions).** Until it is, setting a position fails with a message; everything else works.
+Migrations 000–013 are live (`apply-to-live.sql` through `apply-to-live-5.sql` were run).
+`apply-to-live-5.sql` (013 positions) was run too; the `position` column answers on the live API (checked 2026-11-17).
 Checked: guests see 0 setlists, can list public songs and download their audio; take columns exist.
 
 ## Desktop app: how it fits together
