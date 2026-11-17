@@ -293,6 +293,7 @@ export const useStore = create((set, get) => ({
           chart: ss.song_library?.chart || '', timeSig: ss.song_library?.time_sig || '4/4',
           sequence: ss.song_library?.sequence || '', arrangementNotes: ss.song_library?.arrangement_notes || '',
           choirNotes: normaliseNotes(ss.song_library?.choir_notes),
+          harmony: ss.song_library?.harmony || null,
           practiced: ss.practiced_count || 0,
         }))
       }))
@@ -303,6 +304,7 @@ export const useStore = create((set, get) => ({
         id: s.id, title: s.title, key: s.song_key, bpm: s.bpm, isPublic: !!s.is_public,
         chart: s.chart || '', timeSig: s.time_sig || '4/4', sequence: s.sequence || '', arrangementNotes: s.arrangement_notes || '',
         choirNotes: normaliseNotes(s.choir_notes),
+        harmony: s.harmony || null,
         category: s.category || null, coverImageUrl: s.cover_image_url || null,
         hasAudio: songsWithAudio.has(s.id),
         previewPeaks: previewBySong[s.id]?.peaks || null,

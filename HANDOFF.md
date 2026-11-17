@@ -23,7 +23,7 @@ Source Serif 4 headings.
 
 ## Live database status (project krqpqiazohafojnjybuz)
 Migrations 000–012 are live (`apply-to-live.sql` through `apply-to-live-4.sql` were run).
-**Not yet run: `apply-to-live-5.sql` (013 positions).** Until it is, setting a position fails with a message; everything else works.
+**Not yet run (checked live 2026-11-17, column missing): `apply-to-live-5.sql` (013 positions).** Until it is, setting a position fails with a message; everything else works.
 Checked: guests see 0 setlists, can list public songs and download their audio; take columns exist.
 
 ## Desktop app: how it fits together
@@ -146,8 +146,14 @@ Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. St
   with their positions as invited. This is how templates work for now: keep a service as the pattern and copy it. `copyService` in both stores.
   It does not copy the setlist's songs themselves; song rows in the order keep their link to the library song.
 
+## Harmony notes on the web (2026-11-17)
+`web/src/components/HarmonyPanel.jsx`, shown in the choir view and the classic MD view when `song.harmony` has notes.
+A 12-second piano roll follows the playhead, with chord names, part chips (tap to hide and silence a part) and a piano-like
+sound scheduled on the shared audio clock a quarter second ahead, so it follows seek, loop, speed and song pitch.
+Read-only: notes are made and edited on desktop. Not shown in the multi-track editor or the guest Explore player yet.
+Checked in a browser with sample notes (right number of notes scheduled, a hidden part goes silent); not yet with a real song signed in.
+
 ## Next
-1. Harmony notes shown and played on the web (desktop only today).
-2. Record and Save a take on desktop; confirm it plays on the web (and a web take plays on desktop).
-3. macOS build: the macOS CI job is cancelled at the GitHub account level; needs enabling there.
-4. Licensing: closed-source distribution needs a commercial JUCE licence.
+1. Record and Save a take on desktop; confirm it plays on the web (and a web take plays on desktop).
+2. macOS build: the macOS CI job is cancelled at the GitHub account level; needs enabling there.
+3. Licensing: closed-source distribution needs a commercial JUCE licence.

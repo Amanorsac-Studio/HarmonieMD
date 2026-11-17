@@ -5,6 +5,7 @@ import Timeline from './Timeline'
 import FaderCard from './FaderCard'
 import ChartPanel from './ChartPanel'
 import ChoirNotesPanel from './ChoirNotesPanel'
+import HarmonyPanel from './HarmonyPanel'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconChevronRight,
   IconCheck, IconMusic, IconRefresh, IconSliders,
@@ -185,6 +186,7 @@ export default function ChoirView() {
         </div>
       )}
 
+      <HarmonyPanel song={song} />
       <ChartPanel song={song} isMD={isMD} />
       <ChoirNotesPanel song={song} isMD={isMD} />
 
