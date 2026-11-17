@@ -68,6 +68,17 @@ Checked: guests see 0 setlists, can list public songs and download their audio; 
 - Not on the desktop yet: service order editing, song leaders (`song_assignments`), explorer ratings, profile photo, billing.
 - DB to run: `supabase/apply-to-live-3.sql` (010 + 011).
 
+## Marketing homepage and desktop feel (2026-11-17)
+- **Web homepage** (`web/src/components/Landing.jsx`, `.lp-*` styles): what signed-out visitors see first, like Planning Center's
+  site. Hero, features, three showcases, steps, pricing (Free 5 / Pro $29 / Team $49 members), final call to action.
+  **Log in / Start free** open the app's own sign-in; **Explore songs** opens guest listening (`/#explore` goes straight there).
+  Signed-in users never see it. Screenshots in `web/public/site/` are of the desktop app with demo data; the page says so, and
+  tags the desktop-only features. No testimonials or usage numbers (there are none yet).
+- **Desktop dialogs**: `ui::askText` / `ui::confirm` are now in-app sheets (`Common.cpp`, host set by `ui::setDialogHost`), not
+  `juce::AlertWindow`. Menus restyled in `Theme.cpp`. `CloudStore::busy()` drives a loading bar in `MainComponent`.
+  A page fade-in was tried and removed: `ComponentAnimator::fadeIn` left pages blank.
+- `HMD_DIALOG_TEST=1` with `--screenshots` captures both dialog kinds.
+
 ## Drag-and-drop, service order editing, Cloudflare (2026-11-17)
 - **Desktop**: `Canvas::grip` / `DragList` / `DragGrip` give any list drag-to-reorder (also Up/Down keys). Used for the service order,
   setlist songs and choir-notes sections. The service order is now editable on desktop (sections, items, songs from the setlist,

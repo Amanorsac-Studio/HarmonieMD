@@ -17,6 +17,7 @@ import Announcements from './Announcements'
 import Explorer from './Explorer'
 import ExplorePlayer from './ExplorePlayer'
 import ProfilePage from './ProfilePage'
+import Landing from './Landing'
 import '../styles/global.css'
 
 // Signed-out visitors can browse Explore and listen to public songs with no
@@ -24,16 +25,22 @@ import '../styles/global.css'
 function GuestShell() {
   const { page, explorerSongs, explorerSongId } = useStore()
   const [wantsAuth, setWantsAuth] = useState(false)
+  // Visitors land on the homepage; "Explore songs" opens the guest listening pages.
+  const [browsing, setBrowsing] = useState(() => window.location.hash === '#explore')
+
+  if (!wantsAuth && !browsing) {
+    return <Landing onLogin={() => setWantsAuth(true)} onExplore={() => setBrowsing(true)} />
+  }
 
   if (wantsAuth) {
     return (
       <div>
         <div className="topbar">
-          <div className="logo" style={{ cursor: 'pointer' }} onClick={() => setWantsAuth(false)}>Harmonie<span>MD</span></div>
+          <div className="logo" style={{ cursor: 'pointer' }} onClick={() => { setWantsAuth(false); setBrowsing(false) }}>Harmonie<span>MD</span></div>
           <div className="vline" />
           <div className="breadcrumb"><span className="bc-cur">Sign in / Sign up</span></div>
           <div className="topbar-right">
-            <button className="btn" onClick={() => setWantsAuth(false)}>← Back to Explore</button>
+            <button className="btn" onClick={() => setWantsAuth(false)}>← Back</button>
           </div>
         </div>
         <div className="content"><AuthScreen /></div>
@@ -46,7 +53,7 @@ function GuestShell() {
   return (
     <div className="app-shell">
       <div className="topbar">
-        <div className="logo">Harmonie<span>MD</span></div>
+        <div className="logo" style={{ cursor: 'pointer' }} onClick={() => setBrowsing(false)} title="Back to the homepage">Harmonie<span>MD</span></div>
         <div className="vline" />
         <div className="breadcrumb">
           <span className="bc-cur">{song ? song.title : 'Explore'}</span>
