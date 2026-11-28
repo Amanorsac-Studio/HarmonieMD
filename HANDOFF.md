@@ -136,6 +136,19 @@ Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. St
 - Windows installer (preview release) installed and signed in by the owner. Recording + Save on desktop,
   then hearing that take on the web, has not been confirmed yet.
 
+## Interface direction (2026-11-28)
+Feedback was that the UI didn't look mature. Direction, from Linear's 2026 refresh ("don't compete for attention you
+haven't earned"), Planning Center's new plan view and DAW track headers:
+- Navigation recedes: the desktop sidebar is a neutral rail (`theme::rail`), selection is a white surface, not a filled accent.
+- Controls are compact and flat: buttons draw at most 34 px (chips 30 px) with 6 px corners whatever height a page
+  passes (`Canvas::button`); tool toggles are borderless until on. Nothing lifts or glows on hover (web too).
+- Sentence case everywhere (badges, eyebrows, labels); serif only for page titles (max 32 px); in-page titles use the sans.
+- Lists of things are tables with column headers and dividers (Setlists: Upcoming / Past).
+- Studio: 60 px toolbar (title, transport + time display, grouped tools, MD/Choir switch), colour strip and small
+  console-style M/S/arm toggles in track headers, 48 px status-bar footer.
+- Web: the "Calmer, more professional controls" block at the end of `web/src/styles/global.css`. The choir-notes sheet
+  and the marketing page keep their own look.
+
 ## Positions and copying a service (2026-11-17)
 - `setlist_attendance.position` (013): one line of free text per person per service ("Keys", "Soprano", "Drums, BGV").
   Trigger `hmd_guard_attendance_update`: a member can still confirm or decline, but only the MD changes position, member or setlist.
