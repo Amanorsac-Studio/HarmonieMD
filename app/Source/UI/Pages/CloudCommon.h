@@ -57,13 +57,22 @@ using cloud::CloudStore;
         return muted;
     }
 
+    /** The song's cover, or a quiet placeholder tile with a note while there is none. */
+    inline void coverTile (Canvas& c, AppContext& ctx, const cloud::Song& s, juce::Rectangle<float> r, float radius = 6.0f)
+    {
+        const auto img = ctx.cloud.cover (s);
+        if (img.isValid()) { c.image (img, r, radius); return; }
+        c.fill (r, greenSoft, radius);
+        c.icon (Icon::Music, r.withSizeKeepingCentre (r.getWidth() * 0.42f, r.getHeight() * 0.42f), green, 1.8f);
+    }
+
     inline void songRow (Canvas& c, AppContext& ctx, const cloud::Song& s, Rectangle<int> row, const String& openId, const String& detail,
                          Route route = Route::CloudStudio)
     {
         if (c.hovered (row))
             c.fill (row.toFloat(), greenTint, 10.0f);
         c.hline (row.getBottom() - 1, row.getX(), row.getRight(), lineSoft);
-        c.iconCircle (Icon::Music, { (float) row.getX() + 6.0f, (float) row.getCentreY() - 20.0f, 40.0f, 40.0f }, greenSoft, green);
+        coverTile (c, ctx, s, { (float) row.getX() + 6.0f, (float) row.getCentreY() - 22.0f, 44.0f, 44.0f });
         c.text (s.title, { row.getX() + 60, row.getY() + 10, row.getWidth() - 300, 24 }, sans (17.0f, Weight::Semibold), ink);
         c.text (detail, { row.getX() + 60, row.getY() + 34, row.getWidth() - 300, 20 }, sans (14.0f), muted);
         int bx = row.getRight() - 16;

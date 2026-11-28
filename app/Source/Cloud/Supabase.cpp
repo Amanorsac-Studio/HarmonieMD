@@ -253,6 +253,11 @@ Response Client::upload (const juce::String& bucket, const juce::String& path, c
     return request ("POST", base + "/storage/v1/object/" + bucket + "/" + objectPath (path), &data, h);
 }
 
+juce::String Client::publicUrl (const juce::String& bucket, const juce::String& path) const
+{
+    return base + "/storage/v1/object/public/" + bucket + "/" + objectPath (path);
+}
+
 Response Client::removeObject (const juce::String& bucket, const juce::String& path)
 {
     ensureFresh();

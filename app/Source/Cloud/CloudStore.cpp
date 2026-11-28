@@ -456,7 +456,8 @@ void CloudStore::removeMember (const String& id, Done done)
 void CloudStore::createSong (const String& title, const String& key, double bpm, const String& timeSig,
                              std::function<void (String, String)> done)
 {
-    auto row = obj ({ { "title", title }, { "song_key", key }, { "bpm", bpm }, { "time_sig", timeSig },
+    // bpm is an integer column: a JSON 72.0 is rejected ("invalid input syntax for type integer").
+    auto row = obj ({ { "title", title.trim() }, { "song_key", key.trim() }, { "bpm", juce::roundToInt (bpm) }, { "time_sig", timeSig },
                       { "team_id", teamInfo.id }, { "created_by_name", meInfo.name } });
     run<Response> ([this, row] { return client.insert ("song_library", row); }, [this, done] (Response r)
     {
@@ -468,7 +469,7 @@ void CloudStore::createSong (const String& title, const String& key, double bpm,
 
 void CloudStore::updateSong (const String& songId, const String& title, const String& key, double bpm, const String& timeSig, Done done)
 {
-    auto row = obj ({ { "title", title }, { "song_key", key }, { "bpm", bpm }, { "time_sig", timeSig } });
+    auto row = obj ({ { "title", title.trim() }, { "song_key", key.trim() }, { "bpm", juce::roundToInt (bpm) }, { "time_sig", timeSig } });
     mutate ([this, songId, row] { return client.update ("song_library?id=" + eq (songId), row); }, done);
 }
 
@@ -498,6 +499,91 @@ void CloudStore::addSongToSetlist (const String& setlistId, const String& songId
 void CloudStore::removeSongFromSetlist (const String& setlistSongId, Done done)
 {
     mutate ([this, setlistSongId] { return client.remove ("setlist_songs?id=" + eq (setlistSongId)); }, done);
+}
+
+// ---------------------------------------------------------------------------
+// Covers
+// ---------------------------------------------------------------------------
+namespace
+{
+    /** Centre-crops to a square and scales down to at most `size` px. */
+    juce::Image squareCover (const juce::Image& src, int size)
+    {
+        const int side = juce::jmin (src.getWidth(), src.getHeight());
+        auto crop = src.getClippedImage ({ (src.getWidth() - side) / 2, (src.getHeight() - side) / 2, side, side });
+        const int out = juce::jmin (size, side);
+        return crop.rescaled (out, out, juce::Graphics::highResamplingQuality);
+    }
+}
+
+juce::Image CloudStore::cover (const Song& s)
+{
+    const auto url = s.coverUrl;
+    if (url.isEmpty()) return {};
+    if (auto it = coverImages.find (url); it != coverImages.end()) return it->second;
+    if (coverFetching.count (url) > 0 || coverFailed.count (url) > 0) return {};
+    coverFetching.insert (url);
+    const auto file = cacheFolder().getChildFile ("covers").getChildFile (juce::String::toHexString (url.hashCode64()) + ".img");
+    run<juce::Image> ([url, file]
+    {
+        juce::MemoryBlock data;
+        if (url.startsWith ("/") || url.startsWith ("file:"))   // a local picture (demo data)
+            juce::File (url.fromFirstOccurrenceOf ("file://", false, false).isNotEmpty() ? url.fromFirstOccurrenceOf ("file://", false, false) : url).loadFileAsData (data);
+        else if (file.existsAsFile())
+            file.loadFileAsData (data);
+        else if (auto in = juce::URL (url).createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress).withConnectionTimeoutMs (15000)))
+        {
+            in->readIntoMemoryBlock (data);
+            if (data.getSize() > 0)
+            {
+                file.getParentDirectory().createDirectory();
+                file.replaceWithData (data.getData(), data.getSize());
+            }
+        }
+        auto img = data.getSize() > 0 ? juce::ImageFileFormat::loadFrom (data.getData(), data.getSize()) : juce::Image();
+        return img.isValid() ? squareCover (img, 512) : img;
+    }, [this, url] (juce::Image img)
+    {
+        coverFetching.erase (url);
+        if (img.isValid()) coverImages[url] = img;
+        else coverFailed.insert (url);   // not retried this session (a WebP, a missing file...)
+        sendChangeMessage();
+    });
+    return {};
+}
+
+void CloudStore::setCover (const String& songId, const juce::File& picture, Done done)
+{
+    struct Result { String error, url; juce::Image image; };
+    const auto teamId = teamInfo.id;
+    run<Result> ([this, songId, picture, teamId]
+    {
+        Result res;
+        auto img = juce::ImageFileFormat::loadFrom (picture);
+        if (! img.isValid()) { res.error = "That file isn't a picture HarmonieMD can read. Use a JPG or PNG."; return res; }
+        res.image = squareCover (img, 800);
+        juce::MemoryOutputStream jpeg;
+        juce::JPEGImageFormat fmt;
+        fmt.setQuality (0.86f);
+        if (! fmt.writeImageToStream (res.image, jpeg)) { res.error = "Couldn't prepare the picture."; return res; }
+        const auto path = teamId + "/" + songId + "-" + String (juce::Time::currentTimeMillis()) + ".jpg";
+        auto up = client.upload ("song-covers", path, jpeg.getMemoryBlock(), "image/jpeg");
+        if (! up.ok()) { res.error = friendly (up); return res; }
+        res.url = client.publicUrl ("song-covers", path);
+        auto r = client.update ("song_library?id=" + eq (songId), obj ({ { "cover_image_url", res.url } }));
+        if (! r.ok()) res.error = friendly (r);
+        return res;
+    }, [this, done] (Result res)
+    {
+        if (res.error.isNotEmpty()) { if (done) done (res.error); return; }
+        coverImages[res.url] = squareCover (res.image, 512);   // show it at once, no download
+        reload (done);
+    });
+}
+
+void CloudStore::removeCover (const String& songId, Done done)
+{
+    mutate ([this, songId] { return client.update ("song_library?id=" + eq (songId), obj ({ { "cover_image_url", juce::var() } })); }, done);
 }
 
 void CloudStore::updateChart (const String& songId, const String& chart, const String& timeSig, const String& sequence,
@@ -1227,6 +1313,12 @@ void CloudStore::loadDemo()
         for (auto* f : { "instrumental.wav", "lead_vocal.wav", "backing_vocals.wav" })
             juce::File (src).getChildFile (f).copyFileTo (cacheFolder().getChildFile ("stems/demo-1").getChildFile (f));
     }
+    // For screenshots: HMD_DEMO_COVERS=<folder> with <song id>.jpg files gives those songs covers.
+    if (auto dir = juce::SystemStats::getEnvironmentVariable ("HMD_DEMO_COVERS", {}); dir.isNotEmpty())
+        for (auto* list : { &libraryList, &publicList })
+            for (auto& song : *list)
+                if (auto f = juce::File (dir).getChildFile (song.id + ".jpg"); f.existsAsFile())
+                    song.coverUrl = f.getFullPathName();
     if (auto h = juce::SystemStats::getEnvironmentVariable ("HMD_DEMO_HARMONY", {}); h.isNotEmpty())
         libraryList.getReference (0).harmony = juce::JSON::parse (juce::File (h));
     demo = true;

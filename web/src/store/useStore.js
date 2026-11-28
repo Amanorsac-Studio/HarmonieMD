@@ -2,6 +2,32 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { normaliseNotes } from '../lib/choirNotes'
 
+/** song_library.bpm is an integer column: a decimal like 72.4 (tap tempo) is rejected. */
+const wholeBpm = (v) => Math.max(0, Math.round(Number(v) || 0))
+
+/** Crops a picture to a square JPEG (at most 800 px) so every app, the desktop one included, can show it. */
+async function squareJpeg(file, size = 800) {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image()
+      i.onload = () => resolve(i)
+      i.onerror = () => reject(new Error("That file isn't a picture this browser can read."))
+      i.src = url
+    })
+    const side = Math.min(img.naturalWidth, img.naturalHeight)
+    const out = Math.min(size, side)
+    const canvas = document.createElement('canvas')
+    canvas.width = out; canvas.height = out
+    const g = canvas.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out)
+    return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86))
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 function genJoinCode(name) {
   const prefix = name.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || 'TEAM'
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
@@ -293,6 +319,7 @@ export const useStore = create((set, get) => ({
           chart: ss.song_library?.chart || '', timeSig: ss.song_library?.time_sig || '4/4',
           sequence: ss.song_library?.sequence || '', arrangementNotes: ss.song_library?.arrangement_notes || '',
           choirNotes: normaliseNotes(ss.song_library?.choir_notes),
+          coverImageUrl: ss.song_library?.cover_image_url || null,
           harmony: ss.song_library?.harmony || null,
           practiced: ss.practiced_count || 0,
         }))
@@ -478,7 +505,7 @@ export const useStore = create((set, get) => ({
     const sl = get().db.setlists.find(s => s.id === setlistId)
     const position = sl ? sl.songs.length + 1 : 1
     const createdByName = get().teamMember?.name || null
-    const { data: libSong, error: libErr } = await supabase.from('song_library').insert({ title, song_key: key, bpm, team_id: teamId, created_by_name: createdByName }).select().single()
+    const { data: libSong, error: libErr } = await supabase.from('song_library').insert({ title, song_key: key, bpm: wholeBpm(bpm), team_id: teamId, created_by_name: createdByName }).select().single()
     if (libErr) {
       const msg = `Failed to create song: ${libErr.message || libErr.code || 'Unknown error'}`
       console.error(msg, libErr)
@@ -502,7 +529,7 @@ export const useStore = create((set, get) => ({
     if (!teamId) return { error: 'You are not in a team.' }
     const createdByName = get().teamMember?.name || null
     const { data, error } = await supabase.from('song_library')
-      .insert({ title, song_key: key, bpm, team_id: teamId, created_by_name: createdByName })
+      .insert({ title, song_key: key, bpm: wholeBpm(bpm), team_id: teamId, created_by_name: createdByName })
       .select().single()
     if (error) {
       const msg = `Failed to create song: ${error.message || error.code}`
@@ -523,7 +550,7 @@ export const useStore = create((set, get) => ({
     await get().loadDB()
   },
   updateSong: async (songId, title, key, bpm) => {
-    const { error } = await supabase.from('song_library').update({ title, song_key: key, bpm }).eq('id', songId)
+    const { error } = await supabase.from('song_library').update({ title, song_key: key, bpm: wholeBpm(bpm) }).eq('id', songId)
     if (error) { console.error(error); return }
     await get().loadDB()
   },
@@ -819,22 +846,49 @@ export const useStore = create((set, get) => ({
   // Publish to Explore — requires a category and a cover image (uploaded to
   // the public 'song-covers' bucket, path scoped by team so storage RLS can
   // verify the uploader belongs to the team that owns the song).
+  /** Uploads a cover picture (cropped square, JPEG) and returns its public address. */
+  uploadCoverFile: async (songId, file) => {
+    const teamId = get().team?.id
+    if (!teamId) return { error: 'You are not in a team.' }
+    let blob
+    try { blob = await squareJpeg(file) } catch (e) { return { error: e.message } }
+    if (!blob) return { error: "Couldn't prepare the picture." }
+    // Path starts with the team id: the song-covers storage policy checks it.
+    const path = `${teamId}/${songId}-${Date.now()}.jpg`
+    const { error } = await supabase.storage.from('song-covers').upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+    if (error) return { error: `Failed to upload cover image: ${error.message}` }
+    return { url: supabase.storage.from('song-covers').getPublicUrl(path).data.publicUrl }
+  },
+  /** MD: sets a song's cover (album art) for the library, setlists and Explore. */
+  setSongCover: async (songId, file) => {
+    const up = await get().uploadCoverFile(songId, file)
+    if (up.error) return up
+    return get()._saveCover(songId, up.url)
+  },
+  removeSongCover: async (songId) => get()._saveCover(songId, null),
+  _saveCover: async (songId, url) => {
+    const { error } = await supabase.from('song_library').update({ cover_image_url: url }).eq('id', songId)
+    if (error) return { error: `Couldn't save the cover: ${error.message}` }
+    set(st => ({ db: { ...st.db,
+      library: st.db.library.map(x => x.id === songId ? { ...x, coverImageUrl: url } : x),
+      setlists: st.db.setlists.map(sl => ({ ...sl, songs: sl.songs.map(x => x.id === songId ? { ...x, coverImageUrl: url } : x) })),
+    } }))
+    return { ok: true }
+  },
+
   publishSongToExplorer: async (songId, { category, imageFile }) => {
     const teamId = get().team?.id
     if (!teamId) return { error: 'You are not in a team.' }
     if (!category) return { error: 'Please choose a category.' }
-    if (!imageFile) return { error: 'A cover image is required to publish.' }
-
-    const ext = (imageFile.name.split('.').pop() || 'jpg').toLowerCase()
-    const path = `${teamId}/${songId}-${Date.now()}.${ext}`
-    const { error: upErr } = await supabase.storage.from('song-covers').upload(path, imageFile, { upsert: true })
-    if (upErr) {
-      const msg = `Failed to upload cover image: ${upErr.message}`
-      console.error(msg, upErr)
-      return { error: msg }
+    const existing = (get().db.library || []).find(x => x.id === songId)?.coverImageUrl || null
+    if (!imageFile && !existing) return { error: 'A cover image is required to publish.' }
+    let coverUrl = existing
+    if (imageFile) {
+      const res = await get().uploadCoverFile(songId, imageFile)
+      if (res.error) return res
+      coverUrl = res.url
     }
-    const { data: pub } = supabase.storage.from('song-covers').getPublicUrl(path)
-
+    const pub = { publicUrl: coverUrl }
     const { error } = await supabase.from('song_library')
       .update({ is_public: true, category, cover_image_url: pub.publicUrl })
       .eq('id', songId)

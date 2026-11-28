@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_events/juce_events.h>
+#include <juce_graphics/juce_graphics.h>
 #include <map>
 #include <set>
 #include "Supabase.h"
@@ -95,6 +96,13 @@ public:
     void saveHarmony (const juce::String& songId, const juce::var& harmony, Done);
     void saveChoirNotes (const juce::String& songId, const ChoirNotes&, Done);
 
+    // --- Covers ----------------------------------------------------------------------
+    /** The song's cover art; null while it downloads (a change message follows) or if it has none. */
+    juce::Image cover (const Song&);
+    /** MD: crops the picture square, sizes it for the apps and shares it as the song's cover. */
+    void setCover (const juce::String& songId, const juce::File& picture, Done);
+    void removeCover (const juce::String& songId, Done);
+
     // --- Service order (MD) -------------------------------------------------------------
     /** Adds the item (empty id) or saves changes to it. */
     void saveServiceItem (const juce::String& setlistId, const ServiceItem&, Done);
@@ -188,6 +196,8 @@ private:
     juce::StringArray practicedSongs;
     juce::Array<Away> awayList;
     juce::Array<Notice> noticeList;
+    std::map<juce::String, juce::Image> coverImages;   // cover URL -> decoded picture
+    std::set<juce::String> coverFetching, coverFailed;
     int busyCount = 0;
     bool takesColumns = true;
     bool demo = false;

@@ -331,31 +331,52 @@ public:
         const bool md = cloud.isMD() && cloud.songIsMine (songId);
         const bool rec = cloud.canRecord() && cloud.songIsMine (songId);
 
-        eyebrow (c, s->createdBy.isNotEmpty() ? "Added by " + s->createdBy : String ("Song"), x, y, w);
-        y = heading (c, s->title, x, y + 18, w, 36.0f) + 8;
-        int cx = x;
+        // Album-style header: the cover on the left, the song and its actions beside it
+        const int top = y;
+        const Rectangle<int> art (x, top, 176, 176);
+        coverTile (c, ctx, *s, art.toFloat(), 8.0f);
+        if (md)
+        {
+            const bool has = s->coverUrl.isNotEmpty();
+            if (c.hovered (art) || ! has)
+            {
+                const auto band = art.withTrimmedTop (art.getHeight() - 34).toFloat();
+                if (has || c.hovered (art))
+                {
+                    juce::Path p; p.addRoundedRectangle (band.getX(), band.getY(), band.getWidth(), band.getHeight(), 8.0f, 8.0f, false, false, true, true);
+                    if (c.painting()) { c.g->setColour (juce::Colours::black.withAlpha (0.45f)); c.g->fillPath (p); }
+                }
+                c.text (has ? "Change cover" : "Add cover", band.toNearestInt(), sans (13.0f, Weight::Semibold),
+                        has || c.hovered (art) ? juce::Colours::white : green, juce::Justification::centred);
+            }
+            c.hit (art, has ? "Change or remove the cover" : "Add a cover picture", [this, has] { coverMenu (has); }, false, 8.0f);
+        }
+        const int tx = x + 200, tw = w - 200;
+        eyebrow (c, s->createdBy.isNotEmpty() ? "Added by " + s->createdBy : String ("Song"), tx, top + 4, tw);
+        y = heading (c, s->title, tx, top + 22, tw, 32.0f) + 6;
+        int cx = tx;
         auto chip = [&] (const String& t)
         {
-            const int tw = Canvas::measure (t, sans (15.0f)) + 28;
-            c.fill (Rectangle<int> (cx, y, tw, 34).toFloat(), surface, 17.0f);
-            c.outline (Rectangle<int> (cx, y, tw, 34).toFloat(), line, 17.0f);
-            c.text (t, { cx, y, tw, 34 }, sans (15.0f), inkSoft, juce::Justification::centred);
-            cx += tw + 8;
+            const int cw = Canvas::measure (t, sans (13.5f)) + 20;
+            c.fill (Rectangle<int> (cx, y, cw, 26).toFloat(), sunken, 5.0f);
+            c.text (t, { cx, y, cw, 26 }, sans (13.5f), inkSoft, juce::Justification::centred);
+            cx += cw + 6;
         };
         if (s->key.isNotEmpty() && s->key != "?") chip ("Key " + prettyChord (s->key));
         if (s->bpm > 0) chip (String ((int) s->bpm) + " bpm");
         chip (s->timeSig);
         if (s->isPublic) chip ("On Explore");
-        y += 52;
+        y += 42;
 
-        // Actions
+        // Actions (wrap onto a second line when the window is narrow)
         {
-            int bx = x;
+            int bx = tx;
             auto action = [&] (const String& label, BtnStyle st, Icon ic, std::function<void()> fn, bool enabled = true)
             {
                 const int bw = Canvas::buttonWidth (label, ic);
-                c.button ({ bx, y, bw, 44 }, label, st, std::move (fn), ic, enabled);
-                bx += bw + 10;
+                if (bx + bw > tx + tw) { bx = tx; y += 42; }
+                c.button ({ bx, y, bw, 34 }, label, st, std::move (fn), ic, enabled);
+                bx += bw + 8;
             };
             action ("Open studio", BtnStyle::Primary, Icon::Sliders, [this] { ctx.go (Route::CloudStudio, songId); });
             action ("Choir notes", BtnStyle::Secondary, Icon::File, [this] { ctx.go (Route::ChoirNotes, songId); });
@@ -370,8 +391,9 @@ public:
                     ctx.cloud.setSongPublic (songId, ! pub, toastTo (pub ? "No longer on Explore" : "Shared on Explore"));
                 });
             }
-            y += 64;
+            y += 34;
         }
+        y = juce::jmax (y, top + 176) + 32;
 
         // Tracks
         sectionTitle (c, "Tracks", x, y, w);
@@ -461,6 +483,28 @@ public:
             y += 60;
         }
         c.setContentHeight (y + 40);
+    }
+
+    void coverMenu (bool has)
+    {
+        if (! has) { pickCover(); return; }
+        choose ({ "Change cover", "Remove cover" }, [this] (int i)
+        {
+            if (i == 0) pickCover();
+            else ctx.cloud.removeCover (songId, toastTo ("Cover removed"));
+        });
+    }
+
+    void pickCover()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Choose a cover picture (square works best)", juce::File(), "*.jpg;*.jpeg;*.png");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this, safe = Component::SafePointer<CloudSongPage> (this)] (const juce::FileChooser& fc)
+        {
+            if (safe == nullptr || fc.getResult() == juce::File()) return;
+            ctx.say ("Saving the cover\xe2\x80\xa6"_u);
+            ctx.cloud.setCover (songId, fc.getResult(), toastTo ("Cover saved. Everyone sees it in the library and on Explore."));
+        });
     }
 
 private:

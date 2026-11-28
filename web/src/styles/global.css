@@ -48,7 +48,7 @@
   --header-bg:rgba(247,246,242,.9);
   --overlay:rgba(32,39,36,.35);
   --title-grad:linear-gradient(180deg,#202724,#202724);
-  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --serif:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;   /* titles use Inter too: no serif */
 
   --shadow-sm:0 1px 2px rgba(32,39,36,.06);
   --shadow-md:0 4px 14px rgba(32,39,36,.08);
@@ -599,3 +599,14 @@ main h2,.app-shell h2{font-family:var(--serif)}
 .fc-name{font-size:12.5px}
 .topbar{box-shadow:none}
 .logo{font-family:inherit;font-size:16px;letter-spacing:-.1px}
+
+/* Titles are Inter (no serif): a touch tighter than body text */
+h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-section h2{letter-spacing:-.02em}
+
+/* Song covers (album art) in the library: the cover is the play button */
+.lib-cover{position:relative;padding:0;border:0;background:none;border-radius:6px;cursor:pointer;flex-shrink:0;line-height:0}
+.lib-cover-btn{position:absolute;right:4px;bottom:4px;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.94);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.18);transition:background .12s}
+.lib-cover:hover .lib-cover-btn,.lib-cover.playing .lib-cover-btn{background:var(--accent);color:var(--on-accent)}
+.lib-cover:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.song-row .snum{flex-shrink:0}

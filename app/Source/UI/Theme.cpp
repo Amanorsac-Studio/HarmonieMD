@@ -5,7 +5,7 @@ namespace hmd::theme
 {
 namespace
 {
-    juce::Typeface::Ptr sansRegular, sansSemibold, sansBold, serifSemibold, serifBold;
+    juce::Typeface::Ptr sansRegular, sansSemibold, sansBold;
 
     juce::Typeface::Ptr load (const void* data, int size)
     {
@@ -17,24 +17,25 @@ void loadFonts()
 {
     if (sansRegular != nullptr)
         return;
-    sansRegular   = load (HarmonieAssets::SourceSans3Regular_otf,  HarmonieAssets::SourceSans3Regular_otfSize);
-    sansSemibold  = load (HarmonieAssets::SourceSans3Semibold_otf, HarmonieAssets::SourceSans3Semibold_otfSize);
-    sansBold      = load (HarmonieAssets::SourceSans3Bold_otf,     HarmonieAssets::SourceSans3Bold_otfSize);
-    serifSemibold = load (HarmonieAssets::SourceSerif4Semibold_otf, HarmonieAssets::SourceSerif4Semibold_otfSize);
-    serifBold     = load (HarmonieAssets::SourceSerif4Bold_otf,     HarmonieAssets::SourceSerif4Bold_otfSize);
+    // Inter (SIL OFL 1.1, Resources/fonts/OFL-Inter.txt): the same face the web app uses.
+    sansRegular  = load (HarmonieAssets::InterRegular_ttf,  HarmonieAssets::InterRegular_ttfSize);
+    sansSemibold = load (HarmonieAssets::InterSemiBold_ttf, HarmonieAssets::InterSemiBold_ttfSize);
+    sansBold     = load (HarmonieAssets::InterBold_ttf,     HarmonieAssets::InterBold_ttfSize);
 }
 
 juce::Font sans (float height, Weight w)
 {
     loadFonts();
     auto tf = w == Weight::Bold ? sansBold : w == Weight::Semibold ? sansSemibold : sansRegular;
-    return juce::Font (juce::FontOptions (tf).withHeight (height * 1.08f));   // OTF metrics run small next to CSS sizes
+    // Inter sets large for its size; 0.94 keeps the layout's sizes reading as they did.
+    return juce::Font (juce::FontOptions (tf).withHeight (height * 0.94f).withKerningFactor (height >= 20.0f ? -0.015f : 0.0f));
 }
 
+/** Titles: Inter Bold, set a little smaller and tighter than body text (there is no serif any more). */
 juce::Font serif (float height, bool bold)
 {
     loadFonts();
-    return juce::Font (juce::FontOptions (bold ? serifBold : serifSemibold).withHeight (height));
+    return juce::Font (juce::FontOptions (bold ? sansBold : sansSemibold).withHeight (height * 0.88f).withKerningFactor (-0.022f));
 }
 
 Colour partColour (const juce::String& part)

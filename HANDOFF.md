@@ -139,15 +139,26 @@ Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. St
 ## Interface direction (2026-11-28)
 Feedback was that the UI didn't look mature. Direction, from Linear's 2026 refresh ("don't compete for attention you
 haven't earned"), Planning Center's new plan view and DAW track headers:
-- Navigation recedes: the desktop sidebar is a neutral rail (`theme::rail`), selection is a white surface, not a filled accent.
+- Sidebar stays green (the user prefers it; a neutral rail was tried and rejected 2026-11-28), grouped Plan / People / Discover.
 - Controls are compact and flat: buttons draw at most 34 px (chips 30 px) with 6 px corners whatever height a page
   passes (`Canvas::button`); tool toggles are borderless until on. Nothing lifts or glows on hover (web too).
-- Sentence case everywhere (badges, eyebrows, labels); serif only for page titles (max 32 px); in-page titles use the sans.
+- Sentence case everywhere (badges, eyebrows, labels). One typeface, Inter, on desktop and web (the user disliked the
+  Source Sans / Source Serif pair, 2026-11-28); titles are Inter Bold, slightly tighter. `theme::serif()` now returns Inter Bold.
 - Lists of things are tables with column headers and dividers (Setlists: Upcoming / Past).
 - Studio: 60 px toolbar (title, transport + time display, grouped tools, MD/Choir switch), colour strip and small
   console-style M/S/arm toggles in track headers, 48 px status-bar footer.
 - Web: the "Calmer, more professional controls" block at the end of `web/src/styles/global.css`. The choir-notes sheet
   and the marketing page keep their own look.
+
+## Song covers and the add-song fix (2026-11-28)
+- Any song can have a cover (album art) at any time, not only when publishing to Explore. Desktop: click the cover on the
+  song page (`CloudStore::setCover` / `removeCover`); web: "Add cover" on a library card (`setSongCover`). Both crop to a
+  square JPEG (desktop 800 px, web 800 px) in the public `song-covers` bucket under `<team id>/`, so the desktop (which
+  can't decode WebP) shows covers made on the web. Covers show in the song list, setlist songs, Explore cards and the
+  song page; publishing to Explore reuses an existing cover. Desktop caches covers in `cloud-cache/covers`.
+- Adding a song from the desktop failed: `song_library.bpm` is an integer and JUCE sent `72.0`
+  ("invalid input syntax for type integer"). The desktop now sends a whole number; the web store rounds too (`wholeBpm`).
+- Screenshots: `HMD_DEMO_COVERS=<folder with s1.jpg, s2.jpg...>` gives demo songs covers.
 
 ## Positions and copying a service (2026-11-17)
 - `setlist_attendance.position` (013): one line of free text per person per service ("Keys", "Soprano", "Drums, BGV").

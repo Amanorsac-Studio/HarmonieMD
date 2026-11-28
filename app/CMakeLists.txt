@@ -150,11 +150,9 @@ set(HARMONIE_DEFINITIONS
 juce_add_binary_data(HarmonieAssets
     NAMESPACE HarmonieAssets
     SOURCES
-        Resources/fonts/SourceSans3-Regular.otf
-        Resources/fonts/SourceSans3-Semibold.otf
-        Resources/fonts/SourceSans3-Bold.otf
-        Resources/fonts/SourceSerif4-Semibold.otf
-        Resources/fonts/SourceSerif4-Bold.otf
+        Resources/fonts/Inter-Regular.ttf
+        Resources/fonts/Inter-SemiBold.ttf
+        Resources/fonts/Inter-Bold.ttf
         Resources/icon.png
         Resources/basic_pitch_nmp.onnx)
 

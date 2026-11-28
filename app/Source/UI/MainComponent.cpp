@@ -37,9 +37,7 @@ namespace
 void Sidebar::paint (juce::Graphics& g)
 {
     // A quiet rail: navigation should recede once it has done its job, so the page leads.
-    g.fillAll (theme::rail);
-    g.setColour (theme::line);
-    g.fillRect (getWidth() - 1, 0, 1, getHeight());
+    g.fillAll (green);
     Canvas c (*this, &g);
     render (c);
 }
@@ -47,15 +45,14 @@ void Sidebar::paint (juce::Graphics& g)
 void Sidebar::render (Canvas& c)
 {
     // Worship-team navigation. The older planner pages are still in the code but not listed.
-    const int w = c.width() - 1;
+    const int w = c.width();
     auto& cloud = ctx.cloud;
-    c.fill (juce::Rectangle<float> (20.0f, 20.0f, 28.0f, 28.0f), green, 7.0f);
-    c.icon (Icon::Logo, { 24.0f, 24.0f, 20.0f, 20.0f }, juce::Colours::white, 1.6f);
-    c.text ("HarmonieMD", { 58, 18, w - 64, 18 }, sans (15.0f, Weight::Bold), ink);
+    c.icon (Icon::Logo, { 20.0f, 20.0f, 28.0f, 28.0f }, juce::Colours::white, 1.6f);
+    c.text ("HarmonieMD", { 58, 18, w - 64, 18 }, sans (15.0f, Weight::Bold), juce::Colours::white);
     const bool member = cloud.state() == cloud::CloudStore::State::Ready;
     c.text (member && cloud.team().name.isNotEmpty() ? cloud.team().name : juce::String ("Worship team"),
-            { 58, 35, w - 64, 16 }, sans (12.5f), muted);
-    c.hit ({ 12, 14, w - 24, 42 }, "Setlists", [this] { ctx.go (cloud::CloudStore::State::Ready == ctx.cloud.state() ? Route::Setlists : Route::Explore); }, false, 6.0f);
+            { 58, 35, w - 64, 16 }, sans (12.5f), juce::Colour (0xFFB9D3C6));
+    c.hit ({ 12, 14, w - 24, 42 }, "Setlists", [this] { ctx.go (cloud::CloudStore::State::Ready == ctx.cloud.state() ? Route::Setlists : Route::Explore); }, true, 6.0f);
 
     int y = 76;
     auto item = [&] (Route r, Icon ic, const juce::String& label, int index = -1)
@@ -63,21 +60,17 @@ void Sidebar::render (Canvas& c)
         Rectangle<int> row (12, y, w - 24, 34);
         const bool on = sidebarGroup (active) == r;
         if (on)
-        {
-            c.fill (row.toFloat().translated (0.0f, 1.0f), juce::Colour (0x0C1B2620), 6.0f);
-            c.fill (row.toFloat(), surface, 6.0f);
-            c.outline (row.toFloat(), line, 6.0f);
-        }
+            c.fill (row.toFloat(), juce::Colours::white.withAlpha (0.15f), 6.0f);
         else if (c.hovered (row))
-            c.fill (row.toFloat(), juce::Colour (0x0A202724), 6.0f);
-        c.icon (ic, { (float) row.getX() + 10.0f, (float) row.getCentreY() - 8.5f, 17.0f, 17.0f }, on ? green : faint, 1.8f);
-        c.text (label, row.withTrimmedLeft (38), sans (14.5f, on ? Weight::Semibold : Weight::Regular), on ? ink : inkSoft);
-        c.hit (row, label, [this, r, index] { ctx.go (r, {}, index); }, false, 6.0f);
+            c.fill (row.toFloat(), juce::Colours::white.withAlpha (0.07f), 6.0f);
+        c.icon (ic, { (float) row.getX() + 10.0f, (float) row.getCentreY() - 8.5f, 17.0f, 17.0f }, on ? juce::Colours::white : onGreen, 1.8f);
+        c.text (label, row.withTrimmedLeft (38), sans (14.5f, on ? Weight::Semibold : Weight::Regular), on ? juce::Colours::white : onGreen);
+        c.hit (row, label, [this, r, index] { ctx.go (r, {}, index); }, true, 6.0f);
         y += 36;
     };
     auto group = [&] (const juce::String& label)
     {
-        c.text (label, { 22, y + 8, w - 40, 16 }, sans (12.0f, Weight::Semibold), faint);
+        c.text (label, { 22, y + 8, w - 40, 16 }, sans (12.0f, Weight::Semibold), juce::Colour (0xFF9DBDAE));
         y += 30;
     };
 
@@ -95,7 +88,7 @@ void Sidebar::render (Canvas& c)
             item (Route::TeamPage, Icon::Teams, "Team");
             if (pend > 0 && c.painting())
             {
-                c.fill (juce::Rectangle<float> ((float) w - 44.0f, (float) rowY + 9.0f, 20.0f, 16.0f), amberBg, 4.0f);
+                c.fill (juce::Rectangle<float> ((float) w - 44.0f, (float) rowY + 9.0f, 20.0f, 16.0f), juce::Colour (0xFFE7C27A), 4.0f);
                 c.text (juce::String (pend), { w - 44, rowY + 9, 20, 16 }, sans (11.5f, Weight::Bold), amberText, juce::Justification::centred);
             }
         }
@@ -109,18 +102,18 @@ void Sidebar::render (Canvas& c)
     item (Route::Settings, Icon::Gear, "Audio settings", 2);
 
     const int fy = c.height() - 62;
-    c.hline (fy, 12, w - 12, line);
+    c.hline (fy, 12, w - 12, juce::Colours::white.withAlpha (0.16f));
     if (cloud.signedIn())
     {
         const auto* me = cloud.me();
         const auto name = me != nullptr && me->name.isNotEmpty() ? me->name : cloud.email();
         const auto initials = me != nullptr && me->initials.isNotEmpty() ? me->initials : name.substring (0, 1).toUpperCase();
         Rectangle<int> who (12, fy + 9, w - 24, 44);
-        if (c.hovered (who)) c.fill (who.toFloat(), juce::Colour (0x0A202724), 6.0f);
-        c.avatar ({ 20.0f, (float) fy + 17.0f, 28.0f, 28.0f }, initials, greenSoft, green);
-        c.text (name, { 56, fy + 13, w - 68, 18 }, sans (14.0f, Weight::Semibold), ink);
-        c.text (me != nullptr ? me->roleLabel() : juce::String ("Signed in"), { 56, fy + 31, w - 68, 16 }, sans (12.5f), muted);
-        c.icon (Icon::ChevronDown, { (float) w - 34.0f, (float) fy + 23.0f, 14.0f, 14.0f }, faint, 1.8f);
+        if (c.hovered (who)) c.fill (who.toFloat(), juce::Colours::white.withAlpha (0.07f), 6.0f);
+        c.avatar ({ 20.0f, (float) fy + 17.0f, 28.0f, 28.0f }, initials, bg, green);
+        c.text (name, { 56, fy + 13, w - 68, 18 }, sans (14.0f, Weight::Semibold), juce::Colours::white);
+        c.text (me != nullptr ? me->roleLabel() : juce::String ("Signed in"), { 56, fy + 31, w - 68, 16 }, sans (12.5f), juce::Colour (0xFFC9DDD3));
+        c.icon (Icon::ChevronDown, { (float) w - 34.0f, (float) fy + 23.0f, 14.0f, 14.0f }, onGreen, 1.8f);
         c.hit (who, name + " menu", [this]
         {
             choose ({ "Refresh", "Sign out" }, [this] (int i)
@@ -128,11 +121,11 @@ void Sidebar::render (Canvas& c)
                 if (i == 0) ctx.cloud.reload ([this] (juce::String e) { if (e.isNotEmpty()) ctx.say (e); });
                 if (i == 1) { ctx.cloud.signOut(); ctx.go (Route::SignIn); }
             });
-        }, false, 6.0f);
+        }, true, 6.0f);
     }
     else
     {
-        c.button ({ 12, fy + 12, w - 24, 38 }, "Sign in", BtnStyle::Primary, [this] { ctx.go (Route::SignIn); });
+        c.button ({ 12, fy + 12, w - 24, 38 }, "Sign in", BtnStyle::DarkPrimary, [this] { ctx.go (Route::SignIn); });
     }
 }
 

@@ -97,6 +97,7 @@ Song parseSong (const juce::var& v)
     s.timeSig = str (v, "time_sig"); if (s.timeSig.isEmpty()) s.timeSig = "4/4";
     s.chart = str (v, "chart"); s.sequence = str (v, "sequence"); s.arrangementNotes = str (v, "arrangement_notes");
     s.category = str (v, "category"); s.teamName = str (v, "team_name"); s.createdBy = str (v, "created_by_name");
+    s.coverUrl = str (v, "cover_image_url");
     s.isPublic = flag (v, "is_public", false);
     s.avgRating = num (v, "avg_rating"); s.ratingCount = (int) num (v, "rating_count");
     s.choirNotes = parseChoirNotes (v["choir_notes"]);

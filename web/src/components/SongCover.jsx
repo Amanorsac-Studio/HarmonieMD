@@ -1,0 +1,13 @@
+import { IconMusic } from './Icons'
+
+/** A song's cover (album art), or a quiet tile with a note when it has none. */
+export default function SongCover({ song, size = 48, radius = 6, style }) {
+  const box = { width: size, height: size, borderRadius: radius, flexShrink: 0, overflow: 'hidden', ...style }
+  if (song?.coverImageUrl)
+    return <img src={song.coverImageUrl} alt="" loading="lazy" style={{ ...box, objectFit: 'cover', display: 'block', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.08)' }} />
+  return (
+    <div aria-hidden="true" style={{ ...box, background: 'var(--ok-bg)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <IconMusic size={Math.round(size * 0.4)} />
+    </div>
+  )
+}

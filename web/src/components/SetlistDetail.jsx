@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import SongAssignments from './SongAssignments'
 import ServiceOrder from './ServiceOrder'
+import SongCover from './SongCover'
 import { useDragReorder, moved } from '../lib/useDragReorder'
 import ConfirmModal, { isDontAskSet } from './ConfirmModal'
 
@@ -166,6 +167,7 @@ export default function SetlistDetail() {
           <div key={song.id} {...songDrag.rowProps(i)} className={'song-row' + (songDrag.rowProps(i).className || '')}>
             {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
             <div className="snum">{i + 1}</div>
+            <SongCover song={song} size={44} />
             <div className="sinfo" style={{ flex: 1 }}>
               <div className="stitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 {song.title}

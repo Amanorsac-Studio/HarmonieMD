@@ -906,10 +906,14 @@ public:
             const int cy = y + (i / cols) * (150 + gap);
             Rectangle<int> card (cx, cy, cw, 150);
             c.card (card, c.hovered (card) ? surface2 : surface);
-            c.fill (Rectangle<int> (cx, cy, cw, 6).toFloat(), laneColour (i % 2 == 0 ? "song" : "soprano_l").withAlpha (0.8f), 3.0f);
-            c.text (s.title, { cx + 20, cy + 22, cw - 40, 30 }, sans (16.0f, Weight::Semibold), ink);
-            c.text (s.teamName.isNotEmpty() ? s.teamName : s.createdBy, { cx + 20, cy + 54, cw - 40, 20 }, sans (14.5f), muted);
-            int bx = cx + 20;
+            // Album-style: the cover on the left, the song beside it
+            coverTile (c, ctx, s, { (float) cx + 12.0f, (float) cy + 12.0f, 126.0f, 126.0f }, 6.0f);
+            const int tx = cx + 154, tw = cw - 154 - 16;
+            c.text (s.title, { tx, cy + 18, tw, 24 }, sans (16.0f, Weight::Semibold), ink);
+            c.text (s.teamName.isNotEmpty() ? s.teamName : s.createdBy, { tx, cy + 44, tw, 20 }, sans (14.0f), muted);
+            if (s.category.isNotEmpty())
+                c.text (s.category, { tx, cy + 64, tw, 18 }, sans (13.0f), faint);
+            int bx = tx;
             if (s.key.isNotEmpty())
             {
                 c.keyChip (bx, cy + 104, prettyChord (s.key));
@@ -919,7 +923,7 @@ public:
                 c.text (String ((int) s.bpm) + " bpm", { bx, cy + 92, 80, 24 }, sans (14.5f), inkSoft);
             if (s.ratingCount > 0)
                 c.text (String (juce::CharPointer_UTF8 ("\xe2\x98\x85 ")) + String (s.avgRating, 1) + " (" + String (s.ratingCount) + ")",
-                        { cx + cw - 120, cy + 92, 100, 24 }, sans (14.5f, Weight::Semibold), amberText, juce::Justification::centredRight);
+                        { cx + cw - 116, cy + 118, 100, 20 }, sans (13.5f, Weight::Semibold), amberText, juce::Justification::centredRight);
             const auto id = s.id;
             c.hit (card, "Open " + s.title, [this, id] { ctx.go (Route::CloudStudio, id); }, false, 12.0f);
             ++i;

@@ -282,6 +282,21 @@ void Canvas::iconCircle (Icon i, juce::Rectangle<float> r, juce::Colour bgc, juc
     drawIcon (*g, i, r.reduced (r.getWidth() * 0.25f), fg);
 }
 
+void Canvas::image (const juce::Image& img, juce::Rectangle<float> r, float radius)
+{
+    if (! g || ! img.isValid()) return;
+    juce::Graphics::ScopedSaveState save (*g);
+    juce::Path clip;
+    clip.addRoundedRectangle (r, radius);
+    g->reduceClipRegion (clip);
+    const float scale = juce::jmax (r.getWidth() / (float) img.getWidth(), r.getHeight() / (float) img.getHeight());
+    const float w = img.getWidth() * scale, h = img.getHeight() * scale;
+    g->setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g->drawImage (img, { r.getCentreX() - w * 0.5f, r.getCentreY() - h * 0.5f, w, h });
+    g->setColour (juce::Colours::black.withAlpha (0.08f));   // a hairline so light covers keep their edge
+    g->drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+}
+
 void Canvas::avatar (juce::Rectangle<float> r, const juce::String& initials, juce::Colour bgc, juce::Colour fg)
 {
     if (! g) return;

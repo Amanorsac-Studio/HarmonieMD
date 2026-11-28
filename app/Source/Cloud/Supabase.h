@@ -62,6 +62,8 @@ public:
     Response upload (const juce::String& bucket, const juce::String& path, const juce::MemoryBlock& data,
                      const juce::String& contentType);
     Response removeObject (const juce::String& bucket, const juce::String& path);
+    /** Address of an object in a public bucket (anyone can read it, no sign-in). */
+    juce::String publicUrl (const juce::String& bucket, const juce::String& path) const;
 
     /** Percent-encodes a value for a query string (eq.<value>). */
     static juce::String enc (const juce::String&);

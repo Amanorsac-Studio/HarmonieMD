@@ -39,6 +39,7 @@ struct ChoirNotes
 struct Song
 {
     juce::String id, title, key, timeSig { "4/4" }, chart, sequence, arrangementNotes, category, teamName, createdBy;
+    juce::String coverUrl;   // album-style cover art (public URL in the song-covers bucket), or empty
     double bpm = 0;
     bool isPublic = false, hasAudio = false;
     double avgRating = 0; int ratingCount = 0;

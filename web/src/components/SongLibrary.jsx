@@ -3,6 +3,7 @@ import { useStore } from '../store/useStore'
 import { ensureSongLoaded, refreshSongFromCloud, playAllTracks, stopAllAudio, uploadTrackFileDirect } from '../audio/engine'
 import { IconPlay, IconStop, IconPencil, IconTrash, IconMusic, IconListMusic, IconRefresh, IconGlobe, IconUpload, IconCheck, IconAlert } from './Icons'
 import ConfirmModal from './ConfirmModal'
+import SongCover from './SongCover'
 
 export const SONG_CATEGORIES = [
   'Praise & Worship', 'Hymn', 'Gospel', 'Contemporary', 'Traditional',
@@ -57,7 +58,7 @@ const UPLOAD_TRACKS = [
 export default function SongLibrary() {
   const {
     db, dbError, teamMember, updateSong, deleteSongFromLibrary, createLibrarySong,
-    unpublishSong, publishSongToExplorer,
+    unpublishSong, publishSongToExplorer, setSongCover,
     isPlaying, isPaused, playheadPos, songDuration,
     setPlaying, setPaused, resetTransportForNewSong,
     openSongFrom,
@@ -78,7 +79,7 @@ export default function SongLibrary() {
   function openPublish(song) {
     setPublishing(song)
     setPCategory(song.category || '')
-    setPImage(null); setPImagePreview(''); setPErr('')
+    setPImage(null); setPImagePreview(song.coverImageUrl || ''); setPErr('')
   }
   function closePublish() { if (!pBusy) setPublishing(null) }
   function pickImage(file) {
@@ -88,7 +89,7 @@ export default function SongLibrary() {
   async function handlePublish() {
     setPErr('')
     if (!pCategory) { setPErr('Please choose a category.'); return }
-    if (!pImage) { setPErr('A cover image is required to publish.'); return }
+    if (!pImage && !publishing.coverImageUrl) { setPErr('A cover image is required to publish.'); return }
     setPBusy(true)
     const res = await publishSongToExplorer(publishing.id, { category: pCategory, imageFile: pImage })
     setPBusy(false)
@@ -284,14 +285,18 @@ export default function SongLibrary() {
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               {/* Play / stop */}
               <button
-                className={`btn ${isThisPlaying ? 'bstop' : 'bplay'}`}
+                type="button"
+                className={`lib-cover${isThisPlaying ? ' playing' : ''}`}
                 onClick={() => handlePlayStop(song)}
                 disabled={isThisLoading}
+                aria-label={(isThisPlaying ? 'Stop ' : 'Play ') + song.title}
                 title={isThisPlaying ? 'Stop' : 'Play'}
-                style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0 }}
               >
-                {isThisLoading ? <IconRefresh size={15} style={{ animation: 'spin 1s linear infinite' }} />
-                  : isThisPlaying ? <IconStop size={14} /> : <IconPlay size={14} />}
+                <SongCover song={song} size={64} />
+                <span className="lib-cover-btn">
+                  {isThisLoading ? <IconRefresh size={15} style={{ animation: 'spin 1s linear infinite' }} />
+                    : isThisPlaying ? <IconStop size={14} /> : <IconPlay size={14} />}
+                </span>
               </button>
 
               <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => setOpener(song)} title="Open in MD or Choir Mode">
@@ -333,6 +338,15 @@ export default function SongLibrary() {
                   >
                     <IconGlobe size={12} /> {song.isPublic ? 'Public' : 'Private'}
                   </button>
+                  <label className="btn" title={song.coverImageUrl ? 'Change the cover picture' : 'Add a cover picture (album art)'} style={{ fontSize: 12, cursor: 'pointer' }}>
+                    {song.coverImageUrl ? 'Change cover' : 'Add cover'}
+                    <input type="file" accept="image/*" hidden onChange={async e => {
+                      const f = e.target.files?.[0]; e.target.value = ''
+                      if (!f) return
+                      const res = await setSongCover(song.id, f)
+                      if (res.error) alert(res.error)
+                    }} />
+                  </label>
                   <button className="ibtn" onClick={() => openEdit(song)} title="Edit (also where you upload audio)"><IconPencil size={13} /></button>
                   <button className="ibtn red" onClick={() => handleDelete(song)} title="Delete from library"><IconTrash size={13} /></button>
                 </div>
@@ -362,7 +376,7 @@ export default function SongLibrary() {
             </div>
 
             <div className="mfield">
-              <label>Cover image (required)</label>
+              <label>Cover image {publishing?.coverImageUrl ? '(using the song\'s cover; choose a file to replace it)' : '(required)'}</label>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                 <div style={{
                   width: 72, height: 72, borderRadius: 10, flexShrink: 0, overflow: 'hidden',

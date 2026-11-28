@@ -91,6 +91,8 @@ public:
     void card (juce::Rectangle<int>, juce::Colour bg = theme::surface, juce::Colour border = theme::line, float radius = 8.0f);
     void icon (Icon, juce::Rectangle<float>, juce::Colour, float stroke = 1.7f);
     void iconCircle (Icon, juce::Rectangle<float>, juce::Colour bg, juce::Colour fg);
+    /** A picture scaled to fill `r` (cropped to it), with rounded corners. */
+    void image (const juce::Image&, juce::Rectangle<float> r, float radius = 6.0f);
     void avatar (juce::Rectangle<float>, const juce::String& initials, juce::Colour bg = theme::greenSoft, juce::Colour fg = theme::green);
     void keyChip (int x, int centreY, const juce::String& key, bool dark = false);
     void progress (juce::Rectangle<float>, float fraction, juce::Colour fillColour = theme::green, juce::Colour track = theme::lineSoft);
