@@ -245,7 +245,7 @@ public:
             const int h = 64 + bodyH + 20;
             const bool urgent = n.priority == "important" || n.priority == "urgent" || n.priority == "high";
             c.card ({ x, y, w, h }, urgent ? amberTint : surface, urgent ? amberLine : line);
-            c.text (n.title, { x + 24, y + 16, w - 200, 28 }, serif (20.0f), ink);
+            c.text (n.title, { x + 24, y + 16, w - 200, 28 }, sans (16.0f, Weight::Semibold), ink);
             if (urgent) c.badge (x + w - 24 - Canvas::badgeWidth ("Important"), y + 30, Tone::Pending, "Important");
             const String by = (n.createdBy.isNotEmpty() ? n.createdBy + " · "_u : String()) + shortDate (n.createdAt);
             c.text (by, { x + 24, y + 42, w - 100, 20 }, sans (13.5f), faint);

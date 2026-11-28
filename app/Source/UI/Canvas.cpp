@@ -226,7 +226,7 @@ int Canvas::paragraph (const juce::String& s, int x, int y, int w, const juce::F
 
 int Canvas::badgeWidth (const juce::String& s)
 {
-    return measure (s.toUpperCase(), theme::sans (11.5f, theme::Weight::Bold)) + 18;
+    return measure (s, theme::sans (12.5f, theme::Weight::Semibold)) + 16;
 }
 
 int Canvas::badge (int x, int centreY, Tone t, const juce::String& s)
@@ -252,12 +252,14 @@ int Canvas::badge (int x, int centreY, Tone t, const juce::String& s)
         case Tone::DarkKey:     bgc = dKeyBg;  fg = dKeyText; break;
         case Tone::DarkPending: bgc = juce::Colour (0xFF3B3426); fg = dAmber; break;
     }
-    auto r = juce::Rectangle<float> ((float) x, centreY - 12.0f, (float) w, 24.0f);
+    auto r = juce::Rectangle<float> ((float) x, centreY - 10.0f, (float) w, 20.0f);
     if (dash)
-        dashed (r, openLine, 12.0f);
+        dashed (r, openLine, 5.0f);
     else
-        fill (r, bgc, 12.0f);
-    text (s.toUpperCase(), r.toNearestInt(), sans (11.5f, Weight::Bold), fg, juce::Justification::centred);
+        fill (r, bgc, 5.0f);
+    // Sentence case reads as a label, not a shout; the colour still carries the state.
+    const auto label = s.length() > 1 && s == s.toUpperCase() ? s.substring (0, 1) + s.substring (1).toLowerCase() : s;
+    text (label, r.toNearestInt(), sans (12.5f, Weight::Semibold), fg, juce::Justification::centred);
     return w;
 }
 
@@ -326,7 +328,7 @@ void Canvas::waveform (juce::Rectangle<float> r, const std::vector<float>& peaks
 
 int Canvas::buttonWidth (const juce::String& label, Icon i)
 {
-    return measure (label, theme::sans (15.0f, theme::Weight::Semibold)) + 30 + (i != Icon::None ? (label.isEmpty() ? 6 : 24) : 0);
+    return measure (label, theme::sans (14.0f, theme::Weight::Semibold)) + 26 + (i != Icon::None ? (label.isEmpty() ? 4 : 22) : 0);
 }
 
 void Canvas::button (juce::Rectangle<int> r, const juce::String& label, BtnStyle style, std::function<void()> fn,
@@ -334,16 +336,20 @@ void Canvas::button (juce::Rectangle<int> r, const juce::String& label, BtnStyle
 {
     using namespace theme;
     const bool isDark = style == BtnStyle::Dark || style == BtnStyle::DarkPrimary || style == BtnStyle::DarkChip || style == BtnStyle::DarkChipOn;
+    const bool chip = style == BtnStyle::Chip || style == BtnStyle::ChipOn || style == BtnStyle::DarkChip || style == BtnStyle::DarkChipOn;
+    // Controls are drawn at a desktop size whatever room the layout gives them.
+    const auto face = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), chip ? 30 : 34));
+    constexpr float radius = 6.0f;
 
     if (! g)
     {
         Page::HitSpec spec;
-        spec.bounds = r;
+        spec.bounds = face;
         spec.name = accessibleName.isNotEmpty() ? accessibleName : label;
         spec.action = std::move (fn);
         spec.enabled = enabled;
         spec.dark = isDark;
-        spec.radius = (style == BtnStyle::Chip || style == BtnStyle::ChipOn || style == BtnStyle::DarkChip || style == BtnStyle::DarkChipOn) ? r.getHeight() * 0.5f : 8.0f;
+        spec.radius = radius;
         page.pendingHits.add (spec);
         return;
     }
@@ -351,41 +357,43 @@ void Canvas::button (juce::Rectangle<int> r, const juce::String& label, BtnStyle
     const bool over = hovered (r) && enabled;
     const bool down = pressed (r) && enabled;
     juce::Colour bgc, fg, border;
-    float radius = 8.0f;
+    bool lift = false;
     switch (style)
     {
-        case BtnStyle::Primary:     bgc = over ? greenDark : green; fg = juce::Colours::white; border = bgc; break;
-        case BtnStyle::Secondary:   bgc = over ? surface2 : surface; fg = ink; border = control; break;
-        case BtnStyle::Ghost:       bgc = over ? greenSoft : juce::Colours::transparentBlack; fg = ink; border = juce::Colours::transparentBlack; break;
-        case BtnStyle::Danger:      bgc = over ? redBg : surface; fg = redText; border = Colour (0xFFE3B8B1); break;
+        case BtnStyle::Primary:     bgc = over ? greenDark : green; fg = juce::Colours::white; border = bgc; lift = true; break;
+        case BtnStyle::Secondary:   bgc = over ? surface2 : surface; fg = ink; border = Colour (0xFFDAD6CC); lift = true; break;
+        case BtnStyle::Ghost:       bgc = over ? sunken : juce::Colours::transparentBlack; fg = inkSoft; border = juce::Colours::transparentBlack; break;
+        case BtnStyle::Danger:      bgc = over ? redBg : surface; fg = redText; border = Colour (0xFFE3B8B1); lift = true; break;
         case BtnStyle::Dark:        bgc = over ? Colour (0xFF24302B) : dRaised; fg = dText; border = dControl; break;
         case BtnStyle::DarkPrimary: bgc = over ? dGreen.brighter (0.1f) : dGreen; fg = juce::Colours::white; border = bgc; break;
         case BtnStyle::Link:        bgc = juce::Colours::transparentBlack; fg = over ? greenDark : green; border = bgc; break;
-        case BtnStyle::Chip:        bgc = over ? surface2 : surface; fg = ink; border = Colour (0xFFD9D5CB); radius = r.getHeight() * 0.5f; break;
-        case BtnStyle::ChipOn:      bgc = greenSoft; fg = greenDark; border = Colour (0xFF9CBDAC); radius = r.getHeight() * 0.5f; break;
-        case BtnStyle::DarkChip:    bgc = over ? Colour (0xFF24302B) : dRaised; fg = dMuted; border = dControl; radius = r.getHeight() * 0.5f; break;
-        case BtnStyle::DarkChipOn:  bgc = dGreenBg; fg = dText; border = dGreen; radius = r.getHeight() * 0.5f; break;
+        case BtnStyle::Chip:        bgc = over ? sunken : juce::Colours::transparentBlack; fg = inkSoft; border = juce::Colours::transparentBlack; break;
+        case BtnStyle::ChipOn:      bgc = greenSoft; fg = greenDark; border = Colour (0xFFB9D2C4); break;
+        case BtnStyle::DarkChip:    bgc = over ? Colour (0xFF24302B) : juce::Colours::transparentBlack; fg = dMuted; border = juce::Colours::transparentBlack; break;
+        case BtnStyle::DarkChipOn:  bgc = dGreenBg; fg = dText; border = dGreen; break;
     }
-    if (down) bgc = bgc.darker (0.06f);
-    if (! enabled) { fg = fg.withAlpha (0.45f); border = border.withAlpha (0.45f); }
+    if (down) bgc = bgc.isTransparent() ? sunken.darker (0.04f) : bgc.darker (0.06f);
+    if (! enabled) { fg = fg.withAlpha (0.45f); border = border.withAlpha (0.45f); bgc = bgc.withMultipliedAlpha (0.6f); lift = false; }
 
-    auto rf = r.toFloat();
+    auto rf = face.toFloat();
+    if (lift && ! down)   // a hairline of shadow so raised buttons sit on the page
+        fill (rf.translated (0.0f, 1.0f), juce::Colour (0x0F1B2620), radius);
     fill (rf, bgc, radius);
     if (! border.isTransparent())
         outline (rf, border, radius);
 
-    const auto font = sans (15.0f, Weight::Semibold);
+    const auto font = sans (14.0f, Weight::Semibold);
     const int tw = label.isNotEmpty() ? measure (label, font) : 0;
-    const int iw = ic != Icon::None ? 18 : 0;
-    const int gap = (iw > 0 && tw > 0) ? 8 : 0;
-    int x = r.getCentreX() - (tw + iw + gap) / 2;
+    const int iw = ic != Icon::None ? 16 : 0;
+    const int gap = (iw > 0 && tw > 0) ? 7 : 0;
+    int x = face.getCentreX() - (tw + iw + gap) / 2;
     if (ic != Icon::None)
     {
-        icon (ic, { (float) x, r.getCentreY() - 9.0f, 18.0f, 18.0f }, fg, 2.0f);
+        icon (ic, { (float) x, face.getCentreY() - 8.0f, 16.0f, 16.0f }, fg, 1.9f);
         x += iw + gap;
     }
     if (label.isNotEmpty())
-        text (label, { x, r.getY(), tw + 2, r.getHeight() }, font, fg, juce::Justification::centredLeft);
+        text (label, { x, face.getY(), tw + 2, face.getHeight() }, font, fg, juce::Justification::centredLeft);
 }
 
 void Canvas::iconButton (juce::Rectangle<int> r, Icon ic, const juce::String& name, std::function<void()> fn, juce::Colour colour, bool dark)
@@ -398,11 +406,14 @@ void Canvas::iconButton (juce::Rectangle<int> r, Icon ic, const juce::String& na
         spec.action = std::move (fn);
         spec.row = true;
         spec.dark = dark;
-        spec.radius = r.getHeight() * 0.5f;
+        spec.radius = 6.0f;
         page.pendingHits.add (spec);
         return;
     }
-    icon (ic, r.toFloat().withSizeKeepingCentre (20.0f, 20.0f), colour, 1.8f);
+    if (hovered (r))
+        fill (r.toFloat().withSizeKeepingCentre (juce::jmin (32.0f, (float) r.getWidth()), juce::jmin (32.0f, (float) r.getHeight())),
+              dark ? juce::Colours::white.withAlpha (0.08f) : theme::sunken, 6.0f);
+    icon (ic, r.toFloat().withSizeKeepingCentre (18.0f, 18.0f), colour, 1.8f);
 }
 
 void Canvas::hit (juce::Rectangle<int> r, const juce::String& name, std::function<void()> fn, bool dark, float radius)

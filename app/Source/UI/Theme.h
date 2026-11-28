@@ -18,6 +18,7 @@ inline const Colour faint     { 0xFF8C948F };
 inline const Colour line      { 0xFFE4E1D9 };
 inline const Colour lineSoft  { 0xFFEEEBE4 };
 inline const Colour control   { 0xFFCFCBC1 };
+inline const Colour rail      { 0xFFF0EEE8 };   // sidebar: one step below the page
 
 // Brand
 inline const Colour green     { 0xFF204C3B };

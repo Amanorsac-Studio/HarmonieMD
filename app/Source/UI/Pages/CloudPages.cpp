@@ -142,12 +142,14 @@ public:
         const auto col = column (c);
         const int x = col.getX(), w = col.getWidth();
         int y = 36;
-        eyebrow (c, cloud.team().name.isNotEmpty() ? cloud.team().name : String ("Your team"), x, y, w);
-        y = heading (c, "Setlists", x, y + 18, w - 200) + 18;
+        y = heading (c, "Setlists", x, y, w - 200) + 4;
+        c.text (cloud.team().name.isNotEmpty() ? cloud.team().name + " \xc2\xb7 services and rehearsals"_u : String ("Services and rehearsals"),
+                { x, y, w - 220, 20 }, sans (14.5f), muted);
+        y += 36;
         if (cloud.isMD())
         {
             const int bw = Canvas::buttonWidth ("New setlist", Icon::Plus);
-            c.button ({ x + w - bw, 50, bw, 44 }, "New setlist", BtnStyle::Primary, [this] { newSetlist(); }, Icon::Plus);
+            c.button ({ x + w - bw, 40, bw, 34 }, "New setlist", BtnStyle::Primary, [this] { newSetlist(); }, Icon::Plus);
         }
 
         if (teamStateMessage (c, ctx, x, y, w))
@@ -156,43 +158,94 @@ public:
             return;
         }
 
-        const auto& list = cloud.setlists();
-        if (list.isEmpty())
+        juce::Array<const cloud::Setlist*> upcoming, past;
+        const auto today = Date::today();
+        for (auto& s : cloud.setlists())
+        {
+            if (! s.published() && ! cloud.isMD() && ! cloud.canRecord())
+                continue;   // members see published setlists, like the web app
+            const auto d = Date::fromKey (s.serviceDate.isNotEmpty() ? s.serviceDate : s.date);
+            (d.year > 1970 && d < today ? past : upcoming).add (&s);
+        }
+        if (upcoming.isEmpty() && past.isEmpty())
         {
             c.card ({ x, y, w, 120 });
             c.paragraph (cloud.isMD() ? "No setlists yet. Choose New setlist to plan your next service."
                                       : "No setlists yet. Your music director will add them here.",
-                         x + 24, y + 24, w - 48, sans (16.0f), muted, 3);
+                         x + 24, y + 24, w - 48, sans (15.0f), muted, 3);
             c.setContentHeight (y + 160);
             return;
         }
 
-        for (auto& s : list)
+        // Columns
+        const int dateX = x + 20, titleX = x + 132, statusX = x + w - 150, songsX = statusX - 110;
+        auto table = [&] (const String& label, const juce::Array<const cloud::Setlist*>& rows, const String& none)
         {
-            if (! s.published() && ! cloud.isMD() && ! cloud.canRecord())
-                continue;   // members see published setlists, like the web app
-            Rectangle<int> row (x, y, w, 88);
-            c.card (row, c.hovered (row) ? surface2 : surface);
-            const auto d = Date::fromKey (s.serviceDate.isNotEmpty() ? s.serviceDate : s.date);
-            if ((s.serviceDate.isNotEmpty() || s.date.length() >= 10) && d.year > 1970)
-                dateBlock (c, { x + 18, y + 18, 56, 52 }, d);
-            else
-                c.iconCircle (Icon::Plans, { (float) x + 24.0f, (float) y + 24.0f, 40.0f, 40.0f }, greenSoft, green);
-            c.text (s.title, { x + 94, y + 16, w - 300, 28 }, serif (21.0f), ink);
-            juce::StringArray bits;
-            bits.add (plural (s.songs.size(), "song"));
-            if (s.serviceTimes.size() > 0) bits.add (s.serviceTimes.joinIntoString (" & "));
-            if (s.location.isNotEmpty()) bits.add (s.location);
-            c.text (bits.joinIntoString (" · "_u), { x + 94, y + 48, w - 300, 22 }, sans (15.0f), muted);
-            const auto label = s.published() ? String ("Published") : String ("Draft");
-            const int bw = Canvas::badgeWidth (label);
-            c.badge (x + w - 56 - bw, row.getCentreY(), s.published() ? Tone::Ok : Tone::Draft, label);
-            c.icon (Icon::ChevronRight, { (float) x + w - 40.0f, (float) row.getCentreY() - 10.0f, 20.0f, 20.0f }, muted);
-            const auto id = s.id;
-            c.hit (row, "Open " + s.title, [this, id] { ctx.go (Route::Setlist, id); }, false, 12.0f);
-            y += 100;
+            c.text (label, { x, y, 300, 20 }, sans (14.0f, Weight::Semibold), ink);
+            c.text (String (rows.size()), { x + Canvas::measure (label, sans (14.0f, Weight::Semibold)) + 8, y, 40, 20 }, sans (13.0f), faint);
+            y += 28;
+            const int top = y;
+            if (rows.isEmpty())
+            {
+                c.card ({ x, top, w, 64 }, surface2, lineSoft);
+                c.text (none, { x + 20, top, w - 40, 64 }, sans (14.5f), muted);
+                y = top + 64 + 32;
+                return;
+            }
+            const int h = 34 + rows.size() * 64;
+            c.card ({ x, top, w, h });
+            c.fill (Rectangle<int> (x + 1, top + 1, w - 2, 33).toFloat(), surface2, 7.0f);
+            c.hline (top + 34, x, x + w, lineSoft);
+            for (auto [cx, t] : { std::pair<int, const char*> { dateX, "Date" }, { titleX, "Service" }, { songsX, "Songs" }, { statusX, "Status" } })
+                c.text (t, { cx, top, 120, 34 }, sans (12.5f, Weight::Semibold), faint);
+            y = top + 34;
+            if (rows.isEmpty())
+            {
+                c.text (none, { titleX, y, w - 200, 64 }, sans (14.5f), muted);
+                y += 64;
+            }
+            for (int i = 0; i < rows.size(); ++i)
+            {
+                const auto& s = *rows[i];
+                Rectangle<int> row (x + 1, y, w - 2, 64);
+                if (i > 0) c.hline (y, x + 16, x + w - 16, lineSoft);
+                if (c.hovered (row)) c.fill (row.toFloat().reduced (0.0f, 1.0f), greenTint, i == rows.size() - 1 ? 7.0f : 0.0f);
+                const auto d = Date::fromKey (s.serviceDate.isNotEmpty() ? s.serviceDate : s.date);
+                if (d.year > 1970)
+                {
+                    c.text (d.weekdayShort(), { dateX, y + 13, 100, 17 }, sans (12.5f), muted);
+                    c.text (String (d.day) + " " + d.monthShort(), { dateX, y + 30, 100, 20 }, sans (15.0f, Weight::Semibold), ink);
+                }
+                else
+                    c.text ("No date", { dateX, y, 100, 64 }, sans (13.5f), faint);
+                c.text (s.title, { titleX, y + 12, songsX - titleX - 16, 21 }, sans (15.0f, Weight::Semibold), ink);
+                juce::StringArray bits;
+                if (s.serviceTimes.size() > 0) bits.add (s.serviceTimes.joinIntoString (" & "));
+                if (s.callTime.isNotEmpty()) bits.add ("call " + s.callTime);
+                if (s.location.isNotEmpty()) bits.add (s.location);
+                if (d.year > 1970 && ! (d < today))
+                {
+                    const int days = today.daysTo (d);
+                    bits.insert (0, days == 0 ? String ("Today") : days == 1 ? String ("Tomorrow") : "In " + String (days) + " days");
+                }
+                c.text (bits.isEmpty() ? String ("No times set") : bits.joinIntoString (" \xc2\xb7 "_u), { titleX, y + 34, songsX - titleX - 16, 19 }, sans (13.5f), muted);
+                c.text (plural (s.songs.size(), "song"), { songsX, y, 100, 64 }, sans (14.0f), inkSoft);
+                const auto st = s.published() ? String ("Published") : String ("Draft");
+                c.badge (statusX, row.getCentreY(), s.published() ? Tone::Ok : Tone::Draft, st);
+                c.icon (Icon::ChevronRight, { (float) x + w - 36.0f, (float) row.getCentreY() - 8.0f, 16.0f, 16.0f }, faint);
+                const auto id = s.id;
+                c.hit (row, "Open " + s.title, [this, id] { ctx.go (Route::Setlist, id); }, false, 0.0f);
+                y += 64;
+            }
+            y += 32;
+        };
+        table ("Upcoming", upcoming, cloud.isMD() ? "Nothing planned yet. Choose New setlist." : "Nothing planned yet.");
+        if (! past.isEmpty())
+        {
+            std::reverse (past.begin(), past.end());   // most recent first
+            table ("Past", past, {});
         }
-        c.setContentHeight (y + 40);
+        c.setContentHeight (y + 20);
     }
 
 private:
@@ -854,7 +907,7 @@ public:
             Rectangle<int> card (cx, cy, cw, 150);
             c.card (card, c.hovered (card) ? surface2 : surface);
             c.fill (Rectangle<int> (cx, cy, cw, 6).toFloat(), laneColour (i % 2 == 0 ? "song" : "soprano_l").withAlpha (0.8f), 3.0f);
-            c.text (s.title, { cx + 20, cy + 22, cw - 40, 30 }, serif (21.0f), ink);
+            c.text (s.title, { cx + 20, cy + 22, cw - 40, 30 }, sans (16.0f, Weight::Semibold), ink);
             c.text (s.teamName.isNotEmpty() ? s.teamName : s.createdBy, { cx + 20, cy + 54, cw - 40, 20 }, sans (14.5f), muted);
             int bx = cx + 20;
             if (s.key.isNotEmpty())
@@ -982,82 +1035,116 @@ public:
         const bool canRec = mayRecord && ! choirView;
         const auto clips = allClips();
 
-        // ---- Header and transport
-        const int headH = 92;
-        c.fill (Rectangle<int> (0, 0, W, headH), bg);
+        // ---- Toolbar: title left, transport centred, tools right (quiet until switched on)
+        const int headH = 60;
+        c.fill (Rectangle<int> (0, 0, W, headH), surface);
         c.hline (headH - 1, 0, W, line);
-        c.iconButton ({ 16, 24, 44, 44 }, Icon::ChevronLeft, "Back", [this] { ctx.back(); });
+        c.iconButton ({ 10, 12, 36, 36 }, Icon::ChevronLeft, "Back", [this] { ctx.back(); }, inkSoft);
         String meta;
-        if (song->key.isNotEmpty()) meta << prettyChord (song->key) << " · "_u;
-        if (song->bpm > 0) meta << String ((int) song->bpm) << " bpm · "_u;
+        if (song->key.isNotEmpty()) meta << "Key of " << prettyChord (song->key) << "  \xc2\xb7  "_u;
+        if (song->bpm > 0) meta << String ((int) song->bpm) << " bpm  \xc2\xb7  "_u;
         meta << song->timeSig;
-        eyebrow (c, meta, 70, 18, 420);
-        c.text (song->title, { 70, 38, juce::jmax (200, W - 820), 36 }, serif (25.0f), ink);
 
-        int x = W - 24;
+        // Tools on the right
+        int x = W - 16;
         auto chip = [&] (const String& label, bool on, std::function<void()> fn, Icon ic = Icon::None)
         {
-            const int bw = Canvas::buttonWidth (label, ic) - 8;
+            const int bw = Canvas::buttonWidth (label, ic) - 6;
             x -= bw;
-            c.button ({ x, 26, bw, 40 }, label, on ? BtnStyle::ChipOn : BtnStyle::Chip, fn, ic);
-            x -= 8;
+            c.button ({ x, 15, bw, 30 }, label, on ? BtnStyle::ChipOn : BtnStyle::Chip, fn, ic);
+            x -= 4;
         };
+        auto divider = [&] { x -= 6; c.vline (x, 20, 40, line); x -= 8; };
         chip ("Chart", showChart, [this] { showChart = ! showChart; refresh(); }, Icon::File);
         if (! choirView)
             chip ("Mixer", mixerOpen, [this] { mixerOpen = ! mixerOpen; refresh(); }, Icon::Sliders);
-        if (mayRecord && ! editing)
-            chip (choirView ? "Switch to MD view" : "Switch to Choir view", false, [this]
-            {
-                choirView = ! choirView;
-                if (choirView) mixerOpen = false;
-                refresh();
-            }, Icon::Swap);
-        if (canRec)
-            chip (harmonising ? harmonyWhat : editing ? String ("Close editor") : String ("Harmony"), harmonising || editing || ! harm.empty(),
-                  [this] { if (harmonising) return; if (editing) { closeEditor(); return; } harmonyMenu(); }, Icon::Music);
-        if (canRec)
-            chip (splitting ? String ("Splitting…"_u) : hasStems() ? String ("Split again") : String ("Split stems"), splitting,
-                  [this] { if (! splitting) startSplit(); }, Icon::Sliders);
-        chip (e.clickEnabled() ? "Click on" : "Click off", e.clickEnabled(), [this]
+        chip ("Click", e.clickEnabled(), [this]
         {
             ctx.audio.setClick (! ctx.audio.clickEnabled(), ctx.audio.clickBpm(), ctx.audio.beatsPerBar());
             refresh();
         }, Icon::Metronome);
-        x -= 6;
-        x -= 132;
-        {
-            Rectangle<int> r (x, 20, 132, 54);
-            c.fill (r.toFloat(), ink, 10.0f);
-            const bool countIn = e.isPlaying() && e.inCountIn();
-            const auto [bar, beat] = e.barBeat();
-            c.text (countIn ? String ("Count-in") : studio::timeText (e.positionSeconds(), true), { r.getX(), r.getY() + 6, r.getWidth(), 26 },
-                    sans (22.0f, Weight::Bold), juce::Colours::white, juce::Justification::centred);
-            c.text ("bar " + String (bar) + " · beat "_u + String (beat), { r.getX(), r.getY() + 32, r.getWidth(), 18 },
-                    sans (12.5f), juce::Colour (0xFFC9D1CC), juce::Justification::centred);
-        }
-        x -= 12;
         if (canRec)
         {
-            const bool rec = e.isRecording();
-            x -= 52;
-            c.button ({ x, 21, 52, 52 }, {}, rec ? BtnStyle::Danger : BtnStyle::Secondary, [this] { toggleRecord(); }, rec ? Icon::Stop : Icon::Record, true,
-                      rec ? "Stop recording" : "Record a take on " + cloud::trackLabel (armed));
-            if (c.painting() && ! rec)
-                c.icon (Icon::Record, { (float) x + 16.0f, 37.0f, 20.0f, 20.0f }, red);
-            x -= 8;
+            divider();
+            chip (harmonising ? harmonyWhat : editing ? String ("Close editor") : String ("Harmony"), harmonising || editing,
+                  [this] { if (harmonising) return; if (editing) { closeEditor(); return; } harmonyMenu(); }, Icon::Music);
+            chip (splitting ? String ("Splitting\xe2\x80\xa6"_u) : hasStems() ? String ("Split again") : String ("Split stems"), splitting,
+                  [this] { if (! splitting) startSplit(); }, Icon::Swap);
         }
-        x -= 52;
-        c.button ({ x, 21, 52, 52 }, {}, BtnStyle::Primary, [this] { ctx.audio.togglePlay(); refresh(); }, e.isPlaying() ? Icon::Pause : Icon::Play, true,
-                  e.isPlaying() ? "Pause" : "Play");
-        x -= 60;
-        c.button ({ x, 21, 52, 52 }, {}, BtnStyle::Secondary, [this] { ctx.audio.setPositionSeconds (0); refresh(); }, Icon::SkipBack, true, "Back to start");
+        if (mayRecord && ! editing)
+        {
+            // MD / Choir as a two-way switch, not a button that renames itself
+            divider();
+            const int sw = 2 * 64 + 4;
+            x -= sw;
+            Rectangle<int> seg (x, 14, sw, 32);
+            c.fill (seg.toFloat(), sunken, 7.0f);
+            auto side = [&] (int i, const String& label, bool on)
+            {
+                Rectangle<int> r (seg.getX() + 2 + i * 64, 16, 64, 28);
+                if (on)
+                {
+                    c.fill (r.toFloat().translated (0.0f, 1.0f), juce::Colour (0x101B2620), 6.0f);
+                    c.fill (r.toFloat(), surface, 6.0f);
+                }
+                c.text (label, r, sans (13.5f, on ? Weight::Semibold : Weight::Regular), on ? ink : muted, juce::Justification::centred);
+                c.hit (r, label + " view", [this, i]
+                {
+                    choirView = i == 1;
+                    if (choirView) mixerOpen = false;
+                    refresh();
+                }, false, 6.0f);
+            };
+            side (0, "MD", ! choirView);
+            side (1, "Choir", choirView);
+            x -= 4;
+        }
+
+        // Transport cluster in the middle
+        const bool showRec = canRec;
+        const int tW = 3 * 36 + 8 + 128 + (showRec ? 0 : -40);
+        int tx = juce::jmin (W / 2 - tW / 2, x - 16 - tW);
+        tx = juce::jmax (240, tx);
+        const int titleW = tx - 56 - 24;
+        c.text (song->title, { 52, 11, titleW, 21 }, sans (15.5f, Weight::Semibold), ink);
+        c.text (meta, { 52, 31, titleW, 17 }, sans (12.5f), muted);
+        {
+            const int n = showRec ? 3 : 2;
+            Rectangle<int> group (tx, 12, n * 36 + (n - 1) * 2 + 4, 36);
+            c.fill (group.toFloat(), sunken, 8.0f);
+            int bx = tx + 2;
+            c.button ({ bx, 14, 36, 32 }, {}, BtnStyle::Ghost, [this] { ctx.audio.setPositionSeconds (0); refresh(); }, Icon::SkipBack, true, "Back to start");
+            bx += 38;
+            c.button ({ bx, 14, 36, 32 }, {}, BtnStyle::Primary, [this] { ctx.audio.togglePlay(); refresh(); }, e.isPlaying() ? Icon::Pause : Icon::Play, true,
+                      e.isPlaying() ? "Pause" : "Play");
+            bx += 38;
+            if (showRec)
+            {
+                const bool rec = e.isRecording();
+                c.button ({ bx, 14, 36, 32 }, {}, rec ? BtnStyle::Danger : BtnStyle::Ghost, [this] { toggleRecord(); }, rec ? Icon::Stop : Icon::None, true,
+                          rec ? "Stop recording" : "Record a take on " + cloud::trackLabel (armed));
+                if (c.painting() && ! rec)
+                    c.fill (juce::Rectangle<float> ((float) bx + 11.0f, 23.0f, 14.0f, 14.0f), red, 7.0f);
+                bx += 38;
+            }
+            tx = group.getRight() + 8;
+            // Time display
+            Rectangle<int> r (tx, 12, 128, 36);
+            c.fill (r.toFloat(), juce::Colour (0xFF1B2420), 8.0f);
+            const bool countIn = e.isPlaying() && e.inCountIn();
+            const auto [bar, beat] = e.barBeat();
+            c.text (countIn ? String ("Count-in") : studio::timeText (e.positionSeconds(), true), { r.getX() + 12, r.getY(), 66, 36 },
+                    sans (16.0f, Weight::Semibold), juce::Colours::white);
+            c.text (String (bar) + "." + String (beat), { r.getRight() - 52, r.getY(), 42, 36 },
+                    sans (13.0f), juce::Colour (0xFF9FB2A8), juce::Justification::centredRight);
+        }
 
         // ---- Body: lanes (+ chart)
-        const int footH = 80;
+        const int footH = 48;
         const int chartW = showChart ? juce::jmin (420, W / 3) : 0;
         const int mixW = mixerOpen && ! choirView ? 300 : 0;
         const int bodyW = W - chartW - mixW;
-        const int headW = 268;
+        const int headW = 232;
         const int laneX = headW, laneW = bodyW - headW;
         const int top = headH;
         double total = juce::jmax (30.0, e.lengthSeconds(), e.positionSeconds() + 8.0);
@@ -1072,7 +1159,7 @@ public:
         // Ruler (seconds)
         c.fill (Rectangle<int> (0, top, bodyW, 28), surface2);
         c.hline (top + 27, 0, bodyW, line);
-        c.text (canRec ? "Arm a lane, then record" : "Parts", { 16, top, headW - 20, 28 }, sans (12.0f, Weight::Bold), muted);
+        c.text (canRec ? "Tracks" : "Parts", { 16, top, headW - 20, 28 }, sans (12.5f, Weight::Semibold), faint);
         const double step = total > 240 ? 30.0 : total > 90 ? 15.0 : 5.0;
         for (double t = 0; t <= total; t += step)
         {
@@ -1112,37 +1199,47 @@ public:
             c.fill (area, (lane.mute || (anySolo && ! lane.solo)) ? surface2 : juce::Colours::white);
             c.hline (y + rowH - 1, 0, bodyW, line);
             c.vline (headW, y, y + rowH, line);
-            c.fill (juce::Rectangle<float> (14.0f, (float) y + rowH * 0.5f - 5.0f, 10.0f, 10.0f), colour, 5.0f);
-            const int textW = headW - (canRec ? 150 : 110);
-            c.text (cloud::trackLabel (key), { 32, y + (rowH >= 56 ? 6 : 2), textW, 22 }, sans (15.0f, Weight::Semibold), ink);
-            c.hit ({ 0, y, headW - 112, rowH }, "Mix " + cloud::trackLabel (key), [this, key] { selected = key; mixerOpen = true; refresh(); });
-            if (rowH >= 62)
-                c.progress ({ 32.0f, (float) y + rowH - 11.0f, (float) juce::jmax (40, headW - 160), 4.0f }, juce::jlimit (0.0f, 1.0f, lane.gain), colour.withAlpha (0.8f));
-            if (rowH >= 50)
+            c.fill (Rectangle<int> (0, y, 3, rowH - 1), colour);   // the lane's colour, as a DAW strip
+            const int textW = headW - (canRec ? 108 : 80) - 14;
+            const bool twoLines = rowH >= 50;
+            c.text (cloud::trackLabel (key), { 16, twoLines ? y + rowH / 2 - 19 : y, textW, twoLines ? 20 : rowH - 1 }, sans (14.0f, Weight::Semibold), ink);
+            c.hit ({ 0, y, headW - 100, rowH }, "Mix " + cloud::trackLabel (key), [this, key] { selected = key; mixerOpen = true; refresh(); });
+            if (twoLines)
             {
                 int activeCount = 0;
                 for (auto& cl : laneClips) if (cl.active) ++activeCount;
-                String sub = isHarm ? String ("Generated, plays as piano")
-                           : isStem ? String ("Split from the Song track")
-                           : laneClips.isEmpty() ? String ("No audio yet")
-                           : laneClips.size() > activeCount ? plural (laneClips.size(), "take")
-                           : pendingCount (laneClips) > 0 ? "Loading…"_u : String ("Ready");
-                c.text (sub, { 32, y + 28, textW, 18 }, sans (12.5f), muted);
-                if (laneClips.size() > activeCount)
-                    c.hit ({ 30, y + 26, textW, 22 }, "Choose take for " + cloud::trackLabel (key), [this, key] { chooseTake (key); }, false, 4.0f);
+                const bool takes = laneClips.size() > activeCount;
+                String sub = isHarm ? String ("Harmony \xc2\xb7 piano"_u)
+                           : isStem ? String ("Stem")
+                           : laneClips.isEmpty() ? String ("Empty")
+                           : takes ? plural (laneClips.size(), "take") + "  \xe2\x96\xbe"_u
+                           : pendingCount (laneClips) > 0 ? "Loading\xe2\x80\xa6"_u
+                           : "Volume " + String (juce::roundToInt (lane.gain * 100.0f)) + "%";
+                c.text (sub, { 16, y + rowH / 2 + 1, textW, 17 }, sans (12.5f), takes ? green : faint);
+                if (takes)
+                    c.hit ({ 14, y + rowH / 2, textW, 20 }, "Choose take for " + cloud::trackLabel (key), [this, key] { chooseTake (key); }, false, 4.0f);
             }
 
-            int bx = headW - 12;
-            auto small = [&] (const String& label, bool on, std::function<void()> fn, const String& name, Icon ic = Icon::None)
+            // Small square toggles, coloured when on, like a console
+            int bx = headW - 10;
+            auto toggle = [&] (const String& label, bool on, juce::Colour onBg, juce::Colour onFg, std::function<void()> fn, const String& name, Icon ic = Icon::None)
             {
-                bx -= 34;
-                c.button ({ bx, y + rowH / 2 - 15, 32, 30 }, label, on ? BtnStyle::ChipOn : BtnStyle::Chip, fn, ic, true, name);
+                bx -= 26;
+                Rectangle<int> r (bx, y + rowH / 2 - 11, 26, 22);
+                const bool over = c.hovered (r);
+                c.fill (r.toFloat(), on ? onBg : over ? sunken : surface, 4.0f);
+                if (! on) c.outline (r.toFloat(), line, 4.0f);
+                if (ic != Icon::None)
+                    c.icon (ic, r.toFloat().withSizeKeepingCentre (11.0f, 11.0f), on ? onFg : faint, 1.9f);
+                else
+                    c.text (label, r, sans (12.0f, Weight::Bold), on ? onFg : muted, juce::Justification::centred);
+                c.hit (r, name, std::move (fn), false, 4.0f);
                 bx -= 4;
             };
-            small ("S", lane.solo, [this, key] { lanes[key].solo = ! lanes[key].solo; applyMix(); refresh(); }, "Solo " + cloud::trackLabel (key));
-            small ("M", lane.mute, [this, key] { lanes[key].mute = ! lanes[key].mute; applyMix(); refresh(); }, "Mute " + cloud::trackLabel (key));
+            toggle ("S", lane.solo, Colour (0xFFF2C94C), ink, [this, key] { lanes[key].solo = ! lanes[key].solo; applyMix(); refresh(); }, "Solo " + cloud::trackLabel (key));
+            toggle ("M", lane.mute, Colour (0xFF4A7FC1), juce::Colours::white, [this, key] { lanes[key].mute = ! lanes[key].mute; applyMix(); refresh(); }, "Mute " + cloud::trackLabel (key));
             if (canRec && key != "song" && ! isStem)
-                small ({}, isArmed, [this, key] { armed = key; refresh(); }, "Arm " + cloud::trackLabel (key) + " for recording", Icon::Mic);
+                toggle ({}, isArmed, red, juce::Colours::white, [this, key] { armed = key; refresh(); }, "Arm " + cloud::trackLabel (key) + " for recording", Icon::Record);
 
             if (isHarm)
             {
@@ -1240,7 +1337,7 @@ public:
             eyebrow (c, "Mixer", mx + 20, top + 16, 200);
             const auto colour = laneColour (selected);
             c.fill (juce::Rectangle<float> ((float) mx + 20.0f, (float) top + 46.0f, 12.0f, 12.0f), colour, 6.0f);
-            c.text (cloud::trackLabel (selected), { mx + 40, top + 36, mixW - 60, 32 }, serif (21.0f), ink);
+            c.text (cloud::trackLabel (selected), { mx + 40, top + 36, mixW - 60, 32 }, sans (16.0f, Weight::Semibold), ink);
             syncSliders();
             auto& ln = lanes[selected];
             int my = top + 88;
@@ -1282,43 +1379,50 @@ public:
         const int fy = H - footH;
         c.fill (Rectangle<int> (0, fy, W, footH), surface);
         c.hline (fy, 0, W, line);
-        int fx = 24;
+        int fx = 16;
         if (canRec)
         {
-            eyebrow (c, "Input", fx, fy + 16, 200);
+            c.text ("Input", { fx, fy, 40, footH }, sans (12.5f), muted);
             const float lvl = e.inputLevel();
-            c.progress ({ (float) fx, (float) fy + 44.0f, 150.0f, 10.0f }, juce::jlimit (0.0f, 1.0f, lvl * 1.4f), lvl > 0.9f ? red : dGreen);
-            fx += 180;
+            c.progress ({ (float) fx + 40.0f, (float) fy + footH * 0.5f - 3.0f, 110.0f, 6.0f }, juce::jlimit (0.0f, 1.0f, lvl * 1.4f), lvl > 0.9f ? red : dGreen);
+            fx += 168;
+            c.vline (fx - 10, fy + 14, fy + footH - 14, line);
             const auto& st = ctx.church().settings;
-            eyebrow (c, "Latency", fx, fy + 16, 200);
-            c.text (st.latencyCalibrated ? String (st.latencyMs, 1) + " ms, takes line up" : String ("Not measured"), { fx, fy + 36, 210, 22 },
-                    sans (14.5f, Weight::Semibold), st.latencyCalibrated ? okText : amberText);
+            c.text ("Latency", { fx, fy, 56, footH }, sans (12.5f), muted);
+            c.text (st.latencyCalibrated ? String (st.latencyMs, 1) + " ms" : String ("Not measured"), { fx + 54, fy, 120, footH },
+                    sans (12.5f, Weight::Semibold), st.latencyCalibrated ? okText : amberText);
             if (! st.latencyCalibrated)
-                c.button ({ fx + 104, fy + 32, 90, 30 }, "Measure", BtnStyle::Link, [this] { ctx.go (Route::Settings, {}, 2); });
-            fx += 230;
+                c.button ({ fx + 140, fy + 9, 70, 30 }, "Measure", BtnStyle::Link, [this] { ctx.go (Route::Settings, {}, 2); });
+            fx += 224;
+            c.vline (fx - 10, fy + 14, fy + footH - 14, line);
         }
         const int pending = pendingCount (clips);
         const String line1 = status.isNotEmpty() ? status
-                           : pending > 0 ? "Downloading " + plural (pending, "part") + "…"_u
-                           : ! loaded ? "Loading…"_u
+                           : pending > 0 ? "Downloading " + plural (pending, "part") + "\xe2\x80\xa6"_u
+                           : ! loaded ? "Loading\xe2\x80\xa6"_u
                            : clips.isEmpty() ? String ("No audio for this song yet.")
-                           : cloud.signedIn() ? String ("Everything here is what your team hears on the web too.")
-                                              : String ("Listening as a guest.");
+                           : cloud.signedIn() ? String ("Synced with your team")
+                                              : String ("Listening as a guest");
         if (splitting)
         {
-            c.text (splitWhat, { fx, fy + 14, 320, 22 }, sans (14.5f, Weight::Semibold), ink);
-            c.progress ({ (float) fx, (float) fy + 44.0f, 300.0f, 10.0f }, juce::jlimit (0.0f, 1.0f, splitFraction), dGreen);
-            c.button ({ fx + 316, fy + 32, 90, 34 }, "Cancel", BtnStyle::Link, [this] { *splitCancel = true; });
+            c.text (splitWhat, { fx, fy, 260, footH }, sans (12.5f, Weight::Semibold), ink);
+            c.progress ({ (float) fx + 264.0f, (float) fy + footH * 0.5f - 3.0f, 200.0f, 6.0f }, juce::jlimit (0.0f, 1.0f, splitFraction), dGreen);
+            c.button ({ fx + 472, fy + 9, 70, 30 }, "Cancel", BtnStyle::Link, [this] { *splitCancel = true; });
         }
         else
-            c.text (line1, { fx, fy, W - fx - 420, footH }, sans (15.0f), status.isNotEmpty() ? redText : muted);
+        {
+            if (status.isEmpty() && pending == 0 && loaded && ! clips.isEmpty() && cloud.signedIn())
+                c.fill (juce::Rectangle<float> ((float) fx, fy + footH * 0.5f - 3.0f, 6.0f, 6.0f), okText.withAlpha (0.8f), 3.0f);
+            const int dotW = (status.isEmpty() && pending == 0 && loaded && ! clips.isEmpty() && cloud.signedIn()) ? 12 : 0;
+            c.text (line1, { fx + dotW, fy, W - fx - dotW - 420, footH }, sans (12.5f), status.isNotEmpty() ? redText : muted);
+        }
 
-        int rx = W - 24;
+        int rx = W - 12;
         if (cloud.songIsMine (songId))
         {
             const int bw = Canvas::buttonWidth ("Choir notes", Icon::File);
             rx -= bw;
-            c.button ({ rx, fy + 18, bw, 44 }, "Choir notes", BtnStyle::Secondary, [this] { ctx.go (Route::ChoirNotes, songId); }, Icon::File);
+            c.button ({ rx, fy + 8, bw, 32 }, "Choir notes", BtnStyle::Ghost, [this] { ctx.go (Route::ChoirNotes, songId); }, Icon::File);
             rx -= 10;
         }
         if (setlistId.isNotEmpty() && cloud.me() != nullptr)
@@ -1326,7 +1430,7 @@ public:
             const bool done = cloud.practiced (songId);
             const int bw = Canvas::buttonWidth (done ? "Practised" : "Mark practised", Icon::Check);
             rx -= bw;
-            c.button ({ rx, fy + 18, bw, 44 }, done ? "Practised" : "Mark practised", done ? BtnStyle::ChipOn : BtnStyle::Secondary,
+            c.button ({ rx, fy + 8, bw, 32 }, done ? "Practised" : "Mark practised", done ? BtnStyle::ChipOn : BtnStyle::Secondary,
                       [this] { ctx.cloud.markPracticed (setlistId, songId, [this] (String err) { ctx.say (err.isNotEmpty() ? err : String ("Marked as practised")); }); },
                       Icon::Check, ! done);
             rx -= 10;
@@ -1336,7 +1440,7 @@ public:
             const auto label = saving ? "Saving…"_u : String ("Save takes");
             const int bw = Canvas::buttonWidth (label, Icon::Upload);
             rx -= bw;
-            c.button ({ rx, fy + 18, bw, 44 }, label, BtnStyle::Primary, [this] { save(); }, Icon::Upload, ! saving);
+            c.button ({ rx, fy + 8, bw, 32 }, label, BtnStyle::Primary, [this] { save(); }, Icon::Upload, ! saving);
         }
     }
 
@@ -1724,7 +1828,7 @@ private:
         if (mine.isNotEmpty())
         {
             const auto label = mine.substring (0, 1).toUpperCase() + mine.substring (1);
-            c.text ("You sing " + label, { x0, y, 260, 40 }, serif (22.0f), ink);
+            c.text ("You sing " + label, { x0, y, 260, 40 }, sans (16.0f, Weight::Semibold), ink);
             int bx = x0 + 250;
             auto pick = [&] (const String& text, int mode)
             {

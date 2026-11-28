@@ -88,7 +88,7 @@ public:
 
     int badge (int x, int centreY, Tone, const juce::String&);
     static int badgeWidth (const juce::String&);
-    void card (juce::Rectangle<int>, juce::Colour bg = theme::surface, juce::Colour border = theme::line, float radius = 12.0f);
+    void card (juce::Rectangle<int>, juce::Colour bg = theme::surface, juce::Colour border = theme::line, float radius = 8.0f);
     void icon (Icon, juce::Rectangle<float>, juce::Colour, float stroke = 1.7f);
     void iconCircle (Icon, juce::Rectangle<float>, juce::Colour bg, juce::Colour fg);
     void avatar (juce::Rectangle<float>, const juce::String& initials, juce::Colour bg = theme::greenSoft, juce::Colour fg = theme::green);

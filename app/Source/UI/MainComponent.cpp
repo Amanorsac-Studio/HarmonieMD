@@ -36,7 +36,10 @@ namespace
 // ---------------------------------------------------------------------------
 void Sidebar::paint (juce::Graphics& g)
 {
-    g.fillAll (green);
+    // A quiet rail: navigation should recede once it has done its job, so the page leads.
+    g.fillAll (theme::rail);
+    g.setColour (theme::line);
+    g.fillRect (getWidth() - 1, 0, 1, getHeight());
     Canvas c (*this, &g);
     render (c);
 }
@@ -44,78 +47,92 @@ void Sidebar::paint (juce::Graphics& g)
 void Sidebar::render (Canvas& c)
 {
     // Worship-team navigation. The older planner pages are still in the code but not listed.
-    const int w = c.width();
+    const int w = c.width() - 1;
     auto& cloud = ctx.cloud;
-    c.icon (Icon::Logo, { 22.0f, 22.0f, 28.0f, 28.0f }, juce::Colours::white, 1.6f);
-    c.text ("HARMONIEMD", { 58, 20, w - 60, 32 }, sans (15.0f, Weight::Bold), juce::Colours::white);
-    c.hit ({ 14, 16, w - 28, 40 }, "Setlists", [this] { ctx.go (cloud::CloudStore::State::Ready == ctx.cloud.state() ? Route::Setlists : Route::Explore); }, true, 8.0f);
+    c.fill (juce::Rectangle<float> (20.0f, 20.0f, 28.0f, 28.0f), green, 7.0f);
+    c.icon (Icon::Logo, { 24.0f, 24.0f, 20.0f, 20.0f }, juce::Colours::white, 1.6f);
+    c.text ("HarmonieMD", { 58, 18, w - 64, 18 }, sans (15.0f, Weight::Bold), ink);
+    const bool member = cloud.state() == cloud::CloudStore::State::Ready;
+    c.text (member && cloud.team().name.isNotEmpty() ? cloud.team().name : juce::String ("Worship team"),
+            { 58, 35, w - 64, 16 }, sans (12.5f), muted);
+    c.hit ({ 12, 14, w - 24, 42 }, "Setlists", [this] { ctx.go (cloud::CloudStore::State::Ready == ctx.cloud.state() ? Route::Setlists : Route::Explore); }, false, 6.0f);
 
-    int y = 72;
+    int y = 76;
     auto item = [&] (Route r, Icon ic, const juce::String& label, int index = -1)
     {
-        Rectangle<int> row (14, y, w - 28, 42);
+        Rectangle<int> row (12, y, w - 24, 34);
         const bool on = sidebarGroup (active) == r;
         if (on)
-            c.fill (row.toFloat(), juce::Colours::white.withAlpha (0.16f), 8.0f);
+        {
+            c.fill (row.toFloat().translated (0.0f, 1.0f), juce::Colour (0x0C1B2620), 6.0f);
+            c.fill (row.toFloat(), surface, 6.0f);
+            c.outline (row.toFloat(), line, 6.0f);
+        }
         else if (c.hovered (row))
-            c.fill (row.toFloat(), juce::Colours::white.withAlpha (0.07f), 8.0f);
-        c.icon (ic, { (float) row.getX() + 12.0f, (float) row.getCentreY() - 10.0f, 20.0f, 20.0f }, on ? juce::Colours::white : onGreen, 1.8f);
-        c.text (label, row.withTrimmedLeft (44), sans (16.0f, on ? Weight::Semibold : Weight::Regular), on ? juce::Colours::white : onGreen);
-        c.hit (row, label, [this, r, index] { ctx.go (r, {}, index); }, true, 8.0f);
-        y += 44;
+            c.fill (row.toFloat(), juce::Colour (0x0A202724), 6.0f);
+        c.icon (ic, { (float) row.getX() + 10.0f, (float) row.getCentreY() - 8.5f, 17.0f, 17.0f }, on ? green : faint, 1.8f);
+        c.text (label, row.withTrimmedLeft (38), sans (14.5f, on ? Weight::Semibold : Weight::Regular), on ? ink : inkSoft);
+        c.hit (row, label, [this, r, index] { ctx.go (r, {}, index); }, false, 6.0f);
+        y += 36;
+    };
+    auto group = [&] (const juce::String& label)
+    {
+        c.text (label, { 22, y + 8, w - 40, 16 }, sans (12.0f, Weight::Semibold), faint);
+        y += 30;
     };
 
-    const bool member = cloud.state() == cloud::CloudStore::State::Ready;
     if (member)
     {
-        if (cloud.team().name.isNotEmpty())
-        {
-            c.text (cloud.team().name.toUpperCase(), { 26, y, w - 40, 18 }, sans (12.0f, Weight::Bold), juce::Colour (0xFFB9D3C6));
-            y += 24;
-        }
+        group ("Plan");
         item (Route::Setlists, Icon::Plans, "Setlists");
         item (Route::TeamSongs, Icon::Music, "Songs");
         item (Route::ChoirNotesList, Icon::File, "Choir notes");
+        y += 6;
+        group ("People");
         {
             const int pend = cloud.isMD() ? cloud.pendingCount() : 0;
             const int rowY = y;
             item (Route::TeamPage, Icon::Teams, "Team");
             if (pend > 0 && c.painting())
             {
-                c.fill (juce::Rectangle<float> ((float) w - 52.0f, (float) rowY + 11.0f, 22.0f, 20.0f), juce::Colour (0xFFE7C27A), 10.0f);
-                c.text (juce::String (pend), { w - 52, rowY + 11, 22, 20 }, sans (12.0f, Weight::Bold), amberText, juce::Justification::centred);
+                c.fill (juce::Rectangle<float> ((float) w - 44.0f, (float) rowY + 9.0f, 20.0f, 16.0f), amberBg, 4.0f);
+                c.text (juce::String (pend), { w - 44, rowY + 9, 20, 16 }, sans (11.5f, Weight::Bold), amberText, juce::Justification::centred);
             }
         }
         item (Route::Notices, Icon::Message, "Notices");
-        y += 10;
+        y += 6;
+        group ("Discover");
     }
     item (Route::Explore, Icon::Search, "Explore");
 
-    y = juce::jmax (y + 16, c.height() - 44 - 84);
+    y = juce::jmax (y + 16, c.height() - 64 - 44);
     item (Route::Settings, Icon::Gear, "Audio settings", 2);
 
-    const int fy = c.height() - 70;
-    c.hline (fy, 20, w - 20, juce::Colours::white.withAlpha (0.16f));
+    const int fy = c.height() - 62;
+    c.hline (fy, 12, w - 12, line);
     if (cloud.signedIn())
     {
         const auto* me = cloud.me();
         const auto name = me != nullptr && me->name.isNotEmpty() ? me->name : cloud.email();
         const auto initials = me != nullptr && me->initials.isNotEmpty() ? me->initials : name.substring (0, 1).toUpperCase();
-        c.avatar ({ 22.0f, (float) fy + 16.0f, 36.0f, 36.0f }, initials, bg, green);
-        c.text (name, { 68, fy + 14, w - 80, 20 }, sans (15.0f, Weight::Semibold), juce::Colours::white);
-        c.text (me != nullptr ? me->roleLabel() : juce::String ("Signed in"), { 68, fy + 34, w - 80, 18 }, sans (13.0f), juce::Colour (0xFFC9DDD3));
-        c.hit ({ 14, fy + 8, w - 28, 54 }, name + " menu", [this]
+        Rectangle<int> who (12, fy + 9, w - 24, 44);
+        if (c.hovered (who)) c.fill (who.toFloat(), juce::Colour (0x0A202724), 6.0f);
+        c.avatar ({ 20.0f, (float) fy + 17.0f, 28.0f, 28.0f }, initials, greenSoft, green);
+        c.text (name, { 56, fy + 13, w - 68, 18 }, sans (14.0f, Weight::Semibold), ink);
+        c.text (me != nullptr ? me->roleLabel() : juce::String ("Signed in"), { 56, fy + 31, w - 68, 16 }, sans (12.5f), muted);
+        c.icon (Icon::ChevronDown, { (float) w - 34.0f, (float) fy + 23.0f, 14.0f, 14.0f }, faint, 1.8f);
+        c.hit (who, name + " menu", [this]
         {
             choose ({ "Refresh", "Sign out" }, [this] (int i)
             {
                 if (i == 0) ctx.cloud.reload ([this] (juce::String e) { if (e.isNotEmpty()) ctx.say (e); });
                 if (i == 1) { ctx.cloud.signOut(); ctx.go (Route::SignIn); }
             });
-        }, true, 8.0f);
+        }, false, 6.0f);
     }
     else
     {
-        c.button ({ 22, fy + 14, w - 44, 42 }, "Sign in", BtnStyle::DarkPrimary, [this] { ctx.go (Route::SignIn); });
+        c.button ({ 12, fy + 12, w - 24, 38 }, "Sign in", BtnStyle::Primary, [this] { ctx.go (Route::SignIn); });
     }
 }
 
@@ -400,7 +417,7 @@ void MainComponent::resized()
     tabBar.setVisible (vol);
 
     if (sidebar.isVisible())
-        sidebar.setBounds (r.removeFromLeft (232));
+        sidebar.setBounds (r.removeFromLeft (224));
     if (topBar.isVisible())
         topBar.setBounds (r.removeFromTop (66));
     if (tabBar.isVisible())

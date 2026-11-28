@@ -33,7 +33,7 @@ using cloud::CloudStore;
             case CloudStore::State::Error: title = "Couldn't load your team"_u; body = cloud.lastError(); break;
         }
         c.card ({ x, y, w, 150 });
-        c.text (title, { x + 24, y + 20, w - 48, 30 }, serif (22.0f), ink);
+        c.text (title, { x + 24, y + 20, w - 48, 30 }, sans (16.0f, Weight::Semibold), ink);
         c.paragraph (body, x + 24, y + 56, w - 48, sans (15.5f), muted, 2);
         if (cloud.state() == CloudStore::State::SignedOut)
             c.button ({ x + 24, y + 98, 120, 38 }, "Sign in", BtnStyle::Primary, [&ctx] { ctx.go (Route::SignIn); });

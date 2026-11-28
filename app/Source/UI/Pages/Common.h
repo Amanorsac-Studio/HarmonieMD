@@ -44,23 +44,26 @@ namespace ui
         return {};
     }
 
-    /** Small grey uppercase label. */
+    /** Small grey label over a group. Sentence case: a label, not a shout. */
     inline void eyebrow (Canvas& c, const String& s, int x, int y, int w, juce::Colour col = muted)
     {
-        c.text (s.toUpperCase(), { x, y, w, 16 }, sans (12.0f, Weight::Bold), col);
+        const auto label = s.length() > 1 && s == s.toUpperCase() ? s.substring (0, 1) + s.substring (1).toLowerCase() : s;
+        c.text (label, { x, y, w, 16 }, sans (12.5f, Weight::Semibold), col == muted ? faint : col);
     }
 
     /** Page title in the serif face. Returns the y below it. */
-    inline int heading (Canvas& c, const String& s, int x, int y, int w, float size = 40.0f, juce::Colour col = ink)
+    inline int heading (Canvas& c, const String& s, int x, int y, int w, float size = 30.0f, juce::Colour col = ink)
     {
-        const int h = (int) (size * 1.2f);
+        size = juce::jmin (size, 32.0f);   // page titles: present, not loud
+        const int h = (int) (size * 1.3f);
         c.text (s, { x, y, w, h }, serif (size), col);
         return y + h;
     }
 
+    /** Section heading inside a page: the UI face, so only page titles carry the serif. */
     inline void sectionTitle (Canvas& c, const String& s, int x, int y, int w, float size = 23.0f)
     {
-        c.text (s, { x, y, w, (int) (size * 1.3f) }, serif (size, false), ink);
+        c.text (s, { x, y, w, (int) (size * 1.3f) }, sans (juce::jlimit (15.0f, 18.0f, size * 0.74f), Weight::Semibold), ink);
     }
 
     /** A segmented control. Returns its width. */
