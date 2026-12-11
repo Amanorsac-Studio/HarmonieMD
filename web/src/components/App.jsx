@@ -91,6 +91,44 @@ export default function App() {
   // Already on a team: an old invite code has done its job.
   useEffect(() => { if (teamMember) clearPendingJoinCode() }, [teamMember])
 
+  // Back from mobile-money checkout (Paystack adds ?reference=...): check the
+  // payment and switch the plan on. Tries a few times, since Paystack can take
+  // a moment to mark a mobile-money payment as paid.
+  const [payNote, setPayNote] = useState(null)
+  useEffect(() => {
+    if (teamMember?.status !== 'approved') return
+    const q = new URLSearchParams(window.location.search)
+    let ref = q.get('paid') === 'paystack' ? (q.get('reference') || q.get('trxref')) : null
+    if (ref) window.history.replaceState(null, '', window.location.pathname)
+    let stored = null
+    try { stored = localStorage.getItem('hmd_pending_paystack') } catch { /* private mode */ }
+    let stop = false
+    // Paid in another window (the Android or desktop app opens the browser):
+    // check quietly each time the app comes back into view.
+    if (!ref && stored) {
+      const check = async () => {
+        if (document.visibilityState !== 'visible') return
+        const r = await useStore.getState().confirmPaystack(stored)
+        if (r.ok && !stop) setPayNote({ kind: 'ok', text: 'Payment received. Your plan is on. Thank you!' })
+      }
+      check()
+      document.addEventListener('visibilitychange', check)
+      return () => { stop = true; document.removeEventListener('visibilitychange', check) }
+    }
+    if (!ref) return
+    ;(async () => {
+      setPayNote({ kind: 'info', text: 'Checking your payment…' })
+      for (let i = 0; i < 6 && !stop; i++) {
+        const r = await useStore.getState().confirmPaystack(ref)
+        if (r.ok) { setPayNote({ kind: 'ok', text: 'Payment received. Your plan is on. Thank you!' }); useStore.getState().setPage('team'); return }
+        if (r.error && !r.pending && i >= 2) { setPayNote({ kind: 'err', text: `${r.error} Your reference is ${ref}. Send it to us on WhatsApp and we will sort it out.` }); return }
+        await new Promise(res => setTimeout(res, 5000))
+      }
+      if (!stop) setPayNote({ kind: 'err', text: `Your payment is still processing. Reference ${ref}. It will show on the Team page once it clears; if not, send the reference to us on WhatsApp.` })
+    })()
+    return () => { stop = true }
+  }, [teamMember?.status])
+
   // Warn before closing with unsaved local recordings (they're safe in the
   // on-device store either way, but the team can't hear them until saved).
   useEffect(() => {
@@ -266,6 +304,12 @@ export default function App() {
       </div>
 
       <div className="content" style={{ paddingBottom: showMiniPlayer ? 80 : 20 }}>
+        {payNote && (
+          <div className={`pay-note pay-note-${payNote.kind}`} role="status">
+            <span>{payNote.text}</span>
+            {payNote.kind !== 'info' && <button className="ibtn" aria-label="Dismiss" onClick={() => setPayNote(null)}>×</button>}
+          </div>
+        )}
         {content}
       </div>
 

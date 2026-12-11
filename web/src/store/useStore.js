@@ -668,32 +668,81 @@ export const useStore = create((set, get) => ({
   },
 
   // ══════════════════════════ PLAN / BILLING ══════════════════════════
-  planLimits: { free: 5, pro: 15, team: 30 },
+  // Trial, plan, members and storage, from hmd_team_plan (migration 015).
+  // Falls back to the plan column alone on a database without 015.
+  planInfo: null,
+  planLimits: { free: 5, trial: 30, pro: 15, team: 30 },
   getPlanCap: () => {
+    const info = get().planInfo
+    if (info?.member_cap && info.team_id === get().team?.id) return info.member_cap
     const plan = get().team?.plan || 'free'
     return get().planLimits[plan] || 5
   },
-  // Starts a Stripe Checkout session via the Supabase Edge Function.
-  // tier: 'pro' ($29 → 15 members) | 'team' ($49 → 30 members)
-  startCheckout: async (tier) => {
+  loadPlan: async () => {
+    const teamId = get().team?.id
+    if (!teamId) return null
     try {
-      const { data, error } = await supabase.functions.invoke('create-checkout', { body: { tier } })
+      const { data, error } = await supabase.rpc('hmd_team_plan', { team: teamId })
+      if (error) return null
+      const info = data ? { ...data, team_id: teamId } : null
+      set({ planInfo: info })
+      return info
+    } catch { return null }
+  },
+  // provider: 'card' (Stripe) | 'momo' (Paystack: mobile money, cedis)
+  // tier: 'pro' | 'team' | 'storage' (storage is mobile money only)
+  startCheckout: async (tier, provider = 'card') => {
+    const fn = provider === 'momo' ? 'paystack-checkout' : 'create-checkout'
+    try {
+      const { data, error } = await supabase.functions.invoke(fn, { body: { tier, team_id: get().team?.id } })
       if (error) {
         // supabase-js hides the response body behind FunctionsHttpError — dig
         // out the real reason instead of showing a generic "non-2xx" message.
-        let detail = ''
+        let detail = '', contact = false
         try {
           const body = await error.context?.json()
           if (body?.error) detail = body.error
-        } catch (_) {
-          try { detail = await error.context?.text() } catch (__) {}
+          contact = !!body?.contact
+        } catch {
+          try { detail = await error.context?.text() } catch { /* no body */ }
         }
-        return { error: detail || error.message || 'Checkout failed' }
+        return { error: detail || 'Checkout did not open. Please try again.', contact }
       }
-      if (data?.url) { window.open(data.url, '_blank'); return { ok: true } }
-      return { error: 'No checkout URL returned' }
-    } catch (e) {
-      return { error: 'Could not reach the billing service: ' + (e.message || e) }
+      if (data?.url) {
+        // Remember a mobile-money reference so the app can confirm it when
+        // the MD comes back, even if Paystack's return link opens elsewhere.
+        if (data.reference) { try { localStorage.setItem('hmd_pending_paystack', data.reference) } catch { /* private mode */ } }
+        // In the Android and desktop apps, pay in the real browser; on the web, in this tab.
+        const native = !!(window.Capacitor?.isNativePlatform?.() || /Electron/i.test(navigator.userAgent))
+        if (native) window.open(data.url, '_blank')
+        else window.location.assign(data.url)
+        return { ok: true }
+      }
+      return { error: 'Checkout did not open. Please try again.' }
+    } catch {
+      return { error: 'Could not reach the payment service. Check your connection and try again.' }
+    }
+  },
+  // Paystack sends the buyer back with ?reference=...; this asks the
+  // server to check it with Paystack and switch the plan on.
+  confirmPaystack: async (reference) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('paystack-confirm', { body: { reference } })
+      if (error) {
+        let detail = ''
+        try { detail = (await error.context?.json())?.error || '' } catch { /* no body */ }
+        return { error: detail || 'Could not check the payment yet.' }
+      }
+      if (data?.pending) {
+        // A checkout that was closed or failed will never clear; stop checking it.
+        if (['abandoned', 'failed', 'reversed'].includes(data.status)) { try { if (localStorage.getItem('hmd_pending_paystack') === reference) localStorage.removeItem('hmd_pending_paystack') } catch { /* private mode */ } }
+        return { pending: true, status: data.status }
+      }
+      try { if (localStorage.getItem('hmd_pending_paystack') === reference) localStorage.removeItem('hmd_pending_paystack') } catch { /* private mode */ }
+      await get().loadPlan()
+      return { ok: true, tier: data?.tier }
+    } catch {
+      return { error: 'Could not reach the payment service.' }
     }
   },
   toggleAMD: async (memberId) => {

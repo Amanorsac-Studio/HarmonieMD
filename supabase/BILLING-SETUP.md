@@ -1,67 +1,73 @@
-# HarmonieMD — Billing setup
+# HarmonieMD: plans and payments
 
-## ✅ Already done (Claude did these)
-- `create-checkout`, `stripe-webhook`, `billing-result` edge functions are
-  **deployed and ACTIVE** on project `krqpqiazohafojnjybuz`.
-- Supabase CLI installed at `%LOCALAPPDATA%\supabase-cli\supabase-go.exe` and
-  logged in.
+Copied from what amanorsac.studio already does, so there is nothing new to decide:
 
-## Remaining steps (you)
+| | amanorsac.studio | HarmonieMD |
+|---|---|---|
+| Cards | Stripe | Stripe (same account) |
+| Mobile money, Ghana | Paystack, charged in GHS at 11.9 per USD | Paystack, same account and rate |
+| MTN MoMo by hand | 024 685 8947, screenshot on WhatsApp | Same, shown in the upgrade window |
+| Contact | WhatsApp +233 24 685 8947, hello@amanorsac.studio, Formspree form | Same three, on the homepage and in the upgrade window, plus "Book a call" on WhatsApp |
+| Members per plan | Free 5, Pro 15, Team 30 | Same |
 
-### Step 1 — Run the database migration (if not done yet)
-https://supabase.com/dashboard/project/krqpqiazohafojnjybuz/sql/new
-→ paste and run the contents of `supabase/explorer-and-tiers.sql`.
-This alone activates the Explore page + the free 5-member limit.
+## Plans
 
-### Step 2 — Create the two products in Stripe
-1. https://dashboard.stripe.com/products → **+ Add product**
-2. `HarmonieMD Pro` → Recurring → **$29.00 / month** → Save
-3. `HarmonieMD Team` → Recurring → **$49.00 / month** → Save
-4. Open each product and copy its **Price ID** (`price_1Abc…`, NOT `prod_…`).
+| Plan | Members | Storage | Price |
+|---|---|---|---|
+| Free month (every new team) | 30 | 25 GB | free, no card, 30 days |
+| Free | 5 | 1 GB | free |
+| Pro | 15 | 10 GB | $60 a year (GHS 714) |
+| Team | 30 | 25 GB | $100 a year (GHS 1,190) |
+| Extra storage | | +10 GB | $20 (GHS 238) |
 
-### Step 3 — Create the webhook
-1. https://dashboard.stripe.com/webhooks → **+ Add endpoint**
-2. URL: `https://krqpqiazohafojnjybuz.supabase.co/functions/v1/stripe-webhook`
-3. Events: `checkout.session.completed`,
-   `customer.subscription.updated`, `customer.subscription.deleted`
-4. Copy the **Signing secret** (`whsec_…`).
+The homepage shows the free month and team sizes, not prices ("Ask us"). The MD sees prices inside the app.
+When a plan or the free month ends, the team falls back to Free: nobody is removed and nothing is deleted,
+but they cannot approve more than 5 members or upload past 1 GB until they pay.
 
-### Step 4 — Add the 4 secrets IN THE BROWSER (no CLI needed)
-Open **Edge Function secrets**:
-https://supabase.com/dashboard/project/krqpqiazohafojnjybuz/settings/functions
+Prices live in `supabase/functions/_shared/plans.ts` (charged) and `web/src/lib/plans.js` (shown). Keep them the same.
 
-Click **Add new secret** for each (name must match EXACTLY):
+## Nothing charges real money yet
 
-| Name                    | Value                                  |
-|-------------------------|----------------------------------------|
-| `STRIPE_SECRET_KEY`     | your `sk_test_…` / `sk_live_…` key      |
-| `PRICE_PRO`             | the $29 product's `price_…` ID          |
-| `PRICE_TEAM`            | the $49 product's `price_…` ID          |
-| `STRIPE_WEBHOOK_SECRET` | the `whsec_…` from step 3               |
+Three locks, all off today:
+1. The web app only shows "Pay by card" and "Mobile money" when it is built with `VITE_BILLING_OPEN=1`.
+   Until then the MD sees "Get Team on WhatsApp" and the MoMo instructions.
+2. The checkout functions refuse a live key (`sk_live_…`) unless the Edge Function secret `HMD_BILLING_LIVE` is `yes`.
+3. No Paystack or Stripe keys are set on the HarmonieMD Supabase project yet.
 
-Secrets take effect on the next function call — no redeploy needed.
+## Steps (in order)
 
-### Step 5 — Test
-1. App → Team page → **Upgrade** → Pro.
-2. Test mode: card `4242 4242 4242 4242`, any future expiry / any CVC.
-3. Success page appears → click back into the app → Team page shows
-   **Pro plan · x / 15**.
+### 1. Database
+Run `supabase/apply-to-live-7.sql` in the SQL editor. Every existing team gets a free month from today.
 
-## Security notes
-- Never paste `sk_live_…` keys into chat, screenshots, or shared files. If one
-  leaks, roll it immediately at https://dashboard.stripe.com/apikeys
-  (⋯ → Roll key), then update `STRIPE_SECRET_KEY` in step 4.
-- Test with `sk_test_…` keys and a test-mode webhook first, then repeat
-  steps 2–4 with live values when you're ready to take real money.
-
-## How it works
-- App calls `create-checkout` → Stripe Checkout opens in the browser.
-- Stripe calls `stripe-webhook` after payment → the team's `plan` column flips.
-- A database trigger enforces the member cap no matter what the client does.
-- Cancelled / unpaid subscriptions auto-downgrade the team back to `free`.
-
-## Redeploying a function later (if you change the code)
+### 2. Switch a plan on by hand (MoMo or WhatsApp payments, works today)
+Find the team id in Table Editor → teams, then in the SQL editor:
+```sql
+select hmd_grant_plan('<team id>', 'team', 'momo', 'MOMO-<transaction id>', 119000, 'GHS');
 ```
-cd C:\HarmonieMD\harmoniemd
-%LOCALAPPDATA%\supabase-cli\supabase-go.exe functions deploy create-checkout --project-ref krqpqiazohafojnjybuz --use-api
-```
+Use `'pro'` for Pro, `'storage'` for +10 GB. Amount is in pesewas. Each reference counts once.
+
+### 3. Test mode (when you want to try online payments)
+Edge Function secrets: https://supabase.com/dashboard/project/krqpqiazohafojnjybuz/settings/functions
+- `PAYSTACK_SECRET_KEY` = your Paystack **test** secret key (Paystack → Settings → API Keys & Webhooks)
+- `STRIPE_SECRET_KEY` = your Stripe **test** secret key
+- In Stripe (test mode) make two yearly prices: HarmonieMD Pro $60/year and HarmonieMD Team $100/year.
+  Set `PRICE_PRO` and `PRICE_TEAM` to their `price_…` ids.
+- Stripe webhook (test mode): `https://krqpqiazohafojnjybuz.supabase.co/functions/v1/stripe-webhook`,
+  events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`;
+  put its `whsec_…` in `STRIPE_WEBHOOK_SECRET`.
+- Deploy the functions:
+  `supabase functions deploy create-checkout paystack-checkout paystack-confirm`
+  and `supabase functions deploy stripe-webhook --no-verify-jwt`
+- Build the web app with `VITE_BILLING_OPEN=1` on a preview, pay with Paystack's test mobile money or Stripe's 4242 card.
+
+Paystack has one webhook address per account and the website already uses it, so HarmonieMD does not use a
+Paystack webhook. Paystack sends the buyer back to `harmoniemd.amanorsac.studio/?paid=paystack&reference=…`
+and the app asks `paystack-confirm` to check that reference with Paystack. The website's webhook ignores
+HarmonieMD payments because they carry no app or store item.
+
+### 4. Going live (only on Nene's yes)
+Swap in the live keys, set `HMD_BILLING_LIVE=yes`, add `VITE_BILLING_OPEN=1` to the deploy workflow, redeploy.
+
+## Storage on Supabase
+The free Supabase plan holds about 1 GB in total. Before teams use their 10 or 25 GB, the project needs Supabase Pro
+($25 a month, 100 GB included).

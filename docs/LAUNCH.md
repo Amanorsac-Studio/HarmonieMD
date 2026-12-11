@@ -50,3 +50,9 @@ After the first build of `main` finishes and the site deploys:
   Apple Developer account and App Store review.
 - **Storage**: the free Supabase plan allows 50 MB per file (both apps shrink audio to fit)
   and has a total storage and bandwidth allowance; check it under Billing as teams grow.
+
+## Plans, payments and contact (carried over from amanorsac.studio)
+- Run `supabase/apply-to-live-7.sql`: every team gets a free month, then Free (5 members, 1 GB), Pro (15, 10 GB) or Team (30, 25 GB).
+- Payments are the website's: Stripe for cards, Paystack for mobile money in cedis, MTN MoMo by hand on WhatsApp.
+  Nothing charges real money until Nene says yes. See `supabase/BILLING-SETUP.md`.
+- Contact is the website's: WhatsApp +233 24 685 8947, hello@amanorsac.studio, and its Formspree form. "Book a call" opens WhatsApp.

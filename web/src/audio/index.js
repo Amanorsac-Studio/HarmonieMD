@@ -653,8 +653,16 @@ export async function uploadClipToStorage(songId, trackKey, file, startTime, dur
   if (uploadErr) {
     console.error('Upload error:', uploadErr)
     const msg = uploadErr.message || uploadErr.error || 'unknown error'
-    throw new Error(/row-level security|not allowed/i.test(msg) ? "You don't have permission to upload to this song."
-      : /exceeded|too large|payload/i.test(msg) ? `"${file.name}" is too large to store.`
+    if (/row-level security|not allowed/i.test(msg)) {
+      // Refused by the storage rules: either this team's storage is full
+      // (migration 015) or this person may not upload to this song.
+      const info = await useStore.getState().loadPlan?.().catch(() => null)
+      if (info && info.storage_cap && info.storage_used >= info.storage_cap) {
+        throw new Error('Your team\'s storage is full. Remove old songs or add storage on the Team page.')
+      }
+      throw new Error("You don't have permission to upload to this song.")
+    }
+    throw new Error(/exceeded|too large|payload/i.test(msg) ? `"${file.name}" is too large to store.`
       : `Upload failed: ${msg}. Check your connection and try again.`)
   }
   const teamId = useStore.getState().team?.id

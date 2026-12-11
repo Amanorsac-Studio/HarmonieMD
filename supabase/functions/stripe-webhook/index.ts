@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
       if (teamId && (tier === 'pro' || tier === 'team')) {
         await admin.from('teams').update({
           plan: tier,
+          plan_paid_until: null,   // a subscription renews itself; Stripe tells us when it ends
           stripe_subscription_id: String(session.subscription ?? ''),
         }).eq('id', teamId)
         console.log(`Team ${teamId} upgraded to ${tier}`)
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
         if (sub.status === 'active' || sub.status === 'trialing') {
           const tier = tierFromPrice(sub.items.data[0]?.price?.id) ?? sub.metadata?.tier ?? null
           if (tier === 'pro' || tier === 'team') {
-            await admin.from('teams').update({ plan: tier, stripe_subscription_id: sub.id }).eq('id', teamId)
+            await admin.from('teams').update({ plan: tier, plan_paid_until: null, stripe_subscription_id: sub.id }).eq('id', teamId)
           }
         } else if (['canceled', 'unpaid', 'incomplete_expired'].includes(sub.status)) {
           await admin.from('teams').update({ plan: 'free' }).eq('id', teamId)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMic, IconSliders, IconUsers, IconScissors, IconSparkle, IconListMusic, IconMusic, IconStar } from './Icons'
+import TalkToUs from './TalkToUs'
 
 // The public homepage: what HarmonieMD is, and the way in. "Log in" opens the same
 // sign-in the app uses; everything behind it is the web app on the same database.
@@ -23,10 +24,12 @@ const SHOWCASE = [
     title: 'One plan everybody follows', text: 'Build the service by dragging items into order. Each has a length, so everyone can see when their moment comes. Members confirm with one tap.' },
 ]
 
+// The public page leads with the free month and team sizes. The yearly
+// prices are shown to the MD inside the app, and anyone can ask us.
 const PLANS = [
-  { name: 'Free', price: '$0', cap: 'Up to 5 members', text: 'For a small team getting started.' },
-  { name: 'Pro', price: '$29', per: '/ month', cap: 'Up to 15 members', text: 'For most worship teams.', featured: true },
-  { name: 'Team', price: '$49', per: '/ month', cap: 'Up to 30 members', text: 'For larger choirs.' },
+  { name: 'Free', price: 'Free', cap: 'Up to 5 members · 1 GB', text: 'For a small team getting started. Free for as long as you like.' },
+  { name: 'Pro', price: 'Pro', cap: 'Up to 15 members · 10 GB', text: 'For most worship teams. One small payment a year.', featured: true },
+  { name: 'Team', price: 'Team', cap: 'Up to 30 members · 25 GB', text: 'For full choirs and ministries. One small payment a year.' },
 ]
 
 // Installers are published next to the site (the deploy copies the latest builds into /download).
@@ -102,6 +105,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
             <a href="#how">How it works</a>
             <a href="#apps">Get the app</a>
             <a href="#pricing">Pricing</a>
+            <a href="#talk">Talk to us</a>
           </nav>
           <div className="lp-nav-cta">
             <button type="button" className="btn" onClick={onLogin}>Log in</button>
@@ -194,19 +198,29 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
 
         <section className="lp-section lp-alt" id="pricing">
           <div className="lp-wrap">
-            <h2>Simple pricing by team size</h2>
-            <p className="lp-sub">Every plan has every feature. You only pay for more members.</p>
+            <h2>Your first month is on us</h2>
+            <p className="lp-sub">Every new team gets 30 days with everything switched on, for up to 30 members. No card needed. After that, stay on Free or pick the size that fits. Nobody is ever removed and nothing is deleted.</p>
             <div className="lp-plans">
               {PLANS.map(p => (
                 <div className={'lp-plan' + (p.featured ? ' lp-plan-on' : '')} key={p.name}>
                   <h3>{p.name}</h3>
-                  <p className="lp-price">{p.price}<span>{p.per || ''}</span></p>
                   <p className="lp-cap">{p.cap}</p>
                   <p>{p.text}</p>
-                  <button type="button" className={'btn' + (p.featured ? ' btn-primary' : '')} onClick={onLogin}>{p.name === 'Free' ? 'Start free' : 'Choose ' + p.name}</button>
+                  <button type="button" className={'btn' + (p.featured ? ' btn-primary' : '')} onClick={onLogin}>Start your free month</button>
                 </div>
               ))}
             </div>
+            <p className="lp-sub lp-pay-note">Pay by card or by mobile money (MTN, Telecel, AirtelTigo). <a href="#talk">Ask us</a> about prices for your church.</p>
+          </div>
+        </section>
+
+        <section className="lp-section" id="talk">
+          <div className="lp-wrap lp-talk">
+            <div>
+              <h2>Talk to a person</h2>
+              <p className="lp-sub">HarmonieMD is made by a music director, for music directors. Tell us how your team rehearses and we will set it up with you, or shape it around what your church needs: your own parts, your language, your service flow.</p>
+            </div>
+            <TalkToUs topic="HarmonieMD for my church" />
           </div>
         </section>
 
