@@ -1,6 +1,6 @@
 # HarmonieMD handoff
 
-_Last updated: 2026-11-15_
+_Last updated: 2026-12-11_
 
 ## Direction
 HarmonieMD is a **worship-team app** with two front ends on one Supabase backend:
@@ -9,10 +9,10 @@ HarmonieMD is a **worship-team app** with two front ends on one Supabase backend
 |---|---|---|
 | Web app | `web/` | The original React app (restored), with service order, chord charts, availability, Bass lanes, live EQ and mix export added. Electron and Capacitor wrappers for desktop/phone. |
 | Desktop app | `app/` | JUCE 8 (C++20). Signs in to the same Supabase project and shows the same team, setlists, songs and takes. Records takes that upload exactly like the web app's. |
-| Database | `supabase/` | Migrations 000–009, shared by both apps. |
+| Database | `supabase/` | Migrations 000–014, shared by both apps. |
 
-Both use the white design: warm white `#F7F6F2`, ink `#202724`, evergreen `#204C3B`,
-Source Serif 4 headings.
+Both use the white design: warm white `#F7F6F2`, ink `#202724`, evergreen `#204C3B`, Inter throughout
+(green sidebar on desktop). Launch steps for the owner: `docs/LAUNCH.md`.
 
 ## Principles (from the original HarmonieMD, kept in both apps)
 - SATB-native: every song has nine lanes, `song` plus soprano/alto/tenor/bass L/R.
@@ -23,6 +23,10 @@ Source Serif 4 headings.
 
 ## Live database status (project krqpqiazohafojnjybuz)
 Migrations 000–013 are live (`apply-to-live.sql` through `apply-to-live-5.sql` were run).
+**Not yet run: `apply-to-live-6.sql` (014 launch security).** Run it only after the new web app is live
+(its join screen calls `hmd_find_team`; the old one reads `teams`, which 014 limits to members).
+On 2026-12-11 the project could not be reached at all (DNS gone): most likely paused by the free plan
+after 7 days idle. Restore it in the dashboard.
 `apply-to-live-5.sql` (013 positions) was run too; the `position` column answers on the live API (checked 2026-11-17).
 Checked: guests see 0 setlists, can list public songs and download their audio; take columns exist.
 
@@ -135,6 +139,43 @@ Two ways to get soprano/alto/tenor/bass **notes** for a song, plus an editor. St
 - `HarmonieMD --screenshots <dir>` renders the worship-team pages with demo data (no login needed).
 - Windows installer (preview release) installed and signed in by the owner. Recording + Save on desktop,
   then hearing that take on the web, has not been confirmed yet.
+
+## Launch hardening (2026-12-11)
+Two independent audits (web; desktop + database) before going public. Fixed:
+- **014 security** (`supabase/migrations/014_launch_security.sql`): memberships can't change `team_id`/`user_id`
+  (an MD of any team could move into another team as MD); only the row's own team's MD changes role/status;
+  the first MD of a team must be its `created_by`; teams readable only by members/maker, joining via
+  `hmd_find_team(code)`; plan/billing/join code locked to the service role; member-limit trigger locks the
+  team row; `hmd_mark_practiced` RPC (singers' updates to setlist_songs silently did nothing);
+  `hmd_can_write_track` (assistant MDs: voice lanes only); audio-tracks storage limited to the song's team
+  (any old dashboard policy naming the bucket is dropped); covers MD-only; ratings own-rows, public songs only.
+  Tested on a scratch Postgres with Supabase stubs: the takeover is refused, normal flows work.
+- **Uploads on the free plan (50 MB/file)**: web `prepareAudioForUpload` (index.js) re-saves big or uncommon
+  files as 16-bit WAV at a rate that fits (mono for voice lanes); desktop `Cloud/UploadPrep.*` streams to
+  16-bit FLAC. Both retry dropped uploads and save the new part before deleting the old one. Web pending
+  deletes persist (`hmd_cloud_delete_queue`) and are skipped for lanes whose upload failed.
+- **Crashes**: desktop `Page::safely()` wraps network callbacks (26 in CloudPages); pool jobs catch exceptions;
+  a take finished after the studio closes goes to `CloudStore::keepFinishedTake`; refreshed sessions are saved
+  (`Client::onSessionChanged`). Web: ErrorBoundary; phones keep only the open song decoded
+  (`releaseOtherSongs`); iPhone audio unlocks on every tap.
+- Web: bottom nav on phones (<640 px), pointer-event loop markers, pending approval polls, sign out on Me.
+- **Deep links**: the site was built with `base: './'` (for Electron), so `/join/CODE` loaded blank. Now `/`
+  unless `HMD_RELATIVE_BASE=1` (the Electron scripts set it).
+
+## Approved launch screens (2026-12-11)
+Mocks: https://claude.ai/artifact/FBETqQ2SdXXCBTSG4WDEXJ (approved by the owner).
+- Homepage opens on Explore (no login): search, categories, covers; tap opens the guest player. "Get
+  HarmonieMD": Windows and Android from `/download` (deploy-web copies them from the `preview` release), iPhone
+  via the web app, Mac coming soon. Desktop opens on Explore when signed out too.
+- Choir view `PracticeControls`: any part (yours marked You), Everything / Focus / Without; section loops from
+  choir-notes rows with `at` (seconds), set by the MD with "Starts here" (desktop `ChoirRow::at` keeps it).
+- Invites: `InviteCard` (link, QR via `qrcode`, WhatsApp, email, share sheet, print poster); `/join/CODE`
+  (`lib/joinLink.js`) carries the code through sign-up into the join form.
+- DAW export: the song editor takes many files or a folder, matched by name (`lib/matchParts.js`).
+- Services: `NextService` card (one-tap I can serve / I can't, your position, songs practised).
+- CI: Android job builds a debug-signed APK with Capacitor.
+Not built yet from the mocks: adding another team's Explore song to your library, creator pages,
+the desktop invite QR (the web Team page has it).
 
 ## Interface direction (2026-11-28)
 Feedback was that the UI didn't look mature. Direction, from Linear's 2026 refresh ("don't compete for attention you

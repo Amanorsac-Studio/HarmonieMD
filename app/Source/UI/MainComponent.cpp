@@ -317,7 +317,8 @@ MainComponent::MainComponent (Store& store, AudioEngine& audio, cloud::CloudStor
     cloudStore.addChangeListener (this);
     setWantsKeyboardFocus (true);
 
-    navigate ({ cloudStore.signedIn() ? Route::Setlists : Route::SignIn, {} }, false);
+    // Signed out: songs first (Explore needs no account); signing in is one tap away.
+    navigate ({ cloudStore.signedIn() ? Route::Setlists : Route::Explore, {} }, false);
 
     startTimerHz (30);
 }
