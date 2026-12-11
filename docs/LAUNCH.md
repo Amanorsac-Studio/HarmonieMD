@@ -12,19 +12,16 @@ app every week it won't pause; upgrading to Pro removes pausing altogether.
 Merge `claude/brave-gates-ggttrt` into `main`. CI then builds Windows, Linux and Android
 and puts them in the `preview` release.
 
-## 3. Put the website on your domain (you)
-Either connect the repository in Cloudflare Pages (root `web`, build `npm run build`,
-output `dist`), or add the repository secrets `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` so `.github/workflows/deploy-web.yml` deploys it after every build
-of `main`. The workflow also copies the newest Windows installer and Android app into
-`/download`, which the homepage's download buttons use. See `docs/cloudflare.md`.
-
-Then add your domain in Cloudflare Pages › Custom domains.
+## 3. Put the website up (you)
+The site is the Cloudflare Worker `harmoniemd` on **harmoniemd.amanorsac.studio** (its own
+site, separate from amanorsac.studio). Add the repository secrets `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` (values in `docs/cloudflare.md`); the deploy then runs after every
+build of `main` and publishes the newest installers under `/download`.
 
 ## 4. Point sign-in emails at your domain (you)
 Supabase › Authentication › URL configuration:
-- **Site URL**: `https://<your domain>`
-- **Redirect URLs**: `https://<your domain>/**`
+- **Site URL**: `https://harmoniemd.amanorsac.studio`
+- **Redirect URLs**: `https://harmoniemd.amanorsac.studio/**`
 
 Supabase › Authentication › Email templates: make sure the *Confirm signup* and
 *Reset password* emails include the six-digit code (`{{ .Token }}`); the app asks for the
@@ -39,8 +36,8 @@ reads teams in a way this update stops.
 
 ## 6. Check the downloads
 After the first build of `main` finishes and the site deploys:
-- `https://<your domain>/download/HarmonieMD-Setup.exe` (Windows)
-- `https://<your domain>/download/HarmonieMD.apk` (Android, installed directly; people allow
+- `https://harmoniemd.amanorsac.studio/download/HarmonieMD-Setup.exe` (Windows)
+- `https://harmoniemd.amanorsac.studio/download/HarmonieMD.apk` (Android, installed directly; people allow
   "install from this source" once)
 
 ## Later
