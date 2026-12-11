@@ -1,7 +1,16 @@
-# Cloudflare Pages: the HarmonieMD web app.
-# Deploy by hand:   npm run build && npx wrangler pages deploy
-# Or connect the GitHub repo in the Cloudflare dashboard with:
-#   Root directory: web     Build command: npm run build     Build output directory: dist
+# The HarmonieMD website, served by a Cloudflare Worker from the built files in dist/,
+# on its own subdomain so visitors never pass through amanorsac.studio itself.
+# Deploy: npm run build && npx wrangler@4 deploy   (CI does this: .github/workflows/deploy-web.yml)
 name = "harmoniemd"
-pages_build_output_dir = "dist"
 compatibility_date = "2026-01-01"
+
+# Cloudflare creates the DNS record and certificate for this on deploy
+# (amanorsac.studio must be a zone on the same Cloudflare account).
+routes = [
+  { pattern = "harmoniemd.amanorsac.studio", custom_domain = true }
+]
+
+[assets]
+directory = "./dist"
+# Unknown paths (/join/CODE, /explore...) get index.html; the app routes them.
+not_found_handling = "single-page-application"

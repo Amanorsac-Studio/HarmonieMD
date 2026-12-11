@@ -1,8 +1,10 @@
-name: Deploy web to Cloudflare Pages
+name: Deploy the website to Cloudflare
 
-# Publishes the web app (web/) to Cloudflare Pages when main changes, or on demand.
-# Needs two repository secrets: CLOUDFLARE_API_TOKEN (permission "Cloudflare Pages: Edit")
-# and CLOUDFLARE_ACCOUNT_ID. Without them the job explains what is missing and stops.
+# Publishes the web app (web/) as the Cloudflare Worker "harmoniemd" on harmoniemd.amanorsac.studio
+# (see web/wrangler.toml) after each build of main, or on demand.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (permissions: Account > Workers Scripts > Edit,
+# Zone > Workers Routes > Edit, Zone > DNS > Edit for amanorsac.studio) and CLOUDFLARE_ACCOUNT_ID.
+# Without them the job explains what is missing and stops.
 
 on:
   # After each build of main, so the newest Windows installer and Android app can be
@@ -68,5 +70,4 @@ jobs:
         if: steps.secrets.outputs.ready == 'yes'
         working-directory: web
         run: |
-          npx --yes wrangler@3 pages project create harmoniemd --production-branch main || true
-          npx --yes wrangler@3 pages deploy dist --project-name harmoniemd --branch main
+          npx --yes wrangler@4 deploy
