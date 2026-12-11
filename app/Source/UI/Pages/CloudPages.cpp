@@ -106,7 +106,7 @@ private:
         busy = true;
         error = {};
         refresh();
-        ctx.cloud.signIn (e, p, [this, safe = juce::Component::SafePointer<SignInPage> (this)] (String err)
+        ctx.cloud.signIn (e, p, safely ([this, safe = juce::Component::SafePointer<SignInPage> (this)] (String err)
         {
             if (safe == nullptr) return;
             busy = false;
@@ -119,7 +119,7 @@ private:
             password.clear();
             ctx.say ("Signed in");
             ctx.go (Route::Setlists);
-        });
+        }));
     }
 
     juce::TextEditor email, password;
@@ -256,7 +256,7 @@ private:
                  { "Sunday service", sunday.key() }, "Create", [this] (juce::StringArray v)
         {
             if (v[0].isEmpty()) return;
-            ctx.cloud.createSetlist (v[0], v[1], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Setlist created")); });
+            ctx.cloud.createSetlist (v[0], v[1], safely ([this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Setlist created")); }));
         });
     }
 };
@@ -304,7 +304,7 @@ public:
             const int bw = Canvas::buttonWidth (label) + 8;
             c.button ({ x + w - bw, 82, bw, 42 }, label, s->published() ? BtnStyle::Secondary : BtnStyle::Primary, [this, pub = s->published()]
             {
-                ctx.cloud.setPublished (setlistId, ! pub, [this, pub] (String e) { ctx.say (e.isNotEmpty() ? e : String (pub ? "Back to draft" : "Published to the team")); });
+                ctx.cloud.setPublished (setlistId, ! pub, safely ([this, pub] (String e) { ctx.say (e.isNotEmpty() ? e : String (pub ? "Back to draft" : "Published to the team")); }));
             });
         }
         c.badge (x, y + 12, s->published() ? Tone::Ok : Tone::Draft, s->published() ? "Published" : "Draft");
@@ -449,14 +449,14 @@ public:
                 {
                     c.grip (orderDrag, i, row, { x + 2, y + (header ? 2 : rowH / 2 - 18), 26, 36 }, "Move " + it.title, [this] (int from, int to)
                     {
-                        ctx.cloud.moveServiceItem (setlistId, from, to, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); });
+                        ctx.cloud.moveServiceItem (setlistId, from, to, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); }));
                     });
                     const int by = y + (header ? 2 : rowH / 2 - 18);
                     const auto item = it;
                     c.iconButton ({ x + w - 80, by, 36, 36 }, Icon::Edit, "Edit " + it.title, [this, item] { editItem (item, item.kind); }, muted);
                     c.iconButton ({ x + w - 42, by, 36, 36 }, Icon::Trash, "Remove " + it.title, [this, id = it.id]
                     {
-                        ctx.cloud.deleteServiceItem (setlistId, id, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+                        ctx.cloud.deleteServiceItem (setlistId, id, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); }));
                     }, muted);
                 }
                 y += rowH;
@@ -491,7 +491,7 @@ public:
             {
                 c.grip (songDrag, si, row, { x - 30, y + 14, 26, 36 }, "Move " + song->title, [this] (int from, int to)
                 {
-                    ctx.cloud.moveSetlistSong (setlistId, from, to, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); });
+                    ctx.cloud.moveSetlistSong (setlistId, from, to, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); }));
                 });
             }
             String detail;
@@ -504,10 +504,10 @@ public:
             if (cloud.isMD())
                 c.iconButton ({ x + w - 216, y + 12, 40, 40 }, Icon::Cross, "Remove " + song->title + " from this setlist", [this, sid = ss.setlistSongId]
                 {
-                    ctx.cloud.removeSongFromSetlist (sid, [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Removed from the setlist")); refresh(); });
+                    ctx.cloud.removeSongFromSetlist (sid, safely ([this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Removed from the setlist")); refresh(); }));
                 }, muted);
             c.button ({ x + w - 168, y + 12, 160, 40 }, done ? String ("Practised") : String ("Mark practised"), done ? BtnStyle::ChipOn : BtnStyle::Chip,
-                      [this, songId] { ctx.cloud.markPracticed (setlistId, songId, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); }); },
+                      [this, songId] { ctx.cloud.markPracticed (setlistId, songId, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); })); },
                       done ? Icon::Check : Icon::None, ! done);
             y += 68;
         }
@@ -572,7 +572,7 @@ public:
                     c.text ("\xc3\x97"_u, { cx + tw - 30, y, 24, 38 }, sans (18.0f), muted, juce::Justification::centred);
                     c.hit ({ cx + tw - 32, y, 32, 38 }, "Remove " + m->name + " from this service", [this, aid = a.id]
                     {
-                        ctx.cloud.removeFromSetlist (setlistId, aid, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+                        ctx.cloud.removeFromSetlist (setlistId, aid, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); }));
                     }, false, 16.0f);
                 }
                 cx += tw + 8;
@@ -603,7 +603,7 @@ private:
                 if (v[0].isEmpty()) return;
                 it.title = v[0];
                 it.lengthSec = 0;
-                ctx.cloud.saveServiceItem (setlistId, it, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+                ctx.cloud.saveServiceItem (setlistId, it, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); }));
             });
             return;
         }
@@ -620,7 +620,7 @@ private:
             it.notes = v[4];
             it.cues.clear();
             for (auto& cue : juce::StringArray::fromTokens (v[5], ",", {})) if (cue.trim().isNotEmpty()) it.cues.add (cue.trim());
-            ctx.cloud.saveServiceItem (setlistId, it, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+            ctx.cloud.saveServiceItem (setlistId, it, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); }));
         });
     }
 
@@ -648,12 +648,12 @@ private:
     void addNext (juce::Array<cloud::ServiceItem> items, int i)
     {
         if (i >= items.size()) { refresh(); return; }
-        ctx.cloud.saveServiceItem (setlistId, items[i], [this, items, i, safe = juce::Component::SafePointer<SetlistPage> (this)] (String e)
+        ctx.cloud.saveServiceItem (setlistId, items[i], safely ([this, items, i, safe = juce::Component::SafePointer<SetlistPage> (this)] (String e)
         {
             if (safe == nullptr) return;
             if (e.isNotEmpty()) { ctx.say (e); return; }
             addNext (items, i + 1);
-        });
+        }));
     }
 
     void addSong()
@@ -675,19 +675,19 @@ private:
         {
             if (ids[i].isNotEmpty())
             {
-                ctx.cloud.addSongToSetlist (setlistId, ids[i], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Added")); refresh(); });
+                ctx.cloud.addSongToSetlist (setlistId, ids[i], safely ([this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Added")); refresh(); }));
                 return;
             }
             askText ("New song", "It joins the library and this setlist.", { "Title", "Key (like G or Bb)", "BPM", "Time signature" }, { "", "G", "72", "4/4" }, "Create", [this] (juce::StringArray v)
             {
                 if (v[0].isEmpty()) return;
                 ctx.cloud.createSong (v[0], v[1], v[2].getDoubleValue(), v[3].isEmpty() ? String ("4/4") : v[3],
-                                      [this, safe = juce::Component::SafePointer<SetlistPage> (this)] (String e, String newId)
+                                      safely ([this, safe = juce::Component::SafePointer<SetlistPage> (this)] (String e, String newId)
                 {
                     if (safe == nullptr) return;
                     if (e.isNotEmpty() || newId.isEmpty()) { ctx.say (e.isNotEmpty() ? e : String ("Couldn't create the song")); return; }
                     ctx.cloud.addSongToSetlist (setlistId, newId, [this] (String e2) { ctx.say (e2.isNotEmpty() ? e2 : String ("Song created and added")); refresh(); });
-                });
+                }));
             });
         });
     }
@@ -698,7 +698,7 @@ private:
                                           "Bass guitar", "Drums", "Sound", "Slides", "Something else...", "No position" };
         auto set = [this, attendanceId] (const String& p)
         {
-            ctx.cloud.setPosition (setlistId, attendanceId, p, [this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); });
+            ctx.cloud.setPosition (setlistId, attendanceId, p, safely ([this] (String e) { if (e.isNotEmpty()) ctx.say (e); refresh(); }));
         };
         choose (options, [this, options, set, current, name] (int i)
         {
@@ -725,11 +725,11 @@ private:
         if (names.isEmpty()) { ctx.say ("There is no other service to copy from yet."); return; }
         choose (names, [this, ids] (int i)
         {
-            ctx.cloud.copyService (ids[i], setlistId, [this] (String e)
+            ctx.cloud.copyService (ids[i], setlistId, safely ([this] (String e)
             {
                 ctx.say (e.isNotEmpty() ? e : String ("Copied the service order and the team. Everyone is asked to confirm again."));
                 refresh();
-            });
+            }));
         });
     }
 
@@ -751,7 +751,7 @@ private:
         if (names.isEmpty()) { ctx.say ("Everyone approved is already on this service."); return; }
         choose (names, [this, ids] (int i)
         {
-            ctx.cloud.invite (setlistId, ids[i], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Added. They can confirm from their app.")); refresh(); });
+            ctx.cloud.invite (setlistId, ids[i], safely ([this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Added. They can confirm from their app.")); refresh(); }));
         });
     }
 
@@ -766,16 +766,16 @@ private:
         {
             if (v[0].isEmpty()) { ctx.say ("A setlist needs a title."); return; }
             if (v[1].isNotEmpty() && Date::fromKey (v[1]).year <= 1970) { ctx.say ("Enter the date like 2026-12-25."); return; }
-            ctx.cloud.updateSetlist (setlistId, v[0], v[1], v[2], v[3], v[4], v[5], v[6], [this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Saved")); refresh(); });
+            ctx.cloud.updateSetlist (setlistId, v[0], v[1], v[2], v[3], v[4], v[5], v[6], safely ([this] (String e) { ctx.say (e.isNotEmpty() ? e : String ("Saved")); refresh(); }));
         });
     }
 
     void respond (const String& status)
     {
-        ctx.cloud.respond (setlistId, status, [this, status] (String e)
+        ctx.cloud.respond (setlistId, status, safely ([this, status] (String e)
         {
             ctx.say (e.isNotEmpty() ? e : status == "confirmed" ? String ("Thanks, you're down for this service") : String ("Got it, the MD will see you're away"));
-        });
+        }));
     }
 
     String setlistId;
@@ -833,13 +833,13 @@ private:
         {
             if (v[0].isEmpty()) return;
             ctx.cloud.createSong (v[0], v[1], v[2].getDoubleValue(), v[3].isEmpty() ? String ("4/4") : v[3],
-                                  [this, safe = juce::Component::SafePointer<TeamSongsPage> (this)] (String e, String newId)
+                                  safely ([this, safe = juce::Component::SafePointer<TeamSongsPage> (this)] (String e, String newId)
             {
                 if (safe == nullptr) return;
                 if (e.isNotEmpty() || newId.isEmpty()) { ctx.say (e.isNotEmpty() ? e : String ("Couldn't create the song")); return; }
                 ctx.say ("Song created");
                 ctx.go (Route::CloudSong, newId);
-            });
+            }));
         });
     }
 };
@@ -853,10 +853,10 @@ public:
     explicit ExplorePage (AppContext& c) : Page (c)
     {
         if (! ctx.cloud.publicLoaded())
-            ctx.cloud.loadPublicSongs ([this, safe = juce::Component::SafePointer<ExplorePage> (this)] (String e)
+            ctx.cloud.loadPublicSongs (safely ([this, safe = juce::Component::SafePointer<ExplorePage> (this)] (String e)
             {
                 if (safe != nullptr && e.isNotEmpty()) { error = e; refresh(); }
-            });
+            }));
     }
 
     String title() const override { return "Explore"; }
@@ -976,7 +976,7 @@ public:
         }
 
         status = "Loading the parts…"_u;
-        ctx.cloud.loadClips (songId, [this, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (String err)
+        ctx.cloud.loadClips (songId, safely ([this, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (String err)
         {
             if (safe == nullptr) return;
             loaded = true;
@@ -986,7 +986,7 @@ public:
             if (openNotes && ! harm.empty()) openEditor();
             if (autoSplit) { autoSplit = false; startSplit(); }
             refresh();
-        });
+        }));
         startTimerHz (20);
     }
 
@@ -1001,8 +1001,21 @@ public:
             harmonyFile().replaceWithText (juce::JSON::toString (harmony::toVar (harm)));
         }
         auto& e = ctx.audio;
-        if (e.isRecording()) e.stopRecording();
-        e.onTakeFinished = nullptr;
+        if (e.isRecording())
+        {
+            // The take finishes after this screen is gone: the store keeps it, so leaving
+            // the studio mid-recording never throws a take away.
+            auto& cloudStore = ctx.cloud;
+            auto& audio = ctx.audio;
+            e.onTakeFinished = [&cloudStore, &audio, sid = songId, key = recordingKey] (juce::File f, juce::int64 offsetSamples)
+            {
+                audio.onTakeFinished = nullptr;
+                cloudStore.keepFinishedTake (sid, key, f, (double) offsetSamples / audio.sampleRate());
+            };
+            e.stopRecording();
+        }
+        else
+            e.onTakeFinished = nullptr;
         e.stop();
         *splitCancel = true;
         splitPool.removeAllJobs (true, 15000);
@@ -1435,7 +1448,7 @@ public:
             const int bw = Canvas::buttonWidth (done ? "Practised" : "Mark practised", Icon::Check);
             rx -= bw;
             c.button ({ rx, fy + 8, bw, 32 }, done ? "Practised" : "Mark practised", done ? BtnStyle::ChipOn : BtnStyle::Secondary,
-                      [this] { ctx.cloud.markPracticed (setlistId, songId, [this] (String err) { ctx.say (err.isNotEmpty() ? err : String ("Marked as practised")); }); },
+                      [this] { ctx.cloud.markPracticed (setlistId, songId, safely ([this] (String err) { ctx.say (err.isNotEmpty() ? err : String ("Marked as practised")); })); },
                       Icon::Check, ! done);
             rx -= 10;
         }
@@ -2062,7 +2075,7 @@ private:
         splitWhat = "Getting the Song track…"_u;
         *splitCancel = false;
         refresh();
-        ctx.cloud.fetchAudio (clip, [this, safe = juce::Component::SafePointer<CloudStudioPage> (this), clip, splitter] (juce::File file, String err)
+        ctx.cloud.fetchAudio (clip, safely ([this, safe = juce::Component::SafePointer<CloudStudioPage> (this), clip, splitter] (juce::File file, String err)
         {
             if (safe == nullptr) return;
             if (file == juce::File())
@@ -2144,7 +2157,7 @@ private:
                     safe->refresh();
                 });
             });
-        });
+        }));
     }
 
     struct MadeStem { String key; juce::File file; std::vector<float> peaks; };
@@ -2178,7 +2191,7 @@ private:
             if (! cl.active || buffers.count (cl.id) > 0 || loading.count (cl.id) > 0 || failed.count (cl.id) > 0)
                 continue;
             loading.insert (cl.id);
-            ctx.cloud.fetchAudio (cl, [this, cl, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (juce::File f, String err)
+            ctx.cloud.fetchAudio (cl, safely ([this, cl, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (juce::File f, String err)
             {
                 if (safe == nullptr) return;
                 if (f == juce::File())
@@ -2190,7 +2203,7 @@ private:
                     return;
                 }
                 decode (cl.id, f);
-            });
+            }));
         }
     }
 
@@ -2383,6 +2396,7 @@ private:
             return;
         }
         const auto key = armed;
+        recordingKey = key;
         const auto file = ctx.cloud.takesFolder().getChildFile (songId).getChildFile (key + "-" + String (juce::Time::currentTimeMillis()) + ".wav");
         e.setLatencyMs (ctx.church().settings.latencyMs);
         e.onTakeFinished = [this, key, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (juce::File f, juce::int64 offsetSamples)
@@ -2436,7 +2450,7 @@ private:
                 if (auto it = buffers.find (cl.id); it != buffers.end())
                     byTake[cl.trackKey + "#" + String (cl.take)] = it->second;
         refresh();
-        ctx.cloud.saveTakes (songId, [this, byTake, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (String err)
+        ctx.cloud.saveTakes (songId, safely ([this, byTake, safe = juce::Component::SafePointer<CloudStudioPage> (this)] (String err)
         {
             if (safe == nullptr) return;
             saving = false;
@@ -2447,7 +2461,7 @@ private:
             rebuild();
             ctx.say (err.isNotEmpty() ? err : String ("Saved. The team hears it on the web and here."));
             refresh();
-        });
+        }));
     }
 
     void timerCallback() override
@@ -2490,6 +2504,7 @@ private:
     bool loaded = false, showChart = false, saving = false, wasPlaying = false;
     int shift = 0;
     double recordStartedAt = 0.0;
+    String recordingKey;   // the lane being recorded, for a take that ends after this page closes
 };
 
 std::unique_ptr<Page> makeSignIn (AppContext& c)                          { return std::make_unique<SignInPage> (c); }

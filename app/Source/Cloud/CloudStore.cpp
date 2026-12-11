@@ -1,4 +1,5 @@
 #include "CloudStore.h"
+#include "UploadPrep.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 
 namespace hmd::cloud
@@ -47,6 +48,18 @@ CloudStore::CloudStore (juce::File dataFolder) : folder (std::move (dataFolder))
 {
     folder.createDirectory();
     loadPending();
+    // Tokens are refreshed on pool threads; save each new one straight away, or the
+    // next launch tries a refresh token that has already been used and signs out.
+    client.onSessionChanged = [this, flag = alive] (const Session& s)
+    {
+        juce::MessageManager::callAsync ([this, flag, valid = s.valid()]
+        {
+            if (! *flag || demo) return;
+            saveSession();
+            if (! valid && currentState != State::SignedOut)   // a refresh was refused: say so, don't carry on half signed in
+                setState (State::SignedOut, "Your sign-in has expired. Please sign in again.");
+        });
+    };
 }
 
 CloudStore::~CloudStore()
@@ -62,7 +75,22 @@ void CloudStore::run (std::function<Result()> work, std::function<void (Result)>
     ++busyCount;
     pool.addJob ([this, work = std::move (work), done = std::move (done), flag]
     {
-        auto result = std::make_shared<Result> (work());
+        // A job that throws (out of memory on a huge file, a decoder error) becomes an
+        // error message instead of ending the app.
+        std::shared_ptr<Result> result;
+        try { result = std::make_shared<Result> (work()); }
+        catch (const std::exception& e)
+        {
+            result = std::make_shared<Result>();
+            if constexpr (requires (Result& r) { r.error = juce::String(); })
+                result->error = "Something went wrong: " + juce::String (e.what()) + ". Please try again.";
+        }
+        catch (...)
+        {
+            result = std::make_shared<Result>();
+            if constexpr (requires (Result& r) { r.error = juce::String(); })
+                result->error = "Something went wrong. Please try again.";
+        }
         juce::MessageManager::callAsync ([this, done, result, flag]
         {
             if (! *flag) return;
@@ -128,6 +156,7 @@ void CloudStore::signIn (const String& email, const String& password, Done done)
 
 void CloudStore::signOut()
 {
+    currentState = State::SignedOut;   // before the client clears the session, so this isn't reported as an expiry
     client.signOut();
     saveSession();
     teamInfo = {};
@@ -387,24 +416,30 @@ void CloudStore::respond (const String& setlistId, const String& status, Done do
 
 void CloudStore::markPracticed (const String& setlistId, const String& songId, Done done)
 {
-    practicedSongs.addIfNotAlreadyThere (songId);
-    sendChangeMessage();
+    if (demo)
+    {
+        practicedSongs.addIfNotAlreadyThere (songId);
+        sendChangeMessage();
+        if (done) done ({});
+        return;
+    }
+    // Singers can't write setlist_songs; a database function checks they're on the
+    // team and counts it (migration 014). Shown as done only once it's saved.
     run<Response> ([this, setlistId, songId]
     {
-        const auto filter = "setlist_songs?setlist_id=" + eq (setlistId) + "&song_library_id=" + eq (songId);
-        auto cur = client.select (filter + "&select=practiced_count");
-        if (! cur.ok()) return cur;
-        const int n = rows (cur).isEmpty() ? 0 : (int) rows (cur)[0]["practiced_count"];
-        return client.update (filter, obj ({ { "practiced_count", n + 1 } }));
+        return client.rpc ("hmd_mark_practiced", obj ({ { "p_setlist", setlistId }, { "p_song", songId } }));
     }, [this, setlistId, songId, done] (Response r)
     {
         if (r.ok())
+        {
+            practicedSongs.addIfNotAlreadyThere (songId);
             for (auto& s : setlistList)
                 if (s.id == setlistId)
                     for (auto& x : s.songs)
-                        if (x.songId == songId) ++x.practiced;
+                        if (x.songId == songId) x.practiced = r.json.isInt() || r.json.isDouble() ? (int) r.json : x.practiced + 1;
+        }
         sendChangeMessage();
-        if (done) done (r.ok() ? String() : r.message());
+        if (done) done (r.ok() ? String() : String ("Couldn't save that. Check your connection and try again."));
     });
 }
 
@@ -648,35 +683,29 @@ void CloudStore::uploadTrack (const String& songId, const String& trackKey, cons
     run<Result> ([this, songId, trackKey, audio, teamId, report]
     {
         Result res;
-        juce::AudioFormatManager formats;
-        formats.registerBasicFormats();
-        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (audio));
-        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0)
-        {
-            res.error = "That file isn't audio this app can read (try MP3, WAV, FLAC or AIFF).";
-            return res;
-        }
-        report (0.1f);
-        const int n = (int) juce::jmin<juce::int64> (reader->lengthInSamples, 1 << 28);
-        juce::AudioBuffer<float> buf (1, n);
-        reader->read (&buf, 0, n, 0, true, false);
+        report (0.05f);
+        // Streams the file: kept as-is if it already fits, else re-saved as FLAC.
+        auto ready = prepareForUpload (audio, trackKey);
+        if (ready.error.isNotEmpty()) { res.error = ready.error; return res; }
         Clip c;
         c.songId = songId;
         c.trackKey = trackKey;
-        c.duration = (double) reader->lengthInSamples / reader->sampleRate;
-        const auto peaks = webPeaks (buf.getReadPointer (0), n);
-
-        juce::MemoryBlock data;
-        if (! audio.loadFileAsData (data)) { res.error = "Couldn't read the file."; return res; }
-        report (0.25f);
+        c.duration = ready.duration;
+        const auto peaks = ready.peaks;
+        report (0.3f);
 
         // What is on this lane now; removed once the new one is safely saved.
         auto old = client.select ("audio_clips?select=id,file_path&song_id=" + eq (songId) + "&track_key=" + eq (trackKey));
 
-        const auto ext = audio.getFileExtension().toLowerCase();
-        c.filePath = songId + "/" + trackKey + "-" + String (juce::Time::currentTimeMillis()) + (ext.isEmpty() ? String (".wav") : ext);
-        const String type = ext == ".mp3" ? "audio/mpeg" : ext == ".flac" ? "audio/flac" : ext == ".wav" ? "audio/wav" : (ext == ".aif" || ext == ".aiff") ? "audio/aiff" : "application/octet-stream";
-        auto up = client.upload ("audio-tracks", c.filePath, data, type);
+        c.filePath = songId + "/" + trackKey + "-" + String (juce::Time::currentTimeMillis()) + ready.ext;
+        Response up;
+        for (int attempt = 0; attempt < 3; ++attempt)   // a dropped connection gets two more tries
+        {
+            up = client.upload ("audio-tracks", c.filePath, ready.data, ready.contentType);
+            if (up.ok() || (up.status >= 400 && up.status < 500)) break;
+            juce::Thread::sleep (1500 * (attempt + 1));
+        }
+        ready.data.reset();
         if (! up.ok()) { res.error = "Upload failed: " + friendly (up); return res; }
         report (0.8f);
 
@@ -872,7 +901,7 @@ void CloudStore::removeFromSetlist (const String& setlistId, const String& atten
 void CloudStore::loadAvailability (Done done)
 {
     if (demo) { sendChangeMessage(); if (done) done ({}); return; }
-    run<Response> ([this] { return client.select ("member_availability?select=*&team_id=" + eq (teamInfo.id) + "&order=from_date"); }, [this, done] (Response r)
+    run<Response> ([this, teamId = teamInfo.id] { return client.select ("member_availability?select=*&team_id=" + eq (teamId) + "&order=from_date"); }, [this, done] (Response r)
     {
         if (r.ok())
         {
@@ -915,7 +944,7 @@ void CloudStore::removeAway (const String& id, Done done)
 void CloudStore::loadNotices (Done done)
 {
     if (demo) { sendChangeMessage(); if (done) done ({}); return; }
-    run<Response> ([this] { return client.select ("announcements?select=*,team_members(name)&team_id=" + eq (teamInfo.id) + "&order=created_at.desc"); },
+    run<Response> ([this, teamId = teamInfo.id] { return client.select ("announcements?select=*,team_members(name)&team_id=" + eq (teamId) + "&order=created_at.desc"); },
                    [this, done] (Response r)
     {
         if (r.ok())
@@ -1057,6 +1086,26 @@ Clip CloudStore::addLocalTake (const String& songId, const String& trackKey, con
     return c;
 }
 
+void CloudStore::keepFinishedTake (const String& songId, const String& trackKey, const juce::File& wav, double offsetSeconds)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (wav));
+    if (reader == nullptr || reader->lengthInSamples < reader->sampleRate * 0.2)
+    {
+        wav.deleteFile();
+        return;
+    }
+    const double rate = reader->sampleRate;
+    const auto len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, std::numeric_limits<int>::max());
+    juce::AudioBuffer<float> buf (1, len);
+    reader->read (&buf, 0, len, 0, true, false);
+    const double trim = offsetSeconds < 0 ? -offsetSeconds : 0.0;   // same alignment rule as the studio
+    const int from = juce::jmin (len - 1, (int) (trim * rate));
+    addLocalTake (songId, trackKey, wav, juce::jmax (0.0, offsetSeconds), (double) len / rate - trim, trim,
+                  webPeaks (buf.getReadPointer (0) + from, len - from));
+}
+
 void CloudStore::activateTake (const String& songId, const String& clipId)
 {
     auto& list = clipsBySong[songId];
@@ -1101,6 +1150,8 @@ void CloudStore::saveTakes (const String& songId, Done done)
         else if (dirtyActive.count (c.id) > 0 || dirtyMuted.count (c.id) > 0) flags.push_back (c);
     }
     if (jobs.empty() && flags.empty()) { if (done) done ({}); return; }
+    if (savingSongs.count (songId) > 0) { if (done) done ("Already saving this song. Wait for it to finish."); return; }
+    savingSongs.insert (songId);
     const auto mutedIds = dirtyMuted;
 
     const auto teamId = teamInfo.id;
@@ -1110,17 +1161,29 @@ void CloudStore::saveTakes (const String& songId, Done done)
         Result res;
         for (auto& j : jobs)
         {
-            juce::MemoryBlock data;
-            if (! j.file.loadFileAsData (data) || data.getSize() <= 44)
+            if (! j.file.existsAsFile() || j.file.getSize() <= 44)
             {
                 res.error = "A take's audio file is missing.";
                 continue;
             }
             auto c = j.clip;
-            const auto ext = j.file.getFileExtension().isNotEmpty() ? j.file.getFileExtension().toLowerCase() : String (".wav");
-            c.filePath = c.songId + "/" + c.trackKey + "-" + String (juce::Time::currentTimeMillis()) + ext;
-            auto up = client.upload ("audio-tracks", c.filePath, data, ext == ".flac" ? "audio/flac" : ext == ".mp3" ? "audio/mpeg" : "audio/wav");
-            if (! up.ok()) { res.error = "Upload failed: " + up.message(); continue; }
+            auto ready = prepareForUpload (j.file, c.trackKey);   // long takes are re-saved as FLAC to fit
+            if (ready.error.isNotEmpty()) { res.error = ready.error; continue; }
+            c.filePath = c.songId + "/" + c.trackKey + "-" + String (juce::Time::currentTimeMillis()) + ready.ext;
+            Response up;
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                up = client.upload ("audio-tracks", c.filePath, ready.data, ready.contentType);
+                if (up.ok() || (up.status >= 400 && up.status < 500)) break;
+                juce::Thread::sleep (1500 * (attempt + 1));
+            }
+            if (! up.ok()) { res.error = "Upload failed: " + friendly (up); continue; }
+            if (ready.converted)   // cache what was stored, under its own name
+            {
+                const auto cached = cacheFolder().getChildFile (c.filePath);
+                cached.getParentDirectory().createDirectory();
+                cached.replaceWithData (ready.data.getData(), ready.data.getSize());
+            }
 
             auto ins = client.insert ("audio_clips", clipRow (c, teamId, j.peaks, withTakes));
             if (! ins.ok() && withTakes && missingTakeColumns (ins))
@@ -1160,6 +1223,7 @@ void CloudStore::saveTakes (const String& songId, Done done)
         return res;
     }, [this, songId, done] (Result res)
     {
+        savingSongs.erase (songId);
         auto& list = clipsBySong[songId];
         for (auto& [localId, saved] : res.uploaded)
         {
@@ -1169,7 +1233,7 @@ void CloudStore::saveTakes (const String& songId, Done done)
                     // Keep the file: it becomes the cached copy of the uploaded take.
                     const auto cached = cacheFolder().getChildFile (saved.filePath);
                     cached.getParentDirectory().createDirectory();
-                    localFiles[localId].copyFileTo (cached);
+                    if (! cached.existsAsFile()) localFiles[localId].copyFileTo (cached);
                     localFiles.erase (localId);
                     localPeaks.erase (localId);
                     c = saved;

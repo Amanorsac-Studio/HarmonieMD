@@ -126,6 +126,7 @@ set(HARMONIE_CORE_SOURCES
     Source/Audio/PartSynth.cpp
     Source/Cloud/Supabase.cpp
     Source/Cloud/CloudTypes.cpp
+    Source/Cloud/UploadPrep.cpp
     Source/Cloud/CloudStore.cpp)
 
 # HTTPS to Supabase: Windows and macOS use the system network stack; Linux needs libcurl.
@@ -258,6 +259,7 @@ target_sources(HarmonieTests PRIVATE
     Tests/MusicTests.cpp
     Tests/AudioTests.cpp
     Tests/CloudTests.cpp
+    Tests/UploadTests.cpp
     Tests/HarmonyTests.cpp
     Source/Separation/Fft.cpp)
 

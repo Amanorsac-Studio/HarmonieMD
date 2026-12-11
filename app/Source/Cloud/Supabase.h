@@ -45,6 +45,9 @@ public:
     void signOut();
     Session session() const;
     void setSession (const Session&);
+    /** Called (on whatever thread made the change) whenever the session changes,
+        including a background token refresh, so it can be saved. */
+    std::function<void (const Session&)> onSessionChanged;
     bool signedIn() const { return session().valid(); }
     /** Refreshes the access token if it is about to expire. */
     void ensureFresh();
@@ -56,6 +59,8 @@ public:
     Response update (const juce::String& tableAndFilter, const juce::var& changes);
     Response upsert (const juce::String& table, const juce::var& row, const juce::String& onConflict);
     Response remove (const juce::String& tableAndFilter);
+    /** Calls a database function: POST /rest/v1/rpc/<name> with the arguments object. */
+    Response rpc (const juce::String& name, const juce::var& args);
 
     // --- Storage -----------------------------------------------------------------
     Response download (const juce::String& bucket, const juce::String& path, juce::MemoryBlock& out);

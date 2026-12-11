@@ -141,6 +141,17 @@ public:
     /** Called by the shell when the store changes. */
     virtual void dataChanged() { refresh(); }
 
+    /** Wraps a callback that arrives later (a network reply) so it does nothing
+        if this page was closed in the meantime. */
+    template <typename Fn>
+    auto safely (Fn fn)
+    {
+        return [safe = juce::Component::SafePointer<Page> (this), fn = std::move (fn)] (auto&&... args) mutable
+        {
+            if (safe != nullptr) fn (std::forward<decltype (args)> (args)...);
+        };
+    }
+
     int getContentHeight() const { return contentHeight; }
 
     /** Set by the shell: asked to resize the page when its content height changes. */

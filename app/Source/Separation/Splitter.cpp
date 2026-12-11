@@ -6,8 +6,9 @@ namespace
 {
     struct ModelInfo { const char* file; const char* url; juce::int64 bytes; juce::int64 minBytes; };
     const char* const repo = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/";
-    const ModelInfo quickInfo   { "UVR-MDX-NET-Inst_Main.onnx", "UVR-MDX-NET-Inst_Main.onnx", 53 * 1024 * 1024, 40 * 1024 * 1024 };
-    const ModelInfo karaokeInfo { "UVR_MDXNET_KARA_2.onnx",     "UVR_MDXNET_KARA_2.onnx",     53 * 1024 * 1024, 40 * 1024 * 1024 };
+    // Both models are 52,786,726 bytes as published; a file much smaller than that was cut off.
+    const ModelInfo quickInfo   { "UVR-MDX-NET-Inst_Main.onnx", "UVR-MDX-NET-Inst_Main.onnx", 52786726, 52 * 1000 * 1000 };
+    const ModelInfo karaokeInfo { "UVR_MDXNET_KARA_2.onnx",     "UVR_MDXNET_KARA_2.onnx",     52786726, 52 * 1000 * 1000 };
 
     MdxSpec quickSpec (const juce::File& f)   { return { f, 5120, 2048, 8, 1.025f }; }
     MdxSpec karaokeSpec (const juce::File& f) { return { f, 5120, 2048, 8, 1.065f }; }
@@ -25,8 +26,8 @@ namespace
 
         const auto tmp = dest.getSiblingFile (dest.getFileName() + ".part");
         tmp.deleteFile();
-        juce::int64 total = stream->getTotalLength();
-        if (total <= 0) total = m.bytes;
+        const juce::int64 announced = stream->getTotalLength();   // what the server says it will send
+        juce::int64 total = announced > 0 ? announced : m.bytes;
         juce::int64 got = 0;
         {
             // The file must be closed before it is renamed: Windows refuses to move an open file.
@@ -48,7 +49,11 @@ namespace
             }
             out.flush();
         }
-        if (got < m.minBytes) { tmp.deleteFile(); return "The model download was incomplete. Try again."; }
+        if (got < m.minBytes || (announced > 0 && got != announced))
+        {
+            tmp.deleteFile();
+            return "The model download was incomplete. Check your connection and try again.";
+        }
         dest.deleteFile();
         if (! tmp.moveFileTo (dest))
         {

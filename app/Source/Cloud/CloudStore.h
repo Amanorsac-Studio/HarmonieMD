@@ -142,6 +142,9 @@ public:
     /** A take recorded on this machine: kept locally until saveTakes(). */
     Clip addLocalTake (const juce::String& songId, const juce::String& trackKey, const juce::File& wav,
                        double startSeconds, double durationSeconds, double headTrimSeconds, std::vector<float> peaks);
+    /** Keeps a take whose recording ended after its screen closed: works out its length
+        and waveform from the file, then adds it like any other unsaved take. */
+    void keepFinishedTake (const juce::String& songId, const juce::String& trackKey, const juce::File& wav, double offsetSeconds);
     void activateTake (const juce::String& songId, const juce::String& clipId);
     bool hasUnsaved (const juce::String& songId) const;
     /** Mutes a song clip for everyone once takes are saved (used after splitting a Song track into stems). */
@@ -198,6 +201,7 @@ private:
     juce::Array<Notice> noticeList;
     std::map<juce::String, juce::Image> coverImages;   // cover URL -> decoded picture
     std::set<juce::String> coverFetching, coverFailed;
+    std::set<juce::String> savingSongs;                       // songs whose takes are uploading now
     int busyCount = 0;
     bool takesColumns = true;
     bool demo = false;

@@ -51,8 +51,11 @@ Session Client::session() const
 
 void Client::setSession (const Session& s)
 {
-    const juce::ScopedLock sl (lock);
-    current = s;
+    {
+        const juce::ScopedLock sl (lock);
+        current = s;
+    }
+    if (onSessionChanged) onSessionChanged (s);
 }
 
 void Client::signOut()
@@ -188,6 +191,15 @@ static juce::MemoryBlock jsonBody (const juce::var& v)
 {
     const auto text = juce::JSON::toString (v, true);
     return { text.toRawUTF8(), text.getNumBytesAsUTF8() };
+}
+
+Response Client::rpc (const juce::String& name, const juce::var& args)
+{
+    ensureFresh();
+    auto h = authHeaders();
+    h.set ("Content-Type", "application/json");
+    auto mb = jsonBody (args);
+    return request ("POST", base + "/rest/v1/rpc/" + name, &mb, h);
 }
 
 Response Client::insert (const juce::String& table, const juce::var& rowOrRows)

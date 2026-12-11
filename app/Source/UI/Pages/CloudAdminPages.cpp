@@ -547,7 +547,12 @@ private:
 
     void pickFile (const String& key)
     {
-        chooser = std::make_unique<juce::FileChooser> ("Choose the audio for " + cloud::trackLabel (key), juce::File(), "*.mp3;*.wav;*.flac;*.aif;*.aiff;*.m4a");
+        chooser = std::make_unique<juce::FileChooser> ("Choose the audio for " + cloud::trackLabel (key), juce::File(), 
+                                                      #if JUCE_MAC
+                                                       "*.mp3;*.wav;*.flac;*.aif;*.aiff;*.m4a");
+                                                      #else
+                                                       "*.mp3;*.wav;*.flac;*.aif;*.aiff");   // M4A only decodes on macOS
+                                                      #endif
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this, key, safe = Component::SafePointer<CloudSongPage> (this)] (const juce::FileChooser& fc)
         {
