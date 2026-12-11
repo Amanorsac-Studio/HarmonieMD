@@ -1,15 +1,21 @@
 name: TestFlight
 
-# Sends a signed HarmonieMD build (iPhone + iPad, also testable on
-# Apple-silicon Macs) to TestFlight. Runs by hand, on version tags, and once
-# whenever this file changes. macOS minutes are billed 10x on a private repo,
-# so it does not run on every push.
+# Signed HarmonieMD builds to TestFlight:
+#   ios  - the app for iPhone and iPad (Capacitor), bundle com.amanorsac.harmoniemd
+#   mac  - the desktop app (JUCE), sandboxed for the Mac App Store, same bundle id
+# Runs by hand, on version tags, and once whenever these files change. macOS
+# minutes are billed 10x on a private repo, so it does not run on every push.
+# Apple only accepts builds made with Xcode 26 or later.
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
     branches: [main, "claude/**"]
-    paths: [".github/workflows/testflight.yml", "web/scripts/ci_ios_testflight.sh"]
+    paths:
+      - ".github/workflows/testflight.yml"
+      - ".github/scripts/ci_ios_testflight.sh"
+      - ".github/scripts/ci_mac_appstore.sh"
+      - ".github/scripts/asc_mac_profile.py"
 
 permissions:
   contents: read
@@ -21,10 +27,15 @@ concurrency:
 jobs:
   ios:
     name: iPhone and iPad to TestFlight
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: |
+          XC="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -47,7 +58,7 @@ jobs:
           DIST_PW_A:     ${{ secrets.IOS_CERT_PASSWORD }}
           DIST_PW_B:     ${{ secrets.APPLE_DIST_PASSWORD }}
           DIST_PW_C:     ${{ secrets.APPLE_DIST_P12_PASSWORD }}
-        run: bash web/scripts/ci_ios_testflight.sh
+        run: bash .github/scripts/ci_ios_testflight.sh
       - name: Keep the archive log
         if: always()
         uses: actions/upload-artifact@v4
@@ -55,3 +66,36 @@ jobs:
           name: ios-archive-log
           path: ios-archive.log
           if-no-files-found: ignore
+
+  mac:
+    name: Mac App Store to TestFlight
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: |
+          XC="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - name: Build the desktop app (universal)
+        run: |
+          brew install ninja
+          cmake -S app -B app/build-mas -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build app/build-mas --config Release --target HarmonieMD --parallel 4
+      - name: Sandbox, sign, package and upload
+        env:
+          APPLE_TEAM_ID:     ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_P8:        ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID:        ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID:     ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_DIST_P12:    ${{ secrets.APPLE_DIST_P12 }}
+          MAS_INSTALLER_P12: ${{ secrets.MAS_INSTALLER_P12 }}
+          PW_1: ${{ secrets.MAS_INSTALLER_PASSWORD }}
+          PW_2: ${{ secrets.MAS_INSTALLER_P12_PASSWORD }}
+          PW_3: ${{ secrets.APPLE_DIST_PASSWORD }}
+          PW_4: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
+          PW_5: ${{ secrets.IOS_CERT_PASSWORD }}
+          PW_6: ${{ secrets.MAC_INSTALLER_PASSWORD }}
+          PW_7: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: bash .github/scripts/ci_mac_appstore.sh

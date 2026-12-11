@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  web/scripts/ci_ios_testflight.sh -- signed HarmonieMD build for iPhone and
+#  .github/scripts/ci_ios_testflight.sh -- signed HarmonieMD build for iPhone and
 #  iPad (one universal app), uploaded to TestFlight. The same build can be
 #  tested on Apple-silicon Macs through TestFlight ("Designed for iPad").
 #
@@ -105,13 +105,10 @@ archive_with() {
   [ -d "$ARCHIVE/Products/Applications" ]
 }
 
-if ! archive_with CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER=""; then
-  echo "::notice::Signed archive failed; archiving unsigned and signing at export instead."
-  grep -E "error:" "$WORK/ios-archive.log" | head -20 || true
-  rm -rf "$ARCHIVE"
-  archive_with CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-    || { echo "::error::The iOS archive failed."; tail -60 "$WORK/ios-archive.log"; exit 1; }
-fi
+# Capacitor's CocoaPods targets refuse a forced "Apple Distribution" identity,
+# so archive unsigned and let the export step sign everything for the App Store.
+archive_with CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+  || { echo "::error::The iOS archive failed."; tail -60 "$WORK/ios-archive.log"; exit 1; }
 
 # ---- export ------------------------------------------------------------------
 export_as() {   # $1 = export method
