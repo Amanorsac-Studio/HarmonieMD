@@ -1,0 +1,57 @@
+name: TestFlight
+
+# Sends a signed HarmonieMD build (iPhone + iPad, also testable on
+# Apple-silicon Macs) to TestFlight. Runs by hand, on version tags, and once
+# whenever this file changes. macOS minutes are billed 10x on a private repo,
+# so it does not run on every push.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: [main, "claude/**"]
+    paths: [".github/workflows/testflight.yml", "web/scripts/ci_ios_testflight.sh"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    name: iPhone and iPad to TestFlight
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web app and copy it into the iOS project
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+      - name: Sign, archive and upload
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_P8:    ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID:    ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DIST_P12_A:    ${{ secrets.IOS_DIST_CERT_P12 }}
+          DIST_P12_B:    ${{ secrets.APPLE_DIST_P12 }}
+          DIST_PW_A:     ${{ secrets.IOS_CERT_PASSWORD }}
+          DIST_PW_B:     ${{ secrets.APPLE_DIST_PASSWORD }}
+          DIST_PW_C:     ${{ secrets.APPLE_DIST_P12_PASSWORD }}
+        run: bash web/scripts/ci_ios_testflight.sh
+      - name: Keep the archive log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-archive-log
+          path: ios-archive.log
+          if-no-files-found: ignore
