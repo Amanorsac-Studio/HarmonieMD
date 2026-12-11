@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMusic, IconCheck, IconAlert } from './Icons'
 import AvailabilityPanel from './AvailabilityPanel'
+import { stopAllAudio } from '../audio/engine'
 
 const PARTS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Keys', 'Drums', 'Guitar', 'Music Director']
 
 export default function ProfilePage() {
-  const { teamMember, authUser, updateMyProfile, changeMyPassword } = useStore()
+  const { teamMember, authUser, updateMyProfile, changeMyPassword, signOut } = useStore()
 
   const [name, setName] = useState(teamMember?.name || '')
   const [part, setPart] = useState(teamMember?.part || 'Soprano')
@@ -115,6 +116,9 @@ export default function ProfilePage() {
 
         <button className="btn btn-primary" onClick={handleChangePassword} disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update Password'}</button>
       </div>
+
+      <button type="button" className="btn btn-red" style={{ marginTop: 16, width: '100%', justifyContent: 'center', minHeight: 44 }}
+        onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>
     </div>
   )
 }

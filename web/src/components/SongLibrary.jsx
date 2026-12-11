@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useStore } from '../store/useStore'
-import { ensureSongLoaded, refreshSongFromCloud, playAllTracks, stopAllAudio, uploadTrackFileDirect } from '../audio/engine'
+import { ensureSongLoaded, refreshSongFromCloud, playAllTracks, stopAllAudio, uploadTrackFileDirect, looksLikeAudio } from '../audio/engine'
 import { IconPlay, IconStop, IconPencil, IconTrash, IconMusic, IconListMusic, IconRefresh, IconGlobe, IconUpload, IconCheck, IconAlert } from './Icons'
 import ConfirmModal from './ConfirmModal'
 import SongCover from './SongCover'
@@ -455,7 +455,7 @@ export default function SongLibrary() {
                     e.preventDefault(); setEDragOver(null)
                     if (eBusy) return
                     const file = e.dataTransfer.files?.[0]
-                    if (file && file.type.startsWith('audio/')) {
+                    if (looksLikeAudio(file)) {
                       setEFiles(f => ({ ...f, [trackKey]: file })); setEStatus(s => ({ ...s, [trackKey]: undefined }))
                     }
                   }}
@@ -463,7 +463,7 @@ export default function SongLibrary() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px' }}>
                     <div style={{ width: 110, fontSize: 12, fontWeight: 600, flexShrink: 0 }}>{label}</div>
                     <input
-                      type="file" accept="audio/*" disabled={eBusy}
+                      type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff" disabled={eBusy}
                       onChange={e => { setEFiles(f => ({ ...f, [trackKey]: e.target.files?.[0] || null })); setEStatus(s => ({ ...s, [trackKey]: undefined })) }}
                       style={{ flex: 1, fontSize: 11, color: 'var(--muted)', minWidth: 0 }}
                     />

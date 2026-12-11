@@ -66,6 +66,32 @@ export function getCtx() {
   return audioCtx
 }
 
+// iPhone and iPad: audio may only start inside a tap, a phone call leaves the
+// context "interrupted", and the silent switch mutes ordinary web audio. Every
+// tap resumes the context (cheap when it's already running), the first one plays
+// a silent sample to unlock it, and the "playback" session ignores the switch.
+let audioUnlocked = false
+function unlockAudioOnTap() {
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'
+  } catch { /* not supported */ }
+  const ctx = getCtx()
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
+  if (!audioUnlocked) {
+    try {
+      const src = ctx.createBufferSource()
+      src.buffer = ctx.createBuffer(1, 1, 22050)
+      src.connect(ctx.destination)
+      src.start(0)
+      audioUnlocked = true
+    } catch { /* try again on the next tap */ }
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockAudioOnTap, { capture: true, passive: true })
+  window.addEventListener('keydown', unlockAudioOnTap, { capture: true, passive: true })
+}
+
 export function resetAudioEngine() {
   try {
     clearInterval(playheadTimer)
@@ -134,6 +160,16 @@ async function fetchClipBlob(filePath) {
   }
 }
 
+// Decoded audio is large (a five-minute stereo part is over 100 MB in memory), so
+// only the song in use stays decoded. Songs with unsaved work are kept.
+function releaseOtherSongs(keepId) {
+  const st = useStore.getState()
+  for (const id of Object.keys(st.audioBySong || {})) {
+    if (id === keepId || st.unsavedBySong?.[id] || st.syncingBySong?.[id]) continue
+    st.resetSongAudio?.(id)
+  }
+}
+
 export async function ensureSongLoaded(songId) {
   if (!songId) return
   const store = useStore.getState()
@@ -144,7 +180,9 @@ export async function ensureSongLoaded(songId) {
     restoreSongTransport(songId)
     return
   }
+  releaseOtherSongs(songId)
   store.setSongAudioField(songId, 'loading', true)
+  store.setSongAudioField(songId, 'failedParts', [])
 
   const { data: clipRows, error } = await supabase.from('audio_clips').select('*').eq('song_id', songId)
   if (error) {
@@ -153,7 +191,9 @@ export async function ensureSongLoaded(songId) {
 
   const ctx = getCtx()
   const byTrack = {}
-  ;(clipRows || []).forEach(c => { (byTrack[c.track_key] = byTrack[c.track_key] || []).push(c) })
+  const queued = new Set(queuedCloudDeletes(songId).map(d => d.clipId))
+  const failedParts = []
+  ;(clipRows || []).forEach(c => { if (!queued.has(c.id)) (byTrack[c.track_key] = byTrack[c.track_key] || []).push(c) })
 
   for (const [trackKey, rows] of Object.entries(byTrack)) {
     const loadedClips = []
@@ -173,10 +213,11 @@ export async function ensureSongLoaded(songId) {
         restored.offset = Number(row.clip_offset) || 0
         applyRowEdits(restored, row)
         loadedClips.push(restored)
-      } catch (e) { console.warn('Failed to decode clip', row.id, e) }
+      } catch (e) { console.warn('Failed to decode clip', row.id, e); failedParts.push(trackKey) }
     }
     useStore.getState().setTrackClips(songId, trackKey, loadedClips)
   }
+  if (failedParts.length) store.setSongAudioField(songId, 'failedParts', [...new Set(failedParts)])
 
   // Restore any unsaved local recordings for this song (they survive restarts
   // and are only uploaded when the user presses Save).
@@ -225,11 +266,14 @@ export async function refreshSongFromCloud(songId) {
   const store = useStore.getState()
   const songAudio = store.getSongAudio(songId)
   if (!songAudio.loaded || songAudio.loading) return { changed: false }
+  if (store.syncingBySong?.[songId]) return { changed: false }   // a Save is rewriting this song's clips
 
   const { data: clipRows, error } = await supabase.from('audio_clips').select('*').eq('song_id', songId)
   if (error || !clipRows) return { error: error?.message || 'Could not reach the server' }
+  if (useStore.getState().syncingBySong?.[songId]) return { changed: false }
 
-  const remoteById = new Map(clipRows.map(r => [r.id, r]))
+  const queued = new Set(queuedCloudDeletes(songId).map(d => d.clipId))
+  const remoteById = new Map(clipRows.filter(r => !queued.has(r.id)).map(r => [r.id, r]))
   const ctx = getCtx()
   let changed = false
 
@@ -325,7 +369,7 @@ export async function playAllTracks(songId, startOffset) {
     teardownPlayback()
     clearInterval(playheadTimer)
     const ctx = getCtx()
-    if (ctx.state === 'suspended') await ctx.resume()
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') await ctx.resume()
 
     const state = useStore.getState()
     const songAudio = state.getSongAudio(songId)
@@ -538,14 +582,80 @@ function editColumns(clip) {
 
 const EDIT_COLUMNS_RE = /gain|fade_in|fade_out|muted|locked/i
 
+// ════════════════ PREPARING AUDIO FOR UPLOAD ════════════════
+// The storage plan allows 50 MB per file, and every member's phone must be able
+// to play what we store. Files that are small enough and in a format all
+// browsers decode go up untouched; anything else is re-saved as 16-bit WAV at a
+// sample rate that fits (mono for voice parts, stereo for the song and stems).
+export const MAX_UPLOAD_BYTES = 48 * 1024 * 1024
+const UNIVERSAL_EXT = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac' }
+const STEREO_KEYS = new Set(['song', 'instrumental', 'lead_vocal', 'backing_vocals'])
+
+/** "Sop 1.WAV" -> "wav"; a name with no dot (or an odd one) gives ''. */
+export function fileExtension(name) {
+  const m = /\.([a-z0-9]{1,5})$/i.exec(name || '')
+  return m ? m[1].toLowerCase() : ''
+}
+
+function wavFromBuffer(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate
+  const out = new DataView(new ArrayBuffer(44 + n * ch * 2))
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)) }
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVE'); str(12, 'fmt ')
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true)
+  out.setUint32(24, sr, true); out.setUint32(28, sr * ch * 2, true); out.setUint16(32, ch * 2, true)
+  out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * ch * 2, true)
+  const data = []
+  for (let c = 0; c < ch; c++) data.push(buf.getChannelData(c))
+  let o = 44
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    const v = Math.max(-1, Math.min(1, data[c][i]))
+    out.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2
+  }
+  return new Blob([out], { type: 'audio/wav' })
+}
+
+/** Returns { blob, ext, contentType } ready to store, or throws a readable Error. */
+export async function prepareAudioForUpload(file, trackKey, decoded) {
+  const ext = fileExtension(file.name)
+  if (UNIVERSAL_EXT[ext] && file.size <= MAX_UPLOAD_BYTES)
+    return { blob: file, ext, contentType: UNIVERSAL_EXT[ext] }
+  let buf = decoded
+  if (!buf) {
+    try { buf = await decodeFile(file) } catch { buf = null }
+  }
+  if (!buf) throw new Error(`"${file.name}" can't be read in this browser. Export it from your DAW as WAV or MP3 and try again.`)
+  const channels = STEREO_KEYS.has(trackKey) && buf.numberOfChannels > 1 ? 2 : 1
+  for (const rate of [44100, 32000, 24000, 16000]) {
+    const bytes = 44 + Math.ceil(buf.duration * rate) * channels * 2
+    if (bytes > MAX_UPLOAD_BYTES) continue
+    const off = new OfflineAudioContext(channels, Math.ceil(buf.duration * rate), rate)
+    const src = off.createBufferSource()
+    src.buffer = buf
+    src.connect(off.destination)
+    src.start()
+    const rendered = await off.startRendering()
+    return { blob: wavFromBuffer(rendered), ext: 'wav', contentType: 'audio/wav' }
+  }
+  throw new Error(`"${file.name}" is too long to store (${Math.round(buf.duration / 60)} minutes). Split it into parts under 20 minutes.`)
+}
+
 export async function uploadClipToStorage(songId, trackKey, file, startTime, duration, peaks, meta = {}) {
   if (!songId) return null
-  const ext = file.name.split('.').pop() || 'wav'
-  const filePath = `${songId}/${trackKey}-${Date.now()}.${ext}`
-  const { error: uploadErr } = await supabase.storage.from('audio-tracks').upload(filePath, file, { upsert: true })
+  const ready = await prepareAudioForUpload(file, trackKey, meta.decoded)
+  const filePath = `${songId}/${trackKey}-${Date.now()}.${ready.ext}`
+  let uploadErr = null
+  for (let attempt = 0; attempt < 3; attempt++) {   // a dropped connection gets two more tries
+    ;({ error: uploadErr } = await supabase.storage.from('audio-tracks').upload(filePath, ready.blob, { upsert: true, contentType: ready.contentType }))
+    if (!uploadErr || /row-level security|not allowed|unauthori|exceeded|too large|payload/i.test(uploadErr.message || '')) break
+    await new Promise(r => setTimeout(r, 1500 * (attempt + 1)))
+  }
   if (uploadErr) {
     console.error('Upload error:', uploadErr)
-    throw new Error(`Storage upload failed: ${uploadErr.message || uploadErr.error || 'unknown error'}`)
+    const msg = uploadErr.message || uploadErr.error || 'unknown error'
+    throw new Error(/row-level security|not allowed/i.test(msg) ? "You don't have permission to upload to this song."
+      : /exceeded|too large|payload/i.test(msg) ? `"${file.name}" is too large to store.`
+      : `Upload failed: ${msg}. Check your connection and try again.`)
   }
   const teamId = useStore.getState().team?.id
   // peaks: a plain-array snapshot of the waveform, stored so listing pages
@@ -598,14 +708,36 @@ export async function deleteClipFromStorage(clipId, filePath) {
 // Throws with a readable message on failure so the UI can show it.
 export async function uploadTrackFileDirect(songId, trackKey, file) {
   const buf = await decodeFile(file).catch(() => null)
-  if (!buf) throw new Error(`"${file.name}" is not a playable audio file`)
+  if (!buf) throw new Error(`"${file.name}" can't be read in this browser. Export it from your DAW as WAV or MP3 and try again.`)
   const { data: old } = await supabase.from('audio_clips')
     .select('id, file_path').eq('song_id', songId).eq('track_key', trackKey)
-  for (const c of (old || [])) await deleteClipFromStorage(c.id, c.file_path)
-  const row = await uploadClipToStorage(songId, trackKey, file, 0, buf.duration, generatePeaks(buf))
+  // Upload the new part FIRST; the old one is removed only once the new one is
+  // safely stored, so a failed upload never leaves the team without the part.
+  const row = await uploadClipToStorage(songId, trackKey, file, 0, buf.duration, generatePeaks(buf), { decoded: buf })
+  for (const c of (old || [])) if (c.id !== row?.id) await deleteClipFromStorage(c.id, c.file_path)
   // Drop any cached copy so the next play pulls the fresh audio
   useStore.getState().resetSongAudio?.(songId)
   return row
+}
+
+const AUDIO_EXT = new Set(['wav', 'wave', 'mp3', 'm4a', 'aac', 'flac', 'aif', 'aiff', 'ogg', 'oga', 'opus', 'caf'])
+/** True for audio files, judged by type OR extension (FLAC/AIFF often arrive with no type). */
+export function looksLikeAudio(file) {
+  return !!file && ((file.type || '').startsWith('audio/') || AUDIO_EXT.has(fileExtension(file.name)))
+}
+
+/** The checked way to put a file on a lane: returns { error } with a message to show, or {}. */
+export async function addAudioFile(songId, trackKey, file) {
+  if (!file) return {}
+  if (!looksLikeAudio(file)) return { error: `"${file.name}" isn't an audio file. Use WAV, MP3, M4A or FLAC.` }
+  const role = useStore.getState().teamMember?.role
+  if (role === 'amd' && STEREO_KEYS.has(trackKey)) return { error: 'Only the music director can change the Song track and stems.' }
+  try {
+    await hotAddTrack(songId, trackKey, file)
+    return {}
+  } catch {
+    return { error: `"${file.name}" can't be read in this browser. Export it from your DAW as WAV or MP3 and try again.` }
+  }
 }
 
 // LOCAL-FIRST upload: the file is decoded and playable instantly from the
@@ -620,7 +752,7 @@ export async function hotAddTrack(songId, trackKey, file) {
   const existing = store.getSongAudio(songId).tracks[trackKey]?.clips || []
   for (const c of existing) {
     if (String(c.id).startsWith('local-')) await deletePendingClip(c.id)
-    else markClipForCloudDelete(songId, c.id, c.filePath)
+    else markClipForCloudDelete(songId, c.id, c.filePath, trackKey)
   }
 
   const newClip = createClip({ trackId: trackKey, startTime: 0, duration: buf.duration, audioBuffer: buf, filePath: null, peaks: generatePeaks(buf) })
@@ -896,9 +1028,19 @@ export function getTakeStack(songId, trackKey, atTime) {
 
 // Cloud clips replaced/deleted while working locally — actually removed from
 // the cloud only when the user saves.
-const cloudDeleteQueue = {} // { songId: [{ clipId, filePath }] }
-export function markClipForCloudDelete(songId, clipId, filePath) {
-  ;(cloudDeleteQueue[songId] = cloudDeleteQueue[songId] || []).push({ clipId, filePath })
+// Cloud clips the user removed or replaced, deleted from the cloud on Save. Kept
+// on the device so a reload before Save neither forgets them nor plays them.
+const DELETE_QUEUE_KEY = 'hmd_cloud_delete_queue'
+const cloudDeleteQueue = (() => {   // { songId: [{ clipId, filePath, trackKey }] }
+  try { return JSON.parse(localStorage.getItem(DELETE_QUEUE_KEY) || '{}') || {} } catch { return {} }
+})()
+function saveDeleteQueue() {
+  try { localStorage.setItem(DELETE_QUEUE_KEY, JSON.stringify(cloudDeleteQueue)) } catch { /* private mode: memory only */ }
+}
+export function queuedCloudDeletes(songId) { return cloudDeleteQueue[songId] || [] }
+export function markClipForCloudDelete(songId, clipId, filePath, trackKey) {
+  ;(cloudDeleteQueue[songId] = cloudDeleteQueue[songId] || []).push({ clipId, filePath, trackKey })
+  saveDeleteQueue()
   useStore.getState().setSongUnsaved(songId, true)
 }
 // Persist a locally created clip (recording, upload, split, processed…) so it
@@ -939,6 +1081,8 @@ export async function saveSongToCloud(songId) {
   store.setSongSyncing(songId, true)
 
   let uploaded = 0, failed = 0
+  const failedTracks = new Set()
+  const errors = []
   try {
     const tracks = store.getSongAudio(songId).tracks
     for (const [trackKey, track] of Object.entries(tracks)) {
@@ -960,14 +1104,14 @@ export async function saveSongToCloud(songId) {
             clip.peaks || ensureClipPeaks(clip),
             { takeNumber: clip.takeNumber, active: clip.active, offset: clip.offset, edits: editColumns(clip) }
           )
-          if (!row) { failed++; continue }
+          if (!row) { failed++; failedTracks.add(trackKey); continue }
           const latest = useStore.getState().getSongAudio(songId).tracks[trackKey]
           useStore.getState().setTrackClips(songId, trackKey,
             latest.clips.map(c => c.id === clip.id ? { ...c, id: row.id, filePath: row.file_path } : c))
           putCachedFile(row.file_path, file) // future loads come from device cache
           await deletePendingClip(clip.id)
           uploaded++
-        } catch (e) { console.warn('Upload failed for clip', clip.id, e); failed++ }
+        } catch (e) { console.warn('Upload failed for clip', clip.id, e); failed++; failedTracks.add(trackKey); errors.push(e.message) }
       }
     }
 
@@ -998,17 +1142,22 @@ export async function saveSongToCloud(songId) {
     }
 
     // Apply queued cloud deletions (takes that were replaced locally)
+    // A lane whose replacement failed to upload keeps its old part in the cloud.
     const dq = cloudDeleteQueue[songId] || []
-    for (const { clipId, filePath } of dq) {
+    const keep = []
+    for (const item of dq) {
+      if (item.trackKey && failedTracks.has(item.trackKey)) { keep.push(item); continue }
       try {
-        await deleteClipFromStorage(clipId, filePath)
-        if (filePath) deleteCachedFile(filePath)
-      } catch (e) { console.warn('Cloud delete failed', clipId, e) }
+        await deleteClipFromStorage(item.clipId, item.filePath)
+        if (item.filePath) deleteCachedFile(item.filePath)
+      } catch (e) { console.warn('Cloud delete failed', item.clipId, e); keep.push(item) }
     }
-    delete cloudDeleteQueue[songId]
+    if (keep.length) cloudDeleteQueue[songId] = keep
+    else delete cloudDeleteQueue[songId]
+    saveDeleteQueue()
 
     if (failed === 0) store.setSongUnsaved(songId, false)
-    return { uploaded, failed }
+    return { uploaded, failed, error: errors[0] || null }
   } finally {
     store.setSongSyncing(songId, false)
   }
@@ -1090,7 +1239,7 @@ export async function deleteTrackRecording(songId, trackKey) {
   const clips = store.getSongAudio(songId).tracks[trackKey]?.clips || []
   for (const c of clips) {
     if (String(c.id).startsWith('local-')) await deletePendingClip(c.id)
-    else markClipForCloudDelete(songId, c.id, c.filePath)
+    else markClipForCloudDelete(songId, c.id, c.filePath, trackKey)
   }
   store.setTrackClips(songId, trackKey, [])
   generateWaveData(songId, trackKey)
@@ -1104,7 +1253,7 @@ export async function deleteClip(songId, trackKey, clipId) {
   store.setTrackClips(songId, trackKey, track.clips.filter(c => c.id !== clipId))
   generateWaveData(songId, trackKey)
   if (String(clipObj.id).startsWith('local-')) await deletePendingClip(clipObj.id)
-  else markClipForCloudDelete(songId, clipObj.id, clipObj.filePath)
+  else markClipForCloudDelete(songId, clipObj.id, clipObj.filePath, trackKey)
 }
 
 export async function trimClip(songId, trackKey, clipId, newStartTime, newDuration) {

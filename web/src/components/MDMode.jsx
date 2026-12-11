@@ -135,7 +135,10 @@ export default function MDMode() {
         </>}
         <button className="btn btn-primary" style={{ marginLeft: isAMD ? 0 : 'auto', display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => setView('editor')}><IconSliders size={13} /> Multi-Track Editor</button>
         {(isUnsaved || isSyncing) && (
-          <button className="btn btn-primary" disabled={isSyncing} onClick={() => saveSongToCloud(currentSongId)} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+          <button className="btn btn-primary" disabled={isSyncing} onClick={async () => {
+              const r = await saveSongToCloud(currentSongId)
+              if (r?.failed) alert(`${r.failed} part${r.failed > 1 ? 's' : ''} didn't upload${r.error ? `: ${r.error}` : ''}. Nothing was removed; press Save to try again.`)
+            }} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
             {isSyncing ? <><IconRefresh size={12} style={{ animation: 'spin 1s linear infinite' }} /> Saving…</> : <><IconCloudUp size={12} /> Save to team</>}
           </button>
         )}

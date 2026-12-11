@@ -239,8 +239,10 @@ export default function App() {
               <button className={`tab${mode === 'choir' ? ' on' : ''}`} onClick={() => setMode('choir')} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconMic size={12} /> Choir Mode</button>
             </div>
           )}
+          <div className="topnav">
           <button className="btn btn-primary" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }} onClick={() => handleSetPage('setlists')}><IconListMusic size={12} /> Setlists</button>
           <button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('explore')}><IconGlobe size={12} /> Explore</button>{isMD && <><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('library')}><IconMusic size={12} /> Library</button><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('team')}><IconUsers size={12} /> Team</button></>}<button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('announcements')}><IconMegaphone size={12} /> Notices</button>
+          </div>
           <span className={`role-pill ${teamMember.role}`}>
             {isMD ? 'Music Director' : isAMD ? 'Asst. MD' : 'Choir Member'}
           </span>
@@ -257,6 +259,22 @@ export default function App() {
       </div>
 
       {showMiniPlayer && <MiniPlayer />}
+
+      {/* Phones: the main places as a bar along the bottom (the top bar keeps logo and profile) */}
+      <nav className="mnav" aria-label="Main">
+        {[
+          ['setlists', 'Services', IconListMusic],
+          ['explore', 'Explore', IconGlobe],
+          ['announcements', 'Notices', IconMegaphone],
+          ...(isMD ? [['team', 'Team', IconUsers]] : []),
+          ['profile', 'Me', IconMic],
+        ].map(([key, label, Ic]) => (
+          <button key={key} type="button" className={page === key || (key === 'setlists' && page === 'detail') ? 'on' : ''}
+            aria-current={page === key ? 'page' : undefined} onClick={() => handleSetPage(key)}>
+            <Ic size={18} /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   )
 }

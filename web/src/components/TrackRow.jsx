@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import {
-  hotAddTrack, drawTrackWaveform,
+  addAudioFile, drawTrackWaveform,
   applyMuteSoloLiveDirect, setTrackVolLive, setPanLive, doSeek, getLiveAnalyser
 } from '../audio/engine'
 import { IconVolume, IconUpload, IconLock, IconRecord, IconPencil } from './Icons'
@@ -127,8 +127,10 @@ export default function TrackRow({ songId, trackKey, canUpload, canRecord, onOpe
 
   async function handleFile(e) {
     const file = e.target.files[0]
+    e.target.value = ''
     if (!file) return
-    await hotAddTrack(songId, trackKey, file)
+    const r = await addAudioFile(songId, trackKey, file)
+    if (r.error) alert(r.error)
   }
 
   function handleDrop(e) {
@@ -136,7 +138,7 @@ export default function TrackRow({ songId, trackKey, canUpload, canRecord, onOpe
     setDragOver(false)
     if (!canUpload) return
     const file = e.dataTransfer.files?.[0]
-    if (file && file.type.startsWith('audio/')) hotAddTrack(songId, trackKey, file)
+    if (file) addAudioFile(songId, trackKey, file).then(r => { if (r.error) alert(r.error) })
   }
 
   function handleMute() {

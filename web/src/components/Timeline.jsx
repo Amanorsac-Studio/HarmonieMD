@@ -65,8 +65,15 @@ export default function Timeline({ songId }) {
       if (which === 'start') setLoopStart(Math.min(frac, loopEnd - 0.02))
       else setLoopEnd(Math.max(frac, loopStart + 0.02))
     }
-    function onUp() { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp) }
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp)
+    // Pointer events: the same code drags with a mouse, a finger or a pen.
+    function onUp() {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
 
   const spdStr = speed === 1 ? '1×' : speed.toFixed(2) + '×'
@@ -101,13 +108,15 @@ export default function Timeline({ songId }) {
       <div className="tl-outer" ref={outerRef} onClick={seek} style={{ cursor: 'pointer', marginTop: 8 }}>
         <canvas ref={canvasRef} style={{ width: '100%', height: 56, display: 'block', borderRadius: 7 }} />
         {isLooping && <>
-          <div ref={startMarkerRef} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 2, cursor: 'ew-resize', zIndex: 10 }}
-            onMouseDown={e => startMarkerDrag(e, 'start')} onClick={e => e.stopPropagation()}>
+          <div ref={startMarkerRef} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 2, cursor: 'ew-resize', zIndex: 10, touchAction: 'none' }}
+            onPointerDown={e => startMarkerDrag(e, 'start')} onClick={e => e.stopPropagation()}>
+            <div aria-hidden="true" style={{ position: 'absolute', top: -6, bottom: -6, left: -14, width: 30 }} />
             <div style={{ position: 'absolute', top: 0, bottom: 0, width: 2, background: '#34d399' }} />
             <div style={{ position: 'absolute', top: 3, left: -5, width: 14, height: 14, borderRadius: 3, border: '1.5px solid #34d399', background: 'var(--bg)', color: '#34d399', fontSize: 8, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', userSelect: 'none' }}>S</div>
           </div>
-          <div ref={endMarkerRef} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 2, cursor: 'ew-resize', zIndex: 10 }}
-            onMouseDown={e => startMarkerDrag(e, 'end')} onClick={e => e.stopPropagation()}>
+          <div ref={endMarkerRef} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 2, cursor: 'ew-resize', zIndex: 10, touchAction: 'none' }}
+            onPointerDown={e => startMarkerDrag(e, 'end')} onClick={e => e.stopPropagation()}>
+            <div aria-hidden="true" style={{ position: 'absolute', top: -6, bottom: -6, left: -14, width: 30 }} />
             <div style={{ position: 'absolute', top: 0, bottom: 0, width: 2, background: '#f87171' }} />
             <div style={{ position: 'absolute', top: 3, left: -5, width: 14, height: 14, borderRadius: 3, border: '1.5px solid #f87171', background: 'var(--bg)', color: '#f87171', fontSize: 8, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', userSelect: 'none' }}>E</div>
           </div>

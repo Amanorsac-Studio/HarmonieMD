@@ -119,8 +119,8 @@ export const useStore = create((set, get) => ({
 
   _resetting: false,
 
-  loadTeamMembership: async (authUser) => {
-    set({ authUser, authLoading: true, authError: null })
+  loadTeamMembership: async (authUser, opts = {}) => {
+    set(opts.quiet ? { authUser } : { authUser, authLoading: true, authError: null })
     // NOTE: fetch ALL memberships rather than .maybeSingle() — that throws when
     // a user has more than one row (e.g. they once clicked "Request to Join"),
     // and the failure looked identical to "has no team", trapping people on the
@@ -235,8 +235,11 @@ export const useStore = create((set, get) => ({
   joinTeam: async (joinCode, yourName, yourPart) => {
     const authUser = get().authUser
     if (!authUser) return { error: 'Not signed in' }
-    const { data: team, error: teamErr } = await supabase.from('teams').select('*').eq('join_code', joinCode.trim().toUpperCase()).maybeSingle()
+    // Looked up through a function that returns only this team's id and name
+    // (teams themselves are visible only to their own members).
+    const { data: found, error: teamErr } = await supabase.rpc('hmd_find_team', { code: joinCode.trim().toUpperCase() })
     if (teamErr) return { error: teamErr.message }
+    const team = Array.isArray(found) ? found[0] : found
     if (!team) return { error: 'Invalid join code. Double-check with your Music Director.' }
     const initials = yourName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
     const { error: memErr } = await supabase.from('team_members').insert({ team_id: team.id, user_id: authUser.id, name: yourName, initials, part: yourPart || 'Choir', role: 'choir', status: 'pending' })
@@ -450,7 +453,8 @@ export const useStore = create((set, get) => ({
   // Choir notes (migration 010): the rehearsal sheet kept with the song. MD only.
   choirNotesSchemaMissing: false,
   updateChoirNotes: async (songId, notes) => {
-    const { error } = await supabase.from('song_library').update({ choir_notes: normaliseNotes(notes) }).eq('id', songId)
+    const { data: saved, error } = await supabase.from('song_library').update({ choir_notes: normaliseNotes(notes) }).eq('id', songId).select('id')
+    if (!error && !(saved || []).length) { console.error('updateChoirNotes: not allowed (no row changed)'); return false }
     if (error) {
       if (/choir_notes|schema cache/i.test(error.message || '')) set({ choirNotesSchemaMissing: true })
       else console.error('updateChoirNotes failed:', error)
@@ -867,8 +871,9 @@ export const useStore = create((set, get) => ({
   },
   removeSongCover: async (songId) => get()._saveCover(songId, null),
   _saveCover: async (songId, url) => {
-    const { error } = await supabase.from('song_library').update({ cover_image_url: url }).eq('id', songId)
+    const { data: saved, error } = await supabase.from('song_library').update({ cover_image_url: url }).eq('id', songId).select('id')
     if (error) return { error: `Couldn't save the cover: ${error.message}` }
+    if (!(saved || []).length) return { error: 'Only the music director can change the cover.' }
     set(st => ({ db: { ...st.db,
       library: st.db.library.map(x => x.id === songId ? { ...x, coverImageUrl: url } : x),
       setlists: st.db.setlists.map(sl => ({ ...sl, songs: sl.songs.map(x => x.id === songId ? { ...x, coverImageUrl: url } : x) })),
@@ -1062,13 +1067,13 @@ export const useStore = create((set, get) => ({
   // ══════════════════════════ PRACTICED ══════════════════════════
   practicedSongs: {},
   markPracticed: async (songId, setlistId) => {
+    // Singers can't write setlist_songs, so the count goes up through a function
+    // that checks they're on the team (migration 014).
+    const { error } = await supabase.rpc('hmd_mark_practiced', { p_setlist: setlistId, p_song: songId })
+    if (error) { console.error(error); return { error: "Couldn't save that. Check your connection and try again." } }
     set(s => ({ practicedSongs: { ...s.practicedSongs, [songId]: true } }))
-    const { data, error: fetchErr } = await supabase.from('setlist_songs').select('practiced_count').eq('song_library_id', songId).eq('setlist_id', setlistId).single()
-    if (fetchErr) { console.error(fetchErr); return }
-    const newCount = (data?.practiced_count || 0) + 1
-    const { error } = await supabase.from('setlist_songs').update({ practiced_count: newCount }).eq('song_library_id', songId).eq('setlist_id', setlistId)
-    if (error) { console.error(error); return }
     await get().loadDB()
+    return { ok: true }
   },
 
   // ══════════════════════════ HELPERS ══════════════════════════

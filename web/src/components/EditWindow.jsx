@@ -3,7 +3,7 @@ import { useStore } from '../store/useStore'
 import {
   playAllTracks, stopAllAudio, pauseAudio, resumeAudio, doSeek,
   toggleRecording, applyMuteSoloLiveDirect, deleteClip, setReverbLive,
-  saveSongToCloud, hotAddTrack, setActiveTake, exportMixdown,
+  saveSongToCloud, addAudioFile, setActiveTake, exportMixdown,
 } from '../audio/engine'
 import {
   splitClipAt, moveClip, trimClipEdge, duplicateClip,
@@ -84,7 +84,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
 
   async function handleSave() {
     const r = await saveSongToCloud(songId)
-    if (r?.failed) alert(`${r.failed} clip(s) failed to upload — check your connection and press Save again.`)
+    if (r?.failed) alert(`${r.failed} part${r.failed > 1 ? 's' : ''} didn't upload${r.error ? `: ${r.error}` : ''}. Nothing was removed; press Save to try again.`)
   }
 
   const [pxPerSec, setPxPerSec] = useState(24)
@@ -534,7 +534,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
     e.preventDefault()
     setDragOverLane(null)
     const file = e.dataTransfer.files?.[0]
-    if (file && file.type.startsWith('audio/')) hotAddTrack(songId, trackKey, file)
+    if (file) addAudioFile(songId, trackKey, file).then(r => { if (r.error) alert(r.error) })
   }
 
   function zoomIn() { setPxPerSec(p => Math.min(250, p * 1.4)) }
