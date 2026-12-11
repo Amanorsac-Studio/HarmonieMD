@@ -744,3 +744,9 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 .momo-hand ol{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;color:var(--muted)}
 .momo-hand a{color:var(--accent)}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+
+/* ── Share a set list ── */
+.share-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
+.share-row .btn{text-decoration:none}
+.share-wa{background:#1f8f4e!important;border-color:#1f8f4e!important;color:#fff!important;font-weight:600}
+.share-hint{font-size:12px;color:var(--muted)}

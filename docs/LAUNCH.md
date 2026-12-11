@@ -56,3 +56,7 @@ After the first build of `main` finishes and the site deploys:
 - Payments are the website's: Stripe for cards, Paystack for mobile money in cedis, MTN MoMo by hand on WhatsApp.
   Nothing charges real money until Nene says yes. See `supabase/BILLING-SETUP.md`.
 - Contact is the website's: WhatsApp +233 24 685 8947, hello@amanorsac.studio, and its Formspree form. "Book a call" opens WhatsApp.
+
+## Sharing set lists on WhatsApp
+- Run `supabase/apply-to-live-8.sql`. Each set list then has "Share on WhatsApp" and "Copy link".
+- The link shows a preview card in WhatsApp, and opens the set list (in the Android app or the browser) where members confirm and practise.

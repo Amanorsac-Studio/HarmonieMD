@@ -25,3 +25,10 @@ redirect URLs, so sign-up and password emails come back to the site.
 cd web && npm run build && npx wrangler@4 deploy
 ```
 (installers in `dist/download` are optional; without them the download buttons 404.)
+
+## Shared set list links (/s/<id>)
+The Worker has a small script (`web/worker/index.js`). For `/s/<set list id>` it serves the app and adds
+the WhatsApp/Facebook preview (title, date, team, song count, `og-setlist.jpg`), read through
+`hmd_setlist_preview` with the public key (run `supabase/apply-to-live-8.sql`). Every other path is the
+static app as before. The Android app offers to open `/s/` and `/join/` links itself; on iPhone they open
+in Safari, where the web app opens the set list after sign-in.

@@ -1,10 +1,13 @@
+import { SITE } from '../lib/shareLink'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 
 /** The MD's way to bring people in: a join link, a QR code, and one-tap sharing. */
 export default function InviteCard({ team }) {
   const code = team?.join_code || ''
-  const link = `${window.location.origin}/join/${encodeURIComponent(code)}`
+  // The app inside Android or the desktop has its own origin; links always point at the website.
+  const origin = /^https:\/\/(?!localhost)/.test(window.location.origin) ? window.location.origin : SITE
+  const link = `${origin}/join/${encodeURIComponent(code)}`
   const [qr, setQr] = useState('')
   const [copied, setCopied] = useState(false)
   const message = `Join ${team?.name || 'our worship team'} on HarmonieMD to practise your part: ${link} (or use the code ${code})`
