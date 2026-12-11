@@ -13,6 +13,7 @@
 // 4. All proven v4 fixes retained: play-twice race mutex, setPlaying-before-
 //    await ordering, reverb rebuilt on seek, direct mute/solo values.
 
+import { SITE } from '../lib/shareLink'
 import { useStore } from '../store/useStore'
 import { supabase } from '../lib/supabase'
 import { createClip, nextTakeNumber } from './models/Clip'
@@ -143,6 +144,19 @@ export function restoreSongTransport(songId) {
 async function fetchClipBlob(filePath) {
   const cached = await getCachedFile(filePath)
   if (cached) return cached
+  if (isR2Path(filePath)) {
+    // HarmonieMD's own R2 bucket, through the website (migration 017).
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(R2_API + filePath.slice(3))
+        if (res.ok) { const b = await res.blob(); putCachedFile(filePath, b); return b }
+        if (res.status === 404) break
+      } catch { /* dropped connection: try again */ }
+      await new Promise(r => setTimeout(r, 1000 * (attempt + 1)))
+    }
+    console.warn('Download failed for', filePath)
+    return null
+  }
   const { data: blob, error } = await supabase.storage.from('audio-tracks').download(filePath)
   if (blob) { putCachedFile(filePath, blob); return blob }
   // Signed-out guests can't use the authenticated download endpoint even on
@@ -640,12 +654,71 @@ export async function prepareAudioForUpload(file, trackKey, decoded) {
   throw new Error(`"${file.name}" is too long to store (${Math.round(buf.duration / 60)} minutes). Split it into parts under 20 minutes.`)
 }
 
+// ── Where audio is stored ───────────────────────────────────────────
+// New songs and parts go to HarmonieMD's own R2 bucket through the website
+// (paths start with "r2/"). Files saved before that stay in Supabase storage
+// and keep playing. If the website can't be reached for storage at all (not
+// deployed yet, or a network that blocks it), the upload falls back to
+// Supabase storage so a recording is never lost.
+const R2_API = `${SITE}/api/audio/`
+export const isR2Path = (p) => typeof p === 'string' && p.startsWith('r2/')
+
+async function accessToken() {
+  const { data } = await supabase.auth.getSession()
+  return data?.session?.access_token || ''
+}
+
+// Returns the stored path, or null when R2 isn't available (use Supabase).
+// Throws a readable Error for a real refusal (permission, storage full, size).
+async function putToR2(teamId, songId, trackKey, ready, fileName) {
+  if (!teamId) return null
+  const key = `${teamId}/${songId}/${trackKey}-${Date.now()}.${ready.ext}`
+  let lastStatus = 0
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res
+    try {
+      res = await fetch(R2_API + key, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': ready.contentType },
+        body: ready.blob,
+      })
+    } catch {
+      lastStatus = 0
+      await new Promise(r => setTimeout(r, 1500 * (attempt + 1)))
+      continue
+    }
+    if (res.ok) return `r2/${key}`
+    lastStatus = res.status
+    const body = await res.json().catch(() => ({}))
+    if (res.status === 413 && body.error === 'STORAGE_FULL') throw new Error("Your team's storage is full. Remove old songs or add storage on the Team page.")
+    if (res.status === 413) throw new Error(`"${fileName}" is too large to store.`)
+    if (res.status === 401) throw new Error('Your sign-in has expired. Sign out and back in, then try again.')
+    if (res.status === 403) throw new Error("You don't have permission to upload to this song.")
+    if (res.status === 404 || res.status === 405 || body.error === 'STORAGE_NOT_READY') return null
+    await new Promise(r => setTimeout(r, 1500 * (attempt + 1)))
+  }
+  console.warn('R2 upload unavailable (status ' + lastStatus + '), using Supabase storage')
+  return null
+}
+
+async function removeStoredFile(filePath) {
+  if (!filePath) return
+  if (isR2Path(filePath)) {
+    try {
+      await fetch(R2_API + filePath.slice(3), { method: 'DELETE', headers: { Authorization: `Bearer ${await accessToken()}` } })
+    } catch { /* left behind; harmless */ }
+    return
+  }
+  await supabase.storage.from('audio-tracks').remove([filePath]).catch(() => {})
+}
+
 export async function uploadClipToStorage(songId, trackKey, file, startTime, duration, peaks, meta = {}) {
   if (!songId) return null
   const ready = await prepareAudioForUpload(file, trackKey, meta.decoded)
-  const filePath = `${songId}/${trackKey}-${Date.now()}.${ready.ext}`
+  const r2Path = await putToR2(useStore.getState().team?.id, songId, trackKey, ready, file.name)
+  const filePath = r2Path || `${songId}/${trackKey}-${Date.now()}.${ready.ext}`
   let uploadErr = null
-  for (let attempt = 0; attempt < 3; attempt++) {   // a dropped connection gets two more tries
+  for (let attempt = 0; !r2Path && attempt < 3; attempt++) {   // a dropped connection gets two more tries
     ;({ error: uploadErr } = await supabase.storage.from('audio-tracks').upload(filePath, ready.blob, { upsert: true, contentType: ready.contentType }))
     if (!uploadErr || /row-level security|not allowed|unauthori|exceeded|too large|payload/i.test(uploadErr.message || '')) break
     await new Promise(r => setTimeout(r, 1500 * (attempt + 1)))
@@ -700,14 +773,14 @@ export async function uploadClipToStorage(songId, trackKey, file, startTime, dur
     console.error('DB save error:', dbErr)
     // The file already landed in storage even though the DB row failed —
     // clean it up so it doesn't linger as an orphaned, unreferenced object.
-    await supabase.storage.from('audio-tracks').remove([filePath]).catch(() => {})
+    await removeStoredFile(filePath)
     throw new Error(`Database save failed: ${dbErr.message || dbErr.code || 'unknown error'}`)
   }
   return row
 }
 
 export async function deleteClipFromStorage(clipId, filePath) {
-  if (filePath) await supabase.storage.from('audio-tracks').remove([filePath]).catch(() => {})
+  await removeStoredFile(filePath)
   if (clipId && !String(clipId).startsWith('local-')) await supabase.from('audio_clips').delete().eq('id', clipId)
 }
 

@@ -68,6 +68,8 @@ HarmonieMD payments because they carry no app or store item.
 ### 4. Going live (only on Nene's yes)
 Swap in the live keys, set `HMD_BILLING_LIVE=yes`, add `VITE_BILLING_OPEN=1` to the deploy workflow, redeploy.
 
-## Storage on Supabase
-The free Supabase plan holds about 1 GB in total. Before teams use their 10 or 25 GB, the project needs Supabase Pro
-($25 a month, 100 GB included).
+## Where files are stored
+Songs and parts go to HarmonieMD's own Cloudflare R2 bucket, `harmoniemd-audio`, which no other app uses.
+R2 includes 10 GB free, then about $0.015 per GB a month, with no charge for downloads. So Supabase can stay
+on its free plan: it only holds the database, covers and avatars, plus files uploaded before R2. The Worker
+adds up each team's R2 use and refuses an upload that would go past the plan's storage.

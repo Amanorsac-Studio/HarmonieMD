@@ -32,3 +32,12 @@ the WhatsApp/Facebook preview (title, date, team, song count, `og-setlist.jpg`),
 `hmd_setlist_preview` with the public key (run `supabase/apply-to-live-8.sql`). Every other path is the
 static app as before. The Android app offers to open `/s/` and `/join/` links itself; on iPhone they open
 in Safari, where the web app opens the set list after sign-in.
+
+## Songs and parts in R2 (/api/audio/...)
+- Bucket `harmoniemd-audio` (created 2026-12-11), bound to the Worker as `AUDIO`. Used by HarmonieMD only.
+- `PUT/DELETE /api/audio/<team>/<song>/<lane>-<time>.<ext>` need the person's Supabase sign-in; the Worker
+  asks `hmd_r2_access` (run `supabase/apply-to-live-9.sql`) whether their role allows it and how much room
+  the team has. `GET` is open, like the old Supabase bucket, with range requests for smooth playback.
+- `GET /api/usage/<team>` gives the team's R2 bytes to the Team page.
+- The deploy token needs **Workers R2 Storage: Edit** as well as Workers Scripts: Edit and Zone/Workers Routes: Edit.
+- Until the Worker is live, the apps fall back to Supabase storage, so uploads never fail because of the move.

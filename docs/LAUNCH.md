@@ -60,3 +60,8 @@ After the first build of `main` finishes and the site deploys:
 ## Sharing set lists on WhatsApp
 - Run `supabase/apply-to-live-8.sql`. Each set list then has "Share on WhatsApp" and "Copy link".
 - The link shows a preview card in WhatsApp, and opens the set list (in the Android app or the browser) where members confirm and practise.
+
+## Songs in HarmonieMD's own R2 bucket
+- Run `supabase/apply-to-live-9.sql`. New uploads from the web, Android and desktop apps then go to the
+  `harmoniemd-audio` R2 bucket; older songs keep playing from Supabase.
+- The Cloudflare token in GitHub needs R2 edit permission too (see docs/cloudflare.md).

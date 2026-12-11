@@ -1,3 +1,4 @@
+import { SITE } from '../lib/shareLink'
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { normaliseNotes } from '../lib/choirNotes'
@@ -684,7 +685,15 @@ export const useStore = create((set, get) => ({
     try {
       const { data, error } = await supabase.rpc('hmd_team_plan', { team: teamId })
       if (error) return null
-      const info = data ? { ...data, team_id: teamId } : null
+      let info = data ? { ...data, team_id: teamId } : null
+      // Songs saved in HarmonieMD's R2 bucket are counted by the website.
+      if (info) {
+        try {
+          const { data: sess } = await supabase.auth.getSession()
+          const r = await fetch(`${SITE}/api/usage/${teamId}`, { headers: { Authorization: `Bearer ${sess?.session?.access_token || ''}` } })
+          if (r.ok) { const u = await r.json(); info = { ...info, storage_used: Number(info.storage_used || 0) + Number(u.r2_bytes || 0) } }
+        } catch { /* website not reachable: show what Supabase knows */ }
+      }
       set({ planInfo: info })
       return info
     } catch { return null }

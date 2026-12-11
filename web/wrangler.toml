@@ -15,4 +15,9 @@ directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 # Shared set list links go through the Worker first so it can add the preview.
-run_worker_first = ["/s/*"]
+run_worker_first = ["/s/*", "/api/*"]
+
+# Songs and parts: HarmonieMD's own R2 bucket, used by no other app.
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "harmoniemd-audio"

@@ -1,4 +1,5 @@
-// harmoniemd Worker: serves the web app (static assets) and, for shared
+// harmoniemd Worker: serves the web app (static assets), stores songs and
+// parts in HarmonieMD's own R2 bucket (/api/audio/...), and, for shared
 // set list links (/s/<id>), adds a WhatsApp/Facebook/iMessage preview:
 // the set list title, date and team name, read with the public key
 // through hmd_setlist_preview (migration 016). Everything else is the
@@ -18,6 +19,109 @@ function niceDate(p) {
   return p.date_text || ''
 }
 
+// ── Audio files in R2 ────────────────────────────────────────────────
+// Key: <team id>/<song id>/<lane>-<time>.<ext>. Reading is open, like the
+// Supabase bucket it replaces (the names cannot be guessed and Explore
+// plays public songs to guests). Writing and deleting need the person's
+// Supabase sign-in; hmd_r2_access (migration 017) says whether their role
+// allows this lane and how much room the team has.
+const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const AUDIO = new RegExp(`^/api/audio/(${ID})/(${ID})/([a-z_]+)-(\\d{10,16})\\.(wav|mp3|m4a|aac|ogg|flac|webm)$`, 'i')
+const USAGE = new RegExp(`^/api/usage/(${ID})$`, 'i')
+const MAX_BYTES = 50 * 1024 * 1024
+const TYPES = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', flac: 'audio/flac', webm: 'audio/webm' }
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'authorization, content-type, range',
+  'Access-Control-Expose-Headers': 'content-length, content-range, accept-ranges, etag',
+  'Access-Control-Max-Age': '86400',
+}
+const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
+
+async function access(env, request, team, song, track, write) {
+  const auth = request.headers.get('Authorization') || ''
+  if (!/^Bearer\s+\S+/.test(auth)) return { ok: false, status: 401, reason: 'SIGN_IN' }
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/hmd_r2_access`, {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_KEY, Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_team: team, p_song: song, p_track: track, p_write: write }),
+  })
+  if (r.status === 401 || r.status === 403) return { ok: false, status: 401, reason: 'SIGN_IN' }
+  if (!r.ok) return { ok: false, status: 503, reason: 'CHECK_FAILED' }
+  const a = await r.json().catch(() => null)
+  if (!a?.ok) return { ok: false, status: 403, reason: a?.reason || 'NOT_ALLOWED' }
+  return a
+}
+
+async function teamBytes(env, team) {
+  let total = 0, cursor
+  do {
+    const page = await env.AUDIO.list({ prefix: `${team}/`, cursor, limit: 1000 })
+    for (const o of page.objects) total += o.size
+    cursor = page.truncated ? page.cursor : undefined
+  } while (cursor)
+  return total
+}
+
+async function audioApi(request, env, url) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (!env.AUDIO) return reply(503, { error: 'STORAGE_NOT_READY' })
+
+  const u = USAGE.exec(url.pathname)
+  if (u && request.method === 'GET') {
+    const a = await access(env, request, u[1].toLowerCase(), null, null, false)
+    if (!a.ok) return reply(a.status, { error: a.reason })
+    return reply(200, { r2_bytes: await teamBytes(env, u[1].toLowerCase()) })
+  }
+
+  const m = AUDIO.exec(url.pathname)
+  if (!m) return reply(404, { error: 'NOT_FOUND' })
+  const [, teamRaw, songRaw, track, , extRaw] = m
+  const team = teamRaw.toLowerCase(), song = songRaw.toLowerCase(), ext = extRaw.toLowerCase()
+  const key = url.pathname.slice('/api/audio/'.length).toLowerCase()
+
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const obj = await env.AUDIO.get(key, { range: request.headers, onlyIf: request.headers })
+    if (!obj) return reply(404, { error: 'NOT_FOUND' })
+    const h = new Headers(CORS)
+    obj.writeHttpMetadata(h)
+    h.set('etag', obj.httpEtag)
+    h.set('accept-ranges', 'bytes')
+    h.set('cache-control', 'public, max-age=31536000, immutable')   // a new recording gets a new name
+    if (!('body' in obj) || !obj.body) return new Response(null, { status: 304, headers: h })
+    if (obj.range && request.headers.get('range')) {
+      const off = obj.range.offset ?? 0
+      const len = obj.range.length ?? obj.size - off
+      h.set('content-range', `bytes ${off}-${off + len - 1}/${obj.size}`)
+      h.set('content-length', String(len))
+      return new Response(request.method === 'HEAD' ? null : obj.body, { status: 206, headers: h })
+    }
+    h.set('content-length', String(obj.size))
+    return new Response(request.method === 'HEAD' ? null : obj.body, { headers: h })
+  }
+
+  if (request.method === 'PUT') {
+    const size = Number(request.headers.get('content-length') || 0)
+    if (!size) return reply(411, { error: 'LENGTH_REQUIRED' })
+    if (size > MAX_BYTES) return reply(413, { error: 'TOO_LARGE' })
+    const a = await access(env, request, team, song, track, true)
+    if (!a.ok) return reply(a.status, { error: a.reason })
+    const used = (await teamBytes(env, team)) + Number(a.legacy_used || 0)
+    if (used + size > Number(a.storage_cap || 0)) return reply(413, { error: 'STORAGE_FULL', used, cap: a.storage_cap })
+    await env.AUDIO.put(key, request.body, { httpMetadata: { contentType: TYPES[ext] || 'application/octet-stream' } })
+    return reply(200, { ok: true, path: `r2/${key}`, size })
+  }
+
+  if (request.method === 'DELETE') {
+    const a = await access(env, request, team, song, null, true)
+    if (!a.ok) return reply(a.status, { error: a.reason })
+    await env.AUDIO.delete(key)
+    return reply(200, { ok: true })
+  }
+  return reply(405, { error: 'METHOD' })
+}
+
 async function preview(env, id) {
   try {
     const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/hmd_setlist_preview`, {
@@ -35,6 +139,10 @@ async function preview(env, id) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname.startsWith('/api/')) {
+      try { return await audioApi(request, env, url) }
+      catch (e) { console.error(e); return reply(500, { error: 'SERVER' }) }
+    }
     const m = UUID.exec(url.pathname)
     if (!m || request.method !== 'GET') return env.ASSETS.fetch(request)
 

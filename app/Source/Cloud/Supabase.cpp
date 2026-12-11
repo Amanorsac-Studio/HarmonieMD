@@ -249,8 +249,15 @@ static juce::String objectPath (const juce::String& path)
     return parts.joinIntoString ("/");
 }
 
+// Songs and parts saved since migration 017 live in HarmonieMD's own R2
+// bucket, reached through the website. Their paths start with "r2/".
+static const juce::String kAudioSite = "https://harmoniemd.amanorsac.studio/api/audio/";
+static bool isR2 (const juce::String& path) { return path.startsWith ("r2/"); }
+
 Response Client::download (const juce::String& bucket, const juce::String& path, juce::MemoryBlock& out)
 {
+    if (isR2 (path))
+        return request ("GET", kAudioSite + objectPath (path.substring (3)), nullptr, {}, &out);
     ensureFresh();
     return request ("GET", base + "/storage/v1/object/authenticated/" + bucket + "/" + objectPath (path), nullptr, authHeaders(), &out);
 }
@@ -261,6 +268,8 @@ Response Client::upload (const juce::String& bucket, const juce::String& path, c
     ensureFresh();
     auto h = authHeaders();
     h.set ("Content-Type", contentType);
+    if (isR2 (path))
+        return request ("PUT", kAudioSite + objectPath (path.substring (3)), &data, h);
     h.set ("x-upsert", "true");
     return request ("POST", base + "/storage/v1/object/" + bucket + "/" + objectPath (path), &data, h);
 }
@@ -273,6 +282,8 @@ juce::String Client::publicUrl (const juce::String& bucket, const juce::String& 
 Response Client::removeObject (const juce::String& bucket, const juce::String& path)
 {
     ensureFresh();
+    if (isR2 (path))
+        return request ("DELETE", kAudioSite + objectPath (path.substring (3)), nullptr, authHeaders());
     return request ("DELETE", base + "/storage/v1/object/" + bucket + "/" + objectPath (path), nullptr, authHeaders());
 }
 } // namespace hmd::cloud
