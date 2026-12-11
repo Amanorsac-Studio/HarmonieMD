@@ -447,11 +447,45 @@ void CloudStore::markPracticed (const String& setlistId, const String& songId, D
 // ---------------------------------------------------------------------------
 // Writes (MD tools, scheduling, notices)
 // ---------------------------------------------------------------------------
+// Stores one song or part: HarmonieMD's own R2 bucket first (through the
+// website, migration 017), Supabase storage only if the website can't take
+// files at all, so a recording is never lost. Sets c.filePath to where it went.
+// A refusal (permission, storage full, too large) is returned, not retried.
+static Response storeAudio (Client& client, const juce::String& teamId, Clip& c, const PreparedAudio& ready)
+{
+    const auto name = c.trackKey + "-" + juce::String (juce::Time::currentTimeMillis()) + ready.ext;
+    Response up;
+    if (teamId.isNotEmpty())
+    {
+        c.filePath = "r2/" + teamId + "/" + c.songId + "/" + name;
+        for (int attempt = 0; attempt < 3; ++attempt)
+        {
+            up = client.upload ("audio-tracks", c.filePath, ready.data, ready.contentType);
+            if (up.ok() || (up.status >= 400 && up.status < 500)) break;
+            juce::Thread::sleep (1500 * (attempt + 1));
+        }
+        const bool unavailable = up.status == 0 || up.status == 404 || up.status == 405 || up.status >= 500;
+        if (up.ok() || ! unavailable) return up;
+    }
+    c.filePath = c.songId + "/" + name;
+    for (int attempt = 0; attempt < 3; ++attempt)   // a dropped connection gets two more tries
+    {
+        up = client.upload ("audio-tracks", c.filePath, ready.data, ready.contentType);
+        if (up.ok() || (up.status >= 400 && up.status < 500)) break;
+        juce::Thread::sleep (1500 * (attempt + 1));
+    }
+    return up;
+}
+
 String CloudStore::friendly (const Response& r)
 {
     const auto m = r.message();
+    if (m.contains ("STORAGE_FULL")) return "Your team's storage is full. Remove old songs, or add storage on the Team page of the web app.";
+    if (m.contains ("TOO_LARGE") || r.status == 413) return "That file is too large to store.";
+    if (r.status == 401) return "Your sign-in has expired. Sign out and back in, then try again.";
     if (m.contains ("MEMBER_LIMIT_REACHED")) return "Your plan's member limit is reached. Upgrade the plan in the web app to approve more people.";
-    if (m.containsIgnoreCase ("row-level security") || r.status == 403) return "You don't have permission to do that.";
+    if (m.containsIgnoreCase ("row-level security") || r.status == 403)
+        return "This was refused. Either your team's storage is full (see the Team page on the web app) or you don't have permission for it.";
     if (m.contains ("harmony")) return "Sharing harmony notes needs a database update: run supabase/apply-to-live-4.sql in the Supabase SQL editor.";
     if (m.contains ("choir_notes")) return "Choir notes need a database update: run supabase/apply-to-live-3.sql in the Supabase SQL editor.";
     return m;
@@ -697,14 +731,7 @@ void CloudStore::uploadTrack (const String& songId, const String& trackKey, cons
         // What is on this lane now; removed once the new one is safely saved.
         auto old = client.select ("audio_clips?select=id,file_path&song_id=" + eq (songId) + "&track_key=" + eq (trackKey));
 
-        c.filePath = songId + "/" + trackKey + "-" + String (juce::Time::currentTimeMillis()) + ready.ext;
-        Response up;
-        for (int attempt = 0; attempt < 3; ++attempt)   // a dropped connection gets two more tries
-        {
-            up = client.upload ("audio-tracks", c.filePath, ready.data, ready.contentType);
-            if (up.ok() || (up.status >= 400 && up.status < 500)) break;
-            juce::Thread::sleep (1500 * (attempt + 1));
-        }
+        auto up = storeAudio (client, teamId, c, ready);
         ready.data.reset();
         if (! up.ok()) { res.error = "Upload failed: " + friendly (up); return res; }
         report (0.8f);
@@ -1169,14 +1196,7 @@ void CloudStore::saveTakes (const String& songId, Done done)
             auto c = j.clip;
             auto ready = prepareForUpload (j.file, c.trackKey);   // long takes are re-saved as FLAC to fit
             if (ready.error.isNotEmpty()) { res.error = ready.error; continue; }
-            c.filePath = c.songId + "/" + c.trackKey + "-" + String (juce::Time::currentTimeMillis()) + ready.ext;
-            Response up;
-            for (int attempt = 0; attempt < 3; ++attempt)
-            {
-                up = client.upload ("audio-tracks", c.filePath, ready.data, ready.contentType);
-                if (up.ok() || (up.status >= 400 && up.status < 500)) break;
-                juce::Thread::sleep (1500 * (attempt + 1));
-            }
+            auto up = storeAudio (client, teamId, c, ready);
             if (! up.ok()) { res.error = "Upload failed: " + friendly (up); continue; }
             if (ready.converted)   // cache what was stored, under its own name
             {

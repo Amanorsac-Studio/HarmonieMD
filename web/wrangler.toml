@@ -1,7 +1,23 @@
-# Cloudflare Pages: the HarmonieMD web app.
-# Deploy by hand:   npm run build && npx wrangler pages deploy
-# Or connect the GitHub repo in the Cloudflare dashboard with:
-#   Root directory: web     Build command: npm run build     Build output directory: dist
 name = "harmoniemd"
-pages_build_output_dir = "dist"
+main = "worker/index.js"
 compatibility_date = "2026-01-01"
+routes = [
+  { pattern = "harmoniemd.amanorsac.studio", custom_domain = true }
+]
+
+# Public values only (the same ones the web app ships with).
+[vars]
+SUPABASE_URL = "https://krqpqiazohafojnjybuz.supabase.co"
+SUPABASE_KEY = "sb_publishable_sBW-yJ-uAGrrGJSlQ9S0yg_lw3u9Hw_"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Shared set list links go through the Worker first so it can add the preview.
+run_worker_first = ["/s/*", "/api/*"]
+
+# Songs and parts: HarmonieMD's own R2 bucket, used by no other app.
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "harmoniemd-audio"

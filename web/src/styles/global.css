@@ -711,3 +711,42 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 .next-svc-change{margin-left:auto;font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;min-height:32px}
 .next-svc-err{font-size:13px;color:var(--bad-fg)}
 .next-svc-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--muted)}
+
+/* ── Talk to us (WhatsApp, email, book a call, form) ── */
+.talk{display:flex;flex-direction:column;gap:14px;min-width:0}
+.talk-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.talk-way{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel2);color:var(--text);text-decoration:none;min-width:0}
+.talk-way b{font-size:14px}
+.talk-way span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.talk-way:hover{border-color:var(--accent)}
+.talk-compact .talk-way{padding:9px 11px}
+.talk-form{display:flex;flex-direction:column;gap:8px}
+.talk-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.talk-form input,.talk-form textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:var(--text)}
+.talk-form textarea{resize:vertical}
+.talk-form .btn{align-self:flex-start}
+.talk-done{color:var(--accent);font-weight:600;margin:0}
+.talk-err{color:var(--red,#c0392b);font-size:13px;margin:0}
+@media (max-width:560px){.talk-row{grid-template-columns:1fr}}
+.lp-talk{display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:start}
+.lp-talk h2{text-align:left}
+.lp-talk .lp-sub{text-align:left;margin:0!important}
+@media (max-width:820px){.lp-talk{grid-template-columns:1fr;gap:20px}}
+.lp-pay-note{margin:22px 0 0!important;font-size:14px}
+.lp-pay-note a{color:var(--accent)}
+
+/* ── Payments ── */
+.pay-note{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 14px;padding:10px 14px;border-radius:10px;font-size:13px;border:1px solid var(--border);background:var(--panel2)}
+.pay-note-ok{border-color:var(--accent);color:var(--accent)}
+.pay-note-err{border-color:var(--red,#c0392b);color:var(--red,#c0392b)}
+.momo-hand{margin-top:14px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12px}
+.momo-hand summary{cursor:pointer;font-weight:700}
+.momo-hand ol{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.momo-hand a{color:var(--accent)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+
+/* ── Share a set list ── */
+.share-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
+.share-row .btn{text-decoration:none}
+.share-wa{background:#1f8f4e!important;border-color:#1f8f4e!important;color:#fff!important;font-weight:600}
+.share-hint{font-size:12px;color:var(--muted)}

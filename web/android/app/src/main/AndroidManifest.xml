@@ -22,6 +22,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Shared set lists and invites open in the app (the phone offers HarmonieMD or the browser). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="harmoniemd.amanorsac.studio" android:pathPrefix="/s/" />
+                <data android:scheme="https" android:host="harmoniemd.amanorsac.studio" android:pathPrefix="/join/" />
+            </intent-filter>
+
         </activity>
 
         <provider

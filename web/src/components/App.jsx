@@ -19,13 +19,19 @@ import ExplorePlayer from './ExplorePlayer'
 import ProfilePage from './ProfilePage'
 import Landing from './Landing'
 import { pendingJoinCode, clearPendingJoinCode } from '../lib/joinLink'
+import { pendingSetlist, clearPendingSetlist, previewSetlist, whenText } from '../lib/shareLink'
 import '../styles/global.css'
 
 // Signed-out visitors can browse Explore and listen to public songs with no
 // account. An account is only required to join/create a team or to rate.
 function GuestShell() {
   const { page, explorerSongs, explorerSongId, openExplorerSong } = useStore()
-  const [wantsAuth, setWantsAuth] = useState(() => !!pendingJoinCode())   // invite links go straight to sign-up
+  const [wantsAuth, setWantsAuth] = useState(() => !!pendingJoinCode() || !!pendingSetlist())   // invite and set list links go straight to sign-in
+  const [shared, setShared] = useState(null)   // title and date of a shared set list
+  useEffect(() => {
+    const id = pendingSetlist()
+    if (id) previewSetlist(id).then(p => p && setShared({ ...p, serviceDate: p.service_date, serviceTimes: p.service_times, date: p.date_text }))
+  }, [])
   // Visitors land on the homepage; "Explore songs" opens the guest listening pages.
   const [browsing, setBrowsing] = useState(() => window.location.hash === '#explore')
 
@@ -49,6 +55,13 @@ function GuestShell() {
           {pendingJoinCode() && (
             <div className="join-banner" role="status">
               You're joining a team with the code <strong>{pendingJoinCode()}</strong>. Create an account, or sign in, to continue.
+            </div>
+          )}
+          {!pendingJoinCode() && pendingSetlist() && (
+            <div className="join-banner" role="status">
+              {shared
+                ? <>Sign in to open <strong>{shared.title}</strong>{whenText(shared) ? ` (${whenText(shared)})` : ''}{shared.team ? ` from ${shared.team}` : ''}. New here? Create an account and join with your team's code.</>
+                : <>Sign in to open the set list you were sent. New here? Create an account and join with your team's code.</>}
             </div>
           )}
           <AuthScreen initialMode={pendingJoinCode() ? 'signup' : 'signin'} />
@@ -90,6 +103,64 @@ export default function App() {
   useEffect(() => { initAuth() }, [])
   // Already on a team: an old invite code has done its job.
   useEffect(() => { if (teamMember) clearPendingJoinCode() }, [teamMember])
+
+  const [payNote, setPayNote] = useState(null)   // payment and shared-link notes above the page
+  // A shared set list link: open it once the team's set lists have loaded.
+  const dbLoading = useStore(st => st.dbLoading)
+  const [linkTick, setLinkTick] = useState(0)
+  useEffect(() => {
+    const bump = () => setLinkTick(t => t + 1)
+    window.addEventListener('hmd-open-setlist', bump)
+    return () => window.removeEventListener('hmd-open-setlist', bump)
+  }, [])
+  useEffect(() => {
+    const id = pendingSetlist()
+    if (!id || teamMember?.status !== 'approved' || dbLoading) return
+    clearPendingSetlist()
+    const found = db.setlists.some(s => s.id === id)
+    // After this render: navigating from inside the effect body would re-render mid-effect.
+    Promise.resolve().then(() => {
+      if (found) setPage('detail', id)
+      else setPayNote({ kind: 'err', text: "That set list isn't available to you yet. It may still be a draft, or it belongs to another team." })
+    })
+  }, [teamMember?.status, dbLoading, db.setlists, linkTick, setPage])
+
+  // Back from mobile-money checkout (Paystack adds ?reference=...): check the
+  // payment and switch the plan on. Tries a few times, since Paystack can take
+  // a moment to mark a mobile-money payment as paid.
+  useEffect(() => {
+    if (teamMember?.status !== 'approved') return
+    const q = new URLSearchParams(window.location.search)
+    let ref = q.get('paid') === 'paystack' ? (q.get('reference') || q.get('trxref')) : null
+    if (ref) window.history.replaceState(null, '', window.location.pathname)
+    let stored = null
+    try { stored = localStorage.getItem('hmd_pending_paystack') } catch { /* private mode */ }
+    let stop = false
+    // Paid in another window (the Android or desktop app opens the browser):
+    // check quietly each time the app comes back into view.
+    if (!ref && stored) {
+      const check = async () => {
+        if (document.visibilityState !== 'visible') return
+        const r = await useStore.getState().confirmPaystack(stored)
+        if (r.ok && !stop) setPayNote({ kind: 'ok', text: 'Payment received. Your plan is on. Thank you!' })
+      }
+      check()
+      document.addEventListener('visibilitychange', check)
+      return () => { stop = true; document.removeEventListener('visibilitychange', check) }
+    }
+    if (!ref) return
+    ;(async () => {
+      setPayNote({ kind: 'info', text: 'Checking your payment…' })
+      for (let i = 0; i < 6 && !stop; i++) {
+        const r = await useStore.getState().confirmPaystack(ref)
+        if (r.ok) { setPayNote({ kind: 'ok', text: 'Payment received. Your plan is on. Thank you!' }); useStore.getState().setPage('team'); return }
+        if (r.error && !r.pending && i >= 2) { setPayNote({ kind: 'err', text: `${r.error} Your reference is ${ref}. Send it to us on WhatsApp and we will sort it out.` }); return }
+        await new Promise(res => setTimeout(res, 5000))
+      }
+      if (!stop) setPayNote({ kind: 'err', text: `Your payment is still processing. Reference ${ref}. It will show on the Team page once it clears; if not, send the reference to us on WhatsApp.` })
+    })()
+    return () => { stop = true }
+  }, [teamMember?.status])
 
   // Warn before closing with unsaved local recordings (they're safe in the
   // on-device store either way, but the team can't hear them until saved).
@@ -266,6 +337,12 @@ export default function App() {
       </div>
 
       <div className="content" style={{ paddingBottom: showMiniPlayer ? 80 : 20 }}>
+        {payNote && (
+          <div className={`pay-note pay-note-${payNote.kind}`} role="status">
+            <span>{payNote.text}</span>
+            {payNote.kind !== 'info' && <button className="ibtn" aria-label="Dismiss" onClick={() => setPayNote(null)}>×</button>}
+          </div>
+        )}
         {content}
       </div>
 

@@ -4,8 +4,9 @@
 // Secrets: STRIPE_SECRET_KEY, PRICE_PRO, PRICE_TEAM  (set via `supabase secrets set`)
 import Stripe from 'npm:stripe@17'
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { liveAllowed } from '../_shared/plans.ts'
 
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!)
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? 'sk_test_missing')
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,6 +17,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
   try {
+    // A live Stripe key is refused until HMD_BILLING_LIVE=yes (Nene's go-ahead).
+    const closed = liveAllowed(Deno.env.get('STRIPE_SECRET_KEY'))
+    if (closed) return json({ error: closed, contact: true }, 503)
     const { tier } = await req.json()
     const priceId = tier === 'team' ? Deno.env.get('PRICE_TEAM') : tier === 'pro' ? Deno.env.get('PRICE_PRO') : null
     if (!priceId) return json({ error: 'Unknown tier' }, 400)

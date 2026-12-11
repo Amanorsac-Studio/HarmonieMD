@@ -5,12 +5,13 @@ import ServiceOrder from './ServiceOrder'
 import SongCover from './SongCover'
 import { useDragReorder, moved } from '../lib/useDragReorder'
 import ConfirmModal, { isDontAskSet } from './ConfirmModal'
+import { setlistUrl, shareMessage, whatsappShare } from '../lib/shareLink'
 
 const REMOVE_SONG_DONT_ASK_KEY = 'hmd_hide_setlist_remove_confirm'
 
 export default function SetlistDetail() {
   const {
-    teamMember, db, dbError, setPage, currentSetlistId,
+    teamMember, team, db, dbError, setPage, currentSetlistId,
     updateSetlist, addSong, deleteSong, updateSong, addExistingSongToSetlist, updateNotes,
     loadAssignments, assignmentsBySong,
     loadAttendance, attendance, inviteMember, removeFromSetlist, respondAttendance, setPosition, copyService,
@@ -28,6 +29,7 @@ export default function SetlistDetail() {
   const [libSearch, setLibSearch] = useState('')
   const [pageErr, setPageErr] = useState('')
   const [removeConfirm, setRemoveConfirm] = useState(null) // song pending removal
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!sl) return
@@ -115,6 +117,18 @@ export default function SetlistDetail() {
         <div className="page-hdr-r">
           {isMD && <button className="btn" onClick={togglePublish}>{sl.status === 'published' ? '🚫 Unpublish' : '✅ Publish'}</button>}
         </div>
+      </div>
+
+      <div className="share-row">
+        <a className="btn share-wa" href={whatsappShare(shareMessage(sl, team?.name))} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <button className="btn" onClick={async () => {
+          try { await navigator.clipboard.writeText(setlistUrl(sl.id)); setCopied(true); setTimeout(() => setCopied(false), 2000) }
+          catch { window.prompt('Copy this link', setlistUrl(sl.id)) }
+        }}>{copied ? 'Link copied' : 'Copy link'}</button>
+        {typeof navigator !== 'undefined' && navigator.share && (
+          <button className="btn" onClick={() => navigator.share({ title: sl.title, text: shareMessage(sl, team?.name).replace(/\n\S+$/, ''), url: setlistUrl(sl.id) }).catch(() => {})}>More…</button>
+        )}
+        {isMD && sl.status !== 'published' && <span className="share-hint">Publish it first so the team can open it.</span>}
       </div>
 
       {sl.desc && <div className="detail-desc">{sl.desc}</div>}
