@@ -4,6 +4,7 @@ import { ensureSongLoaded, refreshSongFromCloud, playAllTracks, stopAllAudio, up
 import { IconPlay, IconStop, IconPencil, IconTrash, IconMusic, IconListMusic, IconRefresh, IconGlobe, IconUpload, IconCheck, IconAlert } from './Icons'
 import ConfirmModal from './ConfirmModal'
 import SongCover from './SongCover'
+import { matchFilesToTracks } from '../lib/matchParts'
 
 export const SONG_CATEGORIES = [
   'Praise & Worship', 'Hymn', 'Gospel', 'Contemporary', 'Traditional',
@@ -128,10 +129,21 @@ export default function SongLibrary() {
 
   // ── Edit modal: song details + per-track audio upload ──
   const [eFiles, setEFiles] = useState({})     // trackKey -> File
+  const [eMatch, setEMatch] = useState(null)   // what the last multi-file drop matched
   const [eStatus, setEStatus] = useState({})   // trackKey -> 'uploading' | 'done' | 'error: …'
   const [eBusy, setEBusy] = useState(false)
   const [eErr, setEErr] = useState('')
   const [eDragOver, setEDragOver] = useState(null) // trackKey currently dragged over
+
+  // Several files at once (a DAW export folder): each goes to its lane by name.
+  function addManyFiles(list) {
+    const files = Array.from(list || []).filter(f => looksLikeAudio(f))
+    if (!files.length) { setEMatch({ count: 0, unused: [] }); return }
+    const { assigned, unused } = matchFilesToTracks(files)
+    setEFiles(f => ({ ...f, ...assigned }))
+    setEStatus(s => { const n = { ...s }; for (const k of Object.keys(assigned)) n[k] = undefined; return n })
+    setEMatch({ count: Object.keys(assigned).length, unused: unused.map(f => f.name) })
+  }
 
   async function handleSaveEdit() {
     setEErr('')
@@ -207,7 +219,7 @@ export default function SongLibrary() {
 
   function openEdit(song) {
     setForm({ title: song.title, key: song.key, bpm: song.bpm })
-    setEFiles({}); setEStatus({}); setEErr('')
+    setEFiles({}); setEStatus({}); setEErr(''); setEMatch(null)
     setEditing(song)
   }
 
@@ -441,6 +453,31 @@ export default function SongLibrary() {
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.5 }}>
               Optional — pick files for the tracks you have. Uploading to a track <b>replaces</b> its existing audio.
+              Export every part from bar 1 so they line up.
+            </div>
+
+            <div className={`daw-drop${eDragOver === '*' ? ' over' : ''}`}
+              onDragOver={e => { e.preventDefault(); if (!eBusy) setEDragOver('*') }}
+              onDragLeave={() => setEDragOver(d => d === '*' ? null : d)}
+              onDrop={e => { e.preventDefault(); setEDragOver(null); if (!eBusy) addManyFiles(e.dataTransfer.files) }}>
+              <strong>Drop all the parts at once</strong>
+              <span>Files are matched by name: "Sop 1", "Alto 2", "Tenor", "Full mix"… WAV, MP3, M4A or FLAC.</span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <label className="btn" style={{ cursor: 'pointer' }}>Choose files
+                  <input type="file" multiple hidden accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff" disabled={eBusy}
+                    onChange={e => { addManyFiles(e.target.files); e.target.value = '' }} />
+                </label>
+                <label className="btn" style={{ cursor: 'pointer' }}>Choose a folder
+                  <input type="file" hidden webkitdirectory="" directory="" disabled={eBusy}
+                    onChange={e => { addManyFiles(e.target.files); e.target.value = '' }} />
+                </label>
+              </div>
+              {eMatch && (
+                <span role="status" className="daw-drop-result">
+                  {eMatch.count ? `Matched ${eMatch.count} part${eMatch.count > 1 ? 's' : ''}. Check them below, then Save.` : 'No audio files found there.'}
+                  {eMatch.unused.length > 0 && ` Not used: ${eMatch.unused.join(', ')}. Drag any of them onto the right row.`}
+                </span>
+              )}
             </div>
 
             {UPLOAD_TRACKS.map(([trackKey, label]) => {
@@ -473,6 +510,13 @@ export default function SongLibrary() {
                       {failed && <IconAlert size={13} style={{ color: 'var(--red)' }} />}
                     </div>
                   </div>
+                  {eFiles[trackKey] && !failed && st !== 'done' && (
+                    <div style={{ fontSize: 11, color: 'var(--accent)', padding: '0 10px 8px 130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {eFiles[trackKey].name} · {(eFiles[trackKey].size / 1048576).toFixed(1)} MB
+                      <button type="button" className="daw-x" aria-label={`Remove ${eFiles[trackKey].name}`} disabled={eBusy}
+                        onClick={() => setEFiles(f => ({ ...f, [trackKey]: null }))}>×</button>
+                    </div>
+                  )}
                   {failed && (
                     <div style={{ fontSize: 11, color: 'var(--red)', padding: '0 10px 8px 10px' }}>
                       {st.replace(/^error:\s*/, '')}
