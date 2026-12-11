@@ -18,13 +18,14 @@ import Explorer from './Explorer'
 import ExplorePlayer from './ExplorePlayer'
 import ProfilePage from './ProfilePage'
 import Landing from './Landing'
+import { pendingJoinCode, clearPendingJoinCode } from '../lib/joinLink'
 import '../styles/global.css'
 
 // Signed-out visitors can browse Explore and listen to public songs with no
 // account. An account is only required to join/create a team or to rate.
 function GuestShell() {
   const { page, explorerSongs, explorerSongId, openExplorerSong } = useStore()
-  const [wantsAuth, setWantsAuth] = useState(false)
+  const [wantsAuth, setWantsAuth] = useState(() => !!pendingJoinCode())   // invite links go straight to sign-up
   // Visitors land on the homepage; "Explore songs" opens the guest listening pages.
   const [browsing, setBrowsing] = useState(() => window.location.hash === '#explore')
 
@@ -44,7 +45,14 @@ function GuestShell() {
             <button className="btn" onClick={() => setWantsAuth(false)}>← Back</button>
           </div>
         </div>
-        <div className="content"><AuthScreen /></div>
+        <div className="content">
+          {pendingJoinCode() && (
+            <div className="join-banner" role="status">
+              You're joining a team with the code <strong>{pendingJoinCode()}</strong>. Create an account, or sign in, to continue.
+            </div>
+          )}
+          <AuthScreen initialMode={pendingJoinCode() ? 'signup' : 'signin'} />
+        </div>
       </div>
     )
   }
@@ -80,6 +88,8 @@ export default function App() {
   } = useStore()
 
   useEffect(() => { initAuth() }, [])
+  // Already on a team: an old invite code has done its job.
+  useEffect(() => { if (teamMember) clearPendingJoinCode() }, [teamMember])
 
   // Warn before closing with unsaved local recordings (they're safe in the
   // on-device store either way, but the team can't hear them until saved).

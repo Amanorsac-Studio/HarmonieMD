@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import InviteCard from './InviteCard'
 import { useStore } from '../store/useStore'
 import { IconCheck, IconTrash, IconMic, IconCrown, IconSparkle, IconUsers, IconClock, IconX } from './Icons'
 
@@ -73,11 +74,7 @@ export default function TeamPage() {
         )}
       </div>
 
-      <div style={{ background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 20 }}>
-        <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.5px', marginBottom: 6 }}>Your Team Join Code</div>
-        <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--accent)', fontFamily: 'monospace', letterSpacing: '1px' }}>{team?.join_code}</div>
-        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>Share this code with choir members so they can join {team?.name}.</div>
-      </div>
+      <InviteCard team={team} />
 
       {pending.length > 0 && (
         <>

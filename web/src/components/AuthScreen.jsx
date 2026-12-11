@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMail } from './Icons'
 
-export default function AuthScreen() {
+export default function AuthScreen({ initialMode = 'signin' } = {}) {
   // 'signin' | 'signup' | 'reset-request' | 'reset-verify' | 'confirm-email'
-  const [mode, setMode] = useState('signin')
+  const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')

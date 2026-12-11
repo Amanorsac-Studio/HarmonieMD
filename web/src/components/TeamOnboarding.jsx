@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { pendingJoinCode, clearPendingJoinCode } from '../lib/joinLink'
 import { useStore } from '../store/useStore'
 
 export default function TeamOnboarding() {
   const [choice, setChoice] = useState('join') // 'join' | 'create'
   const [teamName, setTeamName] = useState('')
-  const [joinCode, setJoinCode] = useState('')
+  const [joinCode, setJoinCode] = useState(pendingJoinCode)
   const [yourName, setYourName] = useState('')
   const [yourPart, setYourPart] = useState('Soprano')
   const [err, setErr] = useState('')
@@ -30,6 +31,7 @@ export default function TeamOnboarding() {
     } else {
       if (!joinCode.trim()) { setErr('Please enter the join code your Music Director gave you.'); setLoading(false); return }
       result = await joinTeam(joinCode.trim(), yourName.trim(), yourPart)
+      if (result?.success) clearPendingJoinCode()
     }
     setLoading(false)
     if (result.error) setErr(result.error)
