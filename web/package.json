@@ -1,0 +1,151 @@
+{
+  "name": "harmoniemd",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Rehearsal and multi-track recording studio for worship teams and choirs",
+  "author": "HarmonieMD",
+  "homepage": "https://github.com/amanorsac/HarmonieMD",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "icons": "powershell -ExecutionPolicy Bypass -File scripts/make-icons.ps1",
+    "electron": "electron electron/main.cjs",
+    "electron:dev": "concurrently -k \"npm:dev\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron electron/main.cjs\"",
+    "electron:preview": "cross-env HMD_RELATIVE_BASE=1 npm run build && npm run electron",
+    "dist": "cross-env HMD_RELATIVE_BASE=1 npm run build && electron-builder --win",
+    "dist:win": "cross-env HMD_RELATIVE_BASE=1 npm run build && electron-builder --win",
+    "dist:mac": "cross-env HMD_RELATIVE_BASE=1 npm run build && electron-builder --mac",
+    "dist:linux": "cross-env HMD_RELATIVE_BASE=1 npm run build && electron-builder --linux",
+    "cap:sync": "npm run build && cap sync",
+    "cap:android": "npm run build && cap sync android && cap open android",
+    "cap:ios": "npm run build && cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "@capacitor/ios": "^6.2.1",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/sora": "^5.3.0",
+    "@fontsource/source-serif-4": "^5.3.1",
+    "@supabase/supabase-js": "^2.108.2",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "react-router-dom": "^7.17.0",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "eslint": "^10.3.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "globals": "^17.6.0",
+    "png-to-ico": "^2.1.8",
+    "pngjs": "^7.0.0",
+    "vite": "^8.0.12",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.harmoniemd.app",
+    "productName": "HarmonieMD",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "electron/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HarmonieMD"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "electron/icon.png",
+      "category": "public.app-category.music",
+      "darkModeSupport": true,
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "HarmonieMD needs microphone access so you can record vocal parts and measure your audio latency for accurate recording.",
+        "NSCameraUsageDescription": "Not used by HarmonieMD."
+      }
+    },
+    "dmg": {
+      "title": "HarmonieMD ${version}",
+      "contents": [
+        {
+          "x": 140,
+          "y": 200,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "electron/icon.png",
+      "category": "Audio",
+      "maintainer": "HarmonieMD"
+    }
+  }
+}

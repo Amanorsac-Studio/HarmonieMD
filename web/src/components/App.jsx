@@ -1,0 +1,291 @@
+import { useEffect, useRef, useState } from 'react'
+import { useStore } from '../store/useStore'
+import { stopAllAudio, refreshSongFromCloud } from '../audio/engine'
+import { supabase } from '../lib/supabase'
+import { IconMusic, IconUsers, IconMegaphone, IconSliders, IconMic, IconGlobe, IconListMusic } from './Icons'
+import AuthScreen from './AuthScreen'
+import TeamOnboarding from './TeamOnboarding'
+import PendingApproval from './PendingApproval'
+import Setlists from './Setlists'
+import SetlistDetail from './SetlistDetail'
+import MDMode from './MDMode'
+import ChoirView from './ChoirView'
+import TeamPage from './TeamPage'
+import MiniPlayer from './MiniPlayer'
+import SongLibrary from './SongLibrary'
+import Announcements from './Announcements'
+import Explorer from './Explorer'
+import ExplorePlayer from './ExplorePlayer'
+import ProfilePage from './ProfilePage'
+import Landing from './Landing'
+import { pendingJoinCode, clearPendingJoinCode } from '../lib/joinLink'
+import '../styles/global.css'
+
+// Signed-out visitors can browse Explore and listen to public songs with no
+// account. An account is only required to join/create a team or to rate.
+function GuestShell() {
+  const { page, explorerSongs, explorerSongId, openExplorerSong } = useStore()
+  const [wantsAuth, setWantsAuth] = useState(() => !!pendingJoinCode())   // invite links go straight to sign-up
+  // Visitors land on the homepage; "Explore songs" opens the guest listening pages.
+  const [browsing, setBrowsing] = useState(() => window.location.hash === '#explore')
+
+  if (!wantsAuth && !browsing) {
+    return <Landing onLogin={() => setWantsAuth(true)} onExplore={() => setBrowsing(true)}
+      onOpenSong={id => { openExplorerSong(id); setBrowsing(true) }} />
+  }
+
+  if (wantsAuth) {
+    return (
+      <div>
+        <div className="topbar">
+          <div className="logo" style={{ cursor: 'pointer' }} onClick={() => { setWantsAuth(false); setBrowsing(false) }}>Harmonie<span>MD</span></div>
+          <div className="vline" />
+          <div className="breadcrumb"><span className="bc-cur">Sign in / Sign up</span></div>
+          <div className="topbar-right">
+            <button className="btn" onClick={() => setWantsAuth(false)}>← Back</button>
+          </div>
+        </div>
+        <div className="content">
+          {pendingJoinCode() && (
+            <div className="join-banner" role="status">
+              You're joining a team with the code <strong>{pendingJoinCode()}</strong>. Create an account, or sign in, to continue.
+            </div>
+          )}
+          <AuthScreen initialMode={pendingJoinCode() ? 'signup' : 'signin'} />
+        </div>
+      </div>
+    )
+  }
+
+  const song = page === 'explore-song' ? explorerSongs.find(s => s.id === explorerSongId) : null
+
+  return (
+    <div className="app-shell">
+      <div className="topbar">
+        <div className="logo" style={{ cursor: 'pointer' }} onClick={() => setBrowsing(false)} title="Back to the homepage">Harmonie<span>MD</span></div>
+        <div className="vline" />
+        <div className="breadcrumb">
+          <span className="bc-cur">{song ? song.title : 'Explore'}</span>
+        </div>
+        <div className="topbar-right">
+          <span style={{ fontSize: 11, color: 'var(--muted)' }}>Browsing as a guest</span>
+          <button className="btn btn-primary" onClick={() => setWantsAuth(true)}>Sign In / Sign Up</button>
+        </div>
+      </div>
+      <div className="content">
+        {page === 'explore-song' ? <ExplorePlayer /> : <Explorer />}
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const {
+    authUser, teamMember, authLoading,
+    page, mode, db, currentSetlistId, currentSongId,
+    isPlaying, setPage, setMode, signOut, initAuth,
+    explorerSongs, explorerSongId,
+  } = useStore()
+
+  useEffect(() => { initAuth() }, [])
+  // Already on a team: an old invite code has done its job.
+  useEffect(() => { if (teamMember) clearPendingJoinCode() }, [teamMember])
+
+  // Warn before closing with unsaved local recordings (they're safe in the
+  // on-device store either way, but the team can't hear them until saved).
+  useEffect(() => {
+    function onBeforeUnload(e) {
+      const unsaved = useStore.getState().unsavedBySong
+      if (Object.values(unsaved).some(Boolean)) { e.preventDefault(); e.returnValue = '' }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
+
+  // ── TEAM SYNC ──
+  // Keeps every member's view current with what the MD (or anyone) changes:
+  // 1. Supabase realtime events (instant, when enabled on the project)
+  // 2. Polling fallback every 45s while the window is visible
+  // 3. Refresh on window focus
+  // Data refreshes are debounced; audio changes re-diff the current song's
+  // clips and download only what's new (local cache keeps it cheap).
+  const syncTimer = useRef(null)
+  const approved = teamMember?.status === 'approved'
+  useEffect(() => {
+    if (!approved) return
+    const st = useStore.getState
+    let lastRun = 0
+
+    function runSync(includeAudio) {
+      const now = Date.now()
+      if (now - lastRun < 4000) return // debounce bursts
+      lastRun = now
+      st().loadDB()
+      if (includeAudio) {
+        const songId = st().currentSongId
+        if (songId) refreshSongFromCloud(songId).catch(() => {})
+      }
+    }
+
+    const channel = supabase.channel('team-sync')
+    for (const table of ['setlists', 'setlist_songs', 'song_library', 'announcements', 'team_members', 'song_assignments', 'setlist_attendance']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => runSync(false))
+    }
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'audio_clips' }, () => runSync(true))
+    channel.subscribe()
+
+    syncTimer.current = setInterval(() => {
+      if (document.visibilityState === 'visible') runSync(true)
+    }, 45000)
+    const onFocus = () => runSync(true)
+    window.addEventListener('focus', onFocus)
+
+    return () => {
+      supabase.removeChannel(channel)
+      clearInterval(syncTimer.current)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [approved])
+
+  if (authLoading) {
+    return <div className="login-screen"><div style={{ color: 'var(--muted)', fontSize: 13 }}>Loading…</div></div>
+  }
+
+  if (!authUser) return <GuestShell />
+  if (!teamMember) return <TeamOnboarding />
+  if (teamMember.status === 'pending') return <PendingApproval />
+
+  const isMD = teamMember.role === 'md'
+  const isAMD = teamMember.role === 'amd'
+  const showMDTab = isMD || isAMD
+
+  const sl = db.setlists.find(s => s.id === currentSetlistId)
+  const song = sl?.songs.find(s => s.id === currentSongId)
+
+  // Only stop audio when navigating to a completely different setlist
+  // Going back to the same setlist's detail page should keep audio playing
+  function handleSetPage(newPage, newSetlistId = null, newSongId = null) {
+    const goingToDifferentSetlist = newSetlistId && newSetlistId !== currentSetlistId
+    const goingToSetlistsHome = newPage === 'setlists'
+    if ((goingToDifferentSetlist || goingToSetlistsHome) && isPlaying) {
+      stopAllAudio()
+    }
+    setPage(newPage, newSetlistId, newSongId)
+  }
+
+  let breadcrumb = null
+  if (page === 'setlists') {
+    breadcrumb = <span className="bc-cur">Setlists</span>
+  } else if (page === 'detail') {
+    breadcrumb = <>
+      <span className="bc-link" onClick={() => handleSetPage('setlists')}>Setlists</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-cur">{sl?.title}</span>
+    </>
+  } else if (page === 'explore') {
+    breadcrumb = <><span className="bc-link" onClick={() => handleSetPage('setlists')}>Home</span><span className="bc-sep">›</span><span className="bc-cur">Explore</span></>
+  } else if (page === 'explore-song') {
+    breadcrumb = <>
+      <span className="bc-link" onClick={() => handleSetPage('setlists')}>Home</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-link" onClick={() => handleSetPage('explore')}>Explore</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-cur">{explorerSongs.find(s => s.id === explorerSongId)?.title || 'Song'}</span>
+    </>
+  } else if (page === 'announcements') {
+    breadcrumb = <><span className="bc-link" onClick={() => handleSetPage('setlists')}>Home</span><span className="bc-sep">›</span><span className="bc-cur">Announcements</span></>
+  } else if (page === 'library') {
+    breadcrumb = <><span className="bc-link" onClick={() => handleSetPage('setlists')}>Setlists</span><span className="bc-sep">›</span><span className="bc-cur">Song Library</span></>
+  } else if (page === 'team') {
+    breadcrumb = <>
+      <span className="bc-link" onClick={() => handleSetPage('setlists')}>Setlists</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-cur">Team</span>
+    </>
+  } else if (page === 'profile') {
+    breadcrumb = <>
+      <span className="bc-link" onClick={() => handleSetPage('setlists')}>Home</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-cur">Profile</span>
+    </>
+  } else if (page === 'song') {
+    breadcrumb = <>
+      <span className="bc-link" onClick={() => handleSetPage('setlists')}>Setlists</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-link" onClick={() => setPage('detail', currentSetlistId)}>{sl?.title}</span>
+      <span className="bc-sep">›</span>
+      <span className="bc-cur">{song?.title}</span>
+    </>
+  }
+
+  // Show mini player whenever audio is playing AND we're NOT on a page with
+  // its own full player (setlist song, or an Explore song)
+  const showMiniPlayer = isPlaying && page !== 'song' && page !== 'explore-song'
+
+  let content = null
+  if (page === 'setlists') content = <Setlists />
+  else if (page === 'detail') content = <SetlistDetail />
+  else if (page === 'team') content = <TeamPage />
+  else if (page === 'library') content = <SongLibrary />
+  else if (page === 'explore') content = <Explorer />
+  else if (page === 'explore-song') content = <ExplorePlayer />
+  else if (page === 'announcements') content = <Announcements />
+  else if (page === 'profile') content = <ProfilePage />
+  else if (page === 'song') {
+    content = (!showMDTab || mode === 'choir') ? <ChoirView /> : <MDMode />
+  }
+
+  return (
+    <div className="app-shell">
+      <div className="topbar">
+        <div className="logo" style={{ cursor: 'pointer' }} onClick={() => handleSetPage('setlists')}>
+          Harmonie<span>MD</span>
+        </div>
+        <div className="vline" />
+        <div className="breadcrumb">{breadcrumb}</div>
+        <div className="topbar-right">
+          {page === 'song' && showMDTab && (
+            <div className="tabs">
+              <button className={`tab${mode === 'md' ? ' on' : ''}`} onClick={() => setMode('md')} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconSliders size={12} /> MD Mode</button>
+              <button className={`tab${mode === 'choir' ? ' on' : ''}`} onClick={() => setMode('choir')} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconMic size={12} /> Choir Mode</button>
+            </div>
+          )}
+          <div className="topnav">
+          <button className="btn btn-primary" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }} onClick={() => handleSetPage('setlists')}><IconListMusic size={12} /> Setlists</button>
+          <button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('explore')}><IconGlobe size={12} /> Explore</button>{isMD && <><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('library')}><IconMusic size={12} /> Library</button><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('team')}><IconUsers size={12} /> Team</button></>}<button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('announcements')}><IconMegaphone size={12} /> Notices</button>
+          </div>
+          <span className={`role-pill ${teamMember.role}`}>
+            {isMD ? 'Music Director' : isAMD ? 'Asst. MD' : 'Choir Member'}
+          </span>
+          <div className="user-av" onClick={() => handleSetPage('profile')} title="Edit profile" style={{ cursor: 'pointer', overflow: 'hidden' }}>
+            {teamMember.avatarUrl ? <img src={teamMember.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : teamMember.initials}
+          </div>
+          <span className="user-nm" onClick={() => handleSetPage('profile')} title="Edit profile" style={{ cursor: 'pointer' }}>{teamMember.name}</span>
+          <button className="signout-btn" onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>
+        </div>
+      </div>
+
+      <div className="content" style={{ paddingBottom: showMiniPlayer ? 80 : 20 }}>
+        {content}
+      </div>
+
+      {showMiniPlayer && <MiniPlayer />}
+
+      {/* Phones: the main places as a bar along the bottom (the top bar keeps logo and profile) */}
+      <nav className="mnav" aria-label="Main">
+        {[
+          ['setlists', 'Services', IconListMusic],
+          ['explore', 'Explore', IconGlobe],
+          ['announcements', 'Notices', IconMegaphone],
+          ...(isMD ? [['team', 'Team', IconUsers]] : []),
+          ['profile', 'Me', IconMic],
+        ].map(([key, label, Ic]) => (
+          <button key={key} type="button" className={page === key || (key === 'setlists' && page === 'detail') ? 'on' : ''}
+            aria-current={page === key ? 'page' : undefined} onClick={() => handleSetPage(key)}>
+            <Ic size={18} /><span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}
