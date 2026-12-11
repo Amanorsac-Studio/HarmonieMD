@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
+import NextService from './NextService'
 
 function Modal({ title, onClose, onSave, children }) {
   return (
@@ -61,6 +62,8 @@ export default function Setlists() {
             : <span className="lock-hint">🔒 Only the MD can create setlists</span>}
         </div>
       </div>
+
+      <NextService />
 
       {db.setlists.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--muted)' }}>

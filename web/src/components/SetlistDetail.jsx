@@ -91,7 +91,9 @@ export default function SetlistDetail() {
   async function handleInvite(memberId) { await inviteMember(sl.id, memberId) }
   async function handleRemoveAttendee(attendanceId) { await removeFromSetlist(attendanceId, sl.id) }
   async function handleRespond(status) {
-    if (myAttendance) await respondAttendance(myAttendance.id, sl.id, status)
+    if (!myAttendance) return
+    const r = await respondAttendance(myAttendance.id, sl.id, status)
+    if (r?.error) setPageErr(r.error)
   }
 
   const confirmed = attendance.filter(a => a.status === 'confirmed')

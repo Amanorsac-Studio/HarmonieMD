@@ -797,9 +797,10 @@ export const useStore = create((set, get) => ({
     return true
   },
   respondAttendance: async (attendanceId, setlistId, status) => {
-    const { error } = await supabase.from('setlist_attendance').update({ status }).eq('id', attendanceId)
-    if (error) { console.error(error); return }
+    const { data, error } = await supabase.from('setlist_attendance').update({ status }).eq('id', attendanceId).select('id')
+    if (error || !(data || []).length) { console.error(error || 'respondAttendance: no row changed'); return { error: "Couldn't send that. Check your connection and try again." } }
     await get().loadAttendance(setlistId)
+    return { ok: true }
   },
 
   // ══════════════════════════ EXPLORER (public songs) ══════════════════════════
