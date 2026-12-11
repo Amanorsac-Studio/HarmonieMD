@@ -1,4 +1,6 @@
-import { IconMic, IconSliders, IconUsers, IconScissors, IconSparkle, IconListMusic } from './Icons'
+import { useEffect, useState } from 'react'
+import { useStore } from '../store/useStore'
+import { IconMic, IconSliders, IconUsers, IconScissors, IconSparkle, IconListMusic, IconMusic, IconStar } from './Icons'
 
 // The public homepage: what HarmonieMD is, and the way in. "Log in" opens the same
 // sign-in the app uses; everything behind it is the web app on the same database.
@@ -27,17 +29,79 @@ const PLANS = [
   { name: 'Team', price: '$49', per: '/ month', cap: 'Up to 30 members', text: 'For larger choirs.' },
 ]
 
-export default function Landing({ onLogin, onExplore }) {
+// Installers are published next to the site (the deploy copies the latest builds into /download).
+const DOWNLOADS = [
+  { name: 'Windows', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-Setup.exe', cta: 'Download for Windows' },
+  { name: 'Android', text: 'Practise your part and answer service invites on your phone.', href: '/download/HarmonieMD.apk', cta: 'Download for Android' },
+  { name: 'iPhone and any browser', text: 'Open the web app, then Share › Add to Home Screen.', web: true, cta: 'Open the web app' },
+  { name: 'Mac', text: 'The studio app for macOS is on its way.', soon: true, cta: 'Coming soon' },
+]
+
+function Cover({ url }) {
+  const [broken, setBroken] = useState(false)
+  if (url && !broken) return <img src={url} alt="" loading="lazy" onError={() => setBroken(true)} />
+  return <span className="lp-song-ph" aria-hidden="true"><IconMusic size={28} /></span>
+}
+
+/** The first thing every visitor sees: songs teams share, playable with no account. */
+function ExploreFirst({ onOpenSong }) {
+  const { explorerSongs, explorerLoading, explorerError, loadExplorer } = useStore()
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('All')
+  useEffect(() => { loadExplorer() }, [loadExplorer])
+  const categories = ['All', ...Array.from(new Set(explorerSongs.map(s => s.category || 'Other'))).sort()]
+  const q = search.trim().toLowerCase()
+  const shown = explorerSongs.filter(s => (category === 'All' || (s.category || 'Other') === category)
+    && (!q || s.title?.toLowerCase().includes(q) || s.teamName?.toLowerCase().includes(q)))
+  return (
+    <section className="lp-explore" id="explore" aria-labelledby="lp-explore-h">
+      <div className="lp-wrap">
+        <h1 id="lp-explore-h">Explore songs worship teams are singing</h1>
+        <p className="lp-lead">Listen to every part: soprano, alto, tenor, bass and band. No account needed.</p>
+        <div className="lp-explore-bar">
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="Search songs or churches" aria-label="Search songs or churches" />
+          <div className="lp-chips" role="group" aria-label="Category">
+            {categories.map(c => (
+              <button key={c} type="button" className={c === category ? 'on' : ''} aria-pressed={c === category} onClick={() => setCategory(c)}>{c}</button>
+            ))}
+          </div>
+        </div>
+        {explorerError && !explorerSongs.length ? (
+          <p className="lp-small" role="alert">{explorerError} <button type="button" className="btn" onClick={() => loadExplorer()}>Try again</button></p>
+        ) : explorerLoading && !explorerSongs.length ? <p className="lp-small">Loading songs…</p>
+          : !shown.length ? <p className="lp-small">{explorerSongs.length ? 'No songs match.' : 'Songs shared by teams will appear here.'}</p>
+          : (
+            <ul className="lp-songs">
+              {shown.slice(0, 24).map(s => (
+                <li key={s.id}>
+                  <button type="button" onClick={() => onOpenSong(s.id)} aria-label={`Listen to ${s.title}`}>
+                    <Cover url={s.coverImageUrl} />
+                    <strong>{s.title}</strong>
+                    <span>{s.teamName || 'A worship team'}{s.category ? ` · ${s.category}` : ''}</span>
+                    {s.avgRating > 0 && <span className="lp-song-rate"><IconStar size={11} /> {s.avgRating.toFixed(1)}{s.ratingCount ? ` · ${s.ratingCount}` : ''}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        <p className="lp-small">Tap a song to open it in Choir view: hear any part, loop a section, slow it down.</p>
+      </div>
+    </section>
+  )
+}
+
+export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) {
   return (
     <div className="lp">
       <header className="lp-nav">
         <div className="lp-wrap lp-nav-in">
           <a className="lp-logo" href="#top" aria-label="HarmonieMD home">Harmonie<span>MD</span></a>
           <nav className="lp-links" aria-label="Sections">
-            <a href="#features">Features</a>
+            <a href="#explore">Explore</a>
             <a href="#how">How it works</a>
+            <a href="#apps">Get the app</a>
             <a href="#pricing">Pricing</a>
-            <button type="button" className="lp-linkbtn" onClick={onExplore}>Explore songs</button>
           </nav>
           <div className="lp-nav-cta">
             <button type="button" className="btn" onClick={onLogin}>Log in</button>
@@ -47,15 +111,17 @@ export default function Landing({ onLogin, onExplore }) {
       </header>
 
       <main id="top">
+        <ExploreFirst onOpenSong={onOpenSong} />
+
         <section className="lp-hero">
           <div className="lp-wrap lp-hero-in">
             <div>
               <p className="lp-kicker">For worship teams and choirs</p>
-              <h1>Your worship team&rsquo;s rehearsal room.</h1>
+              <h2 className="lp-hero-h">Bring your own songs to your team.</h2>
               <p className="lp-lead">Learn your part at home, plan the service together, and arrive at rehearsal already singing in harmony.</p>
               <div className="lp-cta">
                 <button type="button" className="btn btn-primary lp-big" onClick={onLogin}>Start free</button>
-                <button type="button" className="btn lp-big" onClick={onExplore}>Listen to public songs</button>
+                <button type="button" className="btn lp-big" onClick={onLogin}>I have a join code</button>
               </div>
               <p className="lp-small">Free for teams of up to five. No card needed.</p>
             </div>
@@ -105,6 +171,24 @@ export default function Landing({ onLogin, onExplore }) {
               <li><b>Build Sunday&rsquo;s setlist.</b> Put the songs in order and choose who is on.</li>
               <li><b>Everyone practises.</b> You see who has, before rehearsal starts.</li>
             </ol>
+          </div>
+        </section>
+
+        <section className="lp-section" id="apps">
+          <div className="lp-wrap">
+            <h2>Get HarmonieMD</h2>
+            <p className="lp-lead">Music directors record and upload on a computer. Everyone else practises on any device.</p>
+            <ul className="lp-apps">
+              {DOWNLOADS.map(d => (
+                <li key={d.name}>
+                  <strong>{d.name}</strong>
+                  <span>{d.text}</span>
+                  {d.soon ? <span className="lp-apps-soon">{d.cta}</span>
+                    : d.web ? <button type="button" className="btn" onClick={onExplore}>{d.cta}</button>
+                    : <a className="btn btn-primary" href={d.href} download>{d.cta}</a>}
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

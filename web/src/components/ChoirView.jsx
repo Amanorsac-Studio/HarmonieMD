@@ -6,6 +6,7 @@ import FaderCard from './FaderCard'
 import ChartPanel from './ChartPanel'
 import ChoirNotesPanel from './ChoirNotesPanel'
 import HarmonyPanel from './HarmonyPanel'
+import PracticeControls from './PracticeControls'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconChevronRight,
   IconCheck, IconMusic, IconRefresh, IconSliders,
@@ -172,6 +173,7 @@ export default function ChoirView() {
             {songAudio.failedParts.length === 1 ? 'One part' : `${songAudio.failedParts.length} parts`} couldn't play on this device ({songAudio.failedParts.join(', ').replace(/_/g, ' ')}). Ask your music director to upload them as WAV or MP3.
           </div>
         )}
+        <PracticeControls songId={currentSongId} song={song} />
         <div style={{ marginTop: 12 }}><Timeline songId={currentSongId} /></div>
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {PART_STRIPS.map(([trackKey, label, color]) => (

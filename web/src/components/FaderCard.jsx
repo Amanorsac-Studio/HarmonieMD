@@ -1,17 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import { applyMuteSoloLive, setTrackVolLive, setChannelEqLive } from '../audio/engine'
+import { TRACK_MAP } from '../lib/parts'
 
-const TRACK_MAP = {
-  song: ['song'],
-  soprano: ['soprano_l', 'soprano_r'],
-  alto: ['alto_l', 'alto_r'],
-  tenor: ['tenor_l', 'tenor_r'],
-  bass: ['bass_l', 'bass_r'],
-  instrumental: ['instrumental'],
-  lead: ['lead_vocal'],
-  backing: ['backing_vocals'],
-}
 
 export default function FaderCard({ songId, choirKey }) {
   const { updateSongChoir, updateSongTrack, getSongAudio } = useStore()

@@ -805,11 +805,16 @@ export const useStore = create((set, get) => ({
   // ══════════════════════════ EXPLORER (public songs) ══════════════════════════
   explorerSongs: [],
   explorerLoading: false,
+  explorerError: null,
   myRatings: {}, // songId -> 1..5, for the current signed-in user
   loadExplorer: async () => {
-    set({ explorerLoading: true })
+    set({ explorerLoading: true, explorerError: null })
     const { data, error } = await supabase.from('public_songs').select('*').order('title')
-    if (error) { console.error('Explorer load failed:', error); set({ explorerLoading: false }); return }
+    if (error) {
+      console.error('Explorer load failed:', error)
+      set({ explorerLoading: false, explorerError: "Couldn't load songs. Check your connection and try again." })
+      return
+    }
     set({
       explorerSongs: (data || []).map(s => ({
         id: s.id, title: s.title, key: s.song_key, bpm: s.bpm,

@@ -18,7 +18,7 @@ export const CHIPS = ['Build', 'Soft', 'Big', 'A cappella', 'Band out', 'Hold la
 
 export const emptyNotes = () => ({ lead: '', artist: '', rows: [] })
 
-export const newRow = (over = {}) => ({ sec: 'Verse', times: 1, half: false, parts: 'All', notes: '', ...over })
+export const newRow = (over = {}) => ({ sec: 'Verse', times: 1, half: false, parts: 'All', notes: '', at: null, ...over })
 
 /** Whatever the database holds (null, partial, old) as a complete sheet. */
 export function normaliseNotes(raw) {
@@ -29,6 +29,8 @@ export function normaliseNotes(raw) {
     rows: Array.isArray(n.rows) ? n.rows.map(r => ({
       sec: String(r?.sec ?? 'Verse'), times: Math.max(1, Math.min(8, Number(r?.times) || 1)),
       half: !!r?.half, parts: String(r?.parts ?? 'All'), notes: String(r?.notes ?? ''),
+      // where the section starts in the song, in seconds (null until the MD sets it); drives section loops
+      at: Number.isFinite(Number(r?.at)) && r?.at !== null && r?.at !== '' && Number(r.at) >= 0 ? Math.round(Number(r.at) * 10) / 10 : null,
     })) : [],
   }
 }

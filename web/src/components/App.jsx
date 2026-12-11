@@ -23,13 +23,14 @@ import '../styles/global.css'
 // Signed-out visitors can browse Explore and listen to public songs with no
 // account. An account is only required to join/create a team or to rate.
 function GuestShell() {
-  const { page, explorerSongs, explorerSongId } = useStore()
+  const { page, explorerSongs, explorerSongId, openExplorerSong } = useStore()
   const [wantsAuth, setWantsAuth] = useState(false)
   // Visitors land on the homepage; "Explore songs" opens the guest listening pages.
   const [browsing, setBrowsing] = useState(() => window.location.hash === '#explore')
 
   if (!wantsAuth && !browsing) {
-    return <Landing onLogin={() => setWantsAuth(true)} onExplore={() => setBrowsing(true)} />
+    return <Landing onLogin={() => setWantsAuth(true)} onExplore={() => setBrowsing(true)}
+      onOpenSong={id => { openExplorerSong(id); setBrowsing(true) }} />
   }
 
   if (wantsAuth) {

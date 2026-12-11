@@ -34,6 +34,8 @@ function Cycle({ value, list, cycle, short, label, onChange, half, onHalf, disab
   )
 }
 
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+
 // A fresh panel per song, so editing state never leaks from one song to the next.
 export default function ChoirNotesPanel(props) {
   return <ChoirNotesInner key={props.song?.id || 'none'} {...props} />
@@ -268,6 +270,16 @@ function ChoirNotesInner({ song, isMD }) {
                         placeholder="Notes: dynamics, cues, who ad-libs, where to breathe…" onFocus={() => setLastRow(i)}
                         onChange={e => setRow(i, { notes: e.target.value })} />
                     ) : r.notes ? <div className="cn-note">{r.notes}</div> : null}
+                    {editing && (
+                      <div className="cn-at">
+                        <span>{r.at != null ? `Starts at ${clock(r.at)}` : 'Start not set'}</span>
+                        <button type="button" onClick={() => {
+                          const st = useStore.getState()
+                          setRow(i, { at: Math.round(st.playheadPos * (st.songDuration || 0) * 10) / 10 })
+                        }} title="Play or move to where this section starts, then tap">Starts here</button>
+                        {r.at != null && <button type="button" onClick={() => setRow(i, { at: null })}>Clear</button>}
+                      </div>
+                    )}
                     {editing && menuRow === i && (
                       <div className="cn-menu">
                         <button type="button" className="btn" onClick={() => move(i, -1)} disabled={i === 0}>↑ Up</button>

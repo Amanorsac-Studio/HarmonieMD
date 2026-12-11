@@ -26,7 +26,13 @@ struct Member
 };
 
 /** One line of a choir notes sheet: which section, how many times, who sings, and a note. */
-struct ChoirRow { juce::String sec, parts, notes; int times = 1; bool half = false; };
+struct ChoirRow
+{
+    juce::String sec, parts, notes;
+    int times = 1;
+    bool half = false;
+    double at = -1.0;   // where the section starts in the song (seconds), or -1 if not set; used for section loops
+};
 
 /** A song's rehearsal sheet (song_library.choir_notes). Key, tempo, time and title are the song's own. */
 struct ChoirNotes

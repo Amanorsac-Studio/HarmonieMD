@@ -140,6 +140,7 @@ ChoirNotes parseChoirNotes (const juce::var& v)
             row.notes = str (r, "notes");
             row.times = juce::jlimit (1, 8, (int) num (r, "times", 1));
             row.half = flag (r, "half", false);
+            row.at = r.hasProperty ("at") && (r["at"].isDouble() || r["at"].isInt()) ? (double) r["at"] : -1.0;
             n.rows.add (row);
         }
     return n;
@@ -158,6 +159,7 @@ juce::var choirNotesToVar (const ChoirNotes& n)
         e->setProperty ("times", r.times);
         e->setProperty ("half", r.half);
         e->setProperty ("parts", r.parts);
+        if (r.at >= 0.0) e->setProperty ("at", std::round (r.at * 10.0) / 10.0);
         e->setProperty ("notes", r.notes);
         rows.add (juce::var (e));
     }
