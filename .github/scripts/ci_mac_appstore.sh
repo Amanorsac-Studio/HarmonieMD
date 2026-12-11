@@ -66,9 +66,8 @@ security find-identity -v "$KEYCHAIN" | sed 's/^/  /'
 APP_ID="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -o -E '"(Apple Distribution|3rd Party Mac Developer Application)[^"]*"' | head -1 | tr -d '"' || true)"
 PKG_ID="$(security find-identity -v "$KEYCHAIN" | grep -o -E '"(3rd Party Mac Developer Installer|Mac Installer Distribution)[^"]*"' | head -1 | tr -d '"' || true)"
 [ -n "$APP_ID" ] || { echo "::error::No Apple Distribution identity in APPLE_DIST_P12."; exit 1; }
-[ -n "$PKG_ID" ] || { echo "::error::No Mac Installer Distribution identity in MAS_INSTALLER_P12."; exit 1; }
 echo "App signed as: $APP_ID"
-echo "Package signed as: $PKG_ID"
+echo "Package signed as: ${PKG_ID:-<none yet>}"
 SERIAL="$(security find-certificate -c "$APP_ID" -p "$KEYCHAIN" | openssl x509 -noout -serial | cut -d= -f2)"
 
 # ---- App Store Connect key and provisioning profile --------------------------------
@@ -119,6 +118,10 @@ codesign --display --entitlements - "$APP" 2>/dev/null | grep -q "app-sandbox" |
 lipo -archs "$MAIN"
 
 # ---- installer package -----------------------------------------------------------
+if [ -z "$PKG_ID" ]; then
+  echo "::error::The app is built, sandboxed and signed, but MAS_INSTALLER_P12 holds no usable Mac Installer Distribution certificate, so it cannot be packaged for the App Store. Put the base64 of the .p12 (not its file name) in that organization secret and re-run."
+  exit 1
+fi
 productbuild --component "$APP" /Applications --sign "$PKG_ID" --keychain "$KEYCHAIN" "$PKG"
 pkgutil --check-signature "$PKG" | head -6
 echo "Wrote $(basename "$PKG") (version $VERSION, build $BUILD_NUMBER)"
