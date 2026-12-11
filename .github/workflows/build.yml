@@ -47,6 +47,44 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  # The Android app: the web app packed with Capacitor. A debug-signed APK people can
+  # install directly; Google Play needs a release keystore (see docs/android.md).
+  android:
+    name: Android
+    needs: [prepare-release]
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the web app and copy it into the Android project
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Build the APK
+        working-directory: web/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          mkdir -p ../../dist
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist/HarmonieMD.apk
+      - name: Attach to the preview release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload preview dist/HarmonieMD.apk --clobber
+
   build:
     name: ${{ matrix.name }}
     needs: [prepare-release]

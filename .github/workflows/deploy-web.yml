@@ -5,9 +5,12 @@ name: Deploy web to Cloudflare Pages
 # and CLOUDFLARE_ACCOUNT_ID. Without them the job explains what is missing and stops.
 
 on:
-  push:
+  # After each build of main, so the newest Windows installer and Android app can be
+  # published next to the site under /download.
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
     branches: [main]
-    paths: ['web/**', '.github/workflows/deploy-web.yml']
   workflow_dispatch:
 
 permissions:
@@ -47,9 +50,23 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Add the latest installers under /download
+        if: steps.secrets.outputs.ready == 'yes'
+        working-directory: web
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p dist/download
+          gh release download preview -D dist/download -p 'HarmonieMD-Setup-*.exe' -p 'HarmonieMD.apk' --clobber || true
+          for f in dist/download/HarmonieMD-Setup-*.exe; do [ -e "$f" ] && mv "$f" dist/download/HarmonieMD-Setup.exe; done
+          ls -la dist/download
+          [ -e dist/download/HarmonieMD-Setup.exe ] || echo "::warning::No Windows installer in the preview release yet; the download link will not work until the next build."
+          [ -e dist/download/HarmonieMD.apk ] || echo "::warning::No Android app in the preview release yet; the download link will not work until the next build."
+
       - name: Deploy
         if: steps.secrets.outputs.ready == 'yes'
         working-directory: web
         run: |
           npx --yes wrangler@3 pages project create harmoniemd --production-branch main || true
-          npx --yes wrangler@3 pages deploy dist --project-name harmoniemd --branch "${GITHUB_REF_NAME}"
+          npx --yes wrangler@3 pages deploy dist --project-name harmoniemd --branch main
