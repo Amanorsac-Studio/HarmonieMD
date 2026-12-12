@@ -107,6 +107,11 @@ export default function Timeline({ songId }) {
 
       <div className="tl-outer" ref={outerRef} onClick={seek} style={{ cursor: 'pointer', marginTop: 8 }}>
         <canvas ref={canvasRef} style={{ width: '100%', height: 56, display: 'block', borderRadius: 7 }} />
+        {songAudio.loading && !Object.keys(songAudio.waveData || {}).length && (
+          <div className="tl-skel" role="status" aria-label="Loading the song">
+            {Array.from({ length: 48 }, (_, i) => <i key={i} style={{ '--d': i, height: `${18 + Math.abs(Math.sin(i * 1.7)) * 60}%` }} />)}
+          </div>
+        )}
         {isLooping && <>
           <div ref={startMarkerRef} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 2, cursor: 'ew-resize', zIndex: 10, touchAction: 'none' }}
             onPointerDown={e => startMarkerDrag(e, 'start')} onClick={e => e.stopPropagation()}>

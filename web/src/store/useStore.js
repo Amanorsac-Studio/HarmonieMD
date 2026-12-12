@@ -194,7 +194,7 @@ export const useStore = create((set, get) => ({
   },
   signOut: async () => {
     await supabase.auth.signOut()
-    set({ authUser: null, teamMember: null, team: null, page: 'explore', db: { members: [], setlists: [], library: [] }, audioBySong: {} })
+    set({ authUser: null, teamMember: null, team: null, page: 'explore', db: { members: [], setlists: [], library: [] }, dbLoaded: false, dbLoading: true, audioBySong: {} })
   },
 
   // Step 1 of password reset: email the user a recovery code (and link).
@@ -277,6 +277,7 @@ export const useStore = create((set, get) => ({
   // ══════════════════════════ DATABASE ══════════════════════════
   db: { members: [], setlists: [], library: [] },
   dbLoading: true,
+  dbLoaded: false,   // the first load finished: later syncs keep the screen, no skeletons
   dbError: null,
 
   loadDB: async () => {
@@ -341,10 +342,10 @@ export const useStore = create((set, get) => ({
         hasAudio: songsWithAudio.has(s.id),
         previewPeaks: previewBySong[s.id]?.peaks || null,
       }))
-      set({ db: { members: mappedMembers, setlists: mappedSetlists, library: mappedLibrary }, dbLoading: false })
+      set({ db: { members: mappedMembers, setlists: mappedSetlists, library: mappedLibrary }, dbLoading: false, dbLoaded: true })
     } catch (err) {
       console.error('Failed to load DB:', err)
-      set({ dbError: err.message, dbLoading: false })
+      set({ dbError: err.message, dbLoading: false, dbLoaded: true })
     }
   },
 
@@ -973,12 +974,13 @@ export const useStore = create((set, get) => ({
 
   // ══════════════════════════ ANNOUNCEMENTS ══════════════════════════
   announcements: [],
+  announcementsLoaded: false,
   loadAnnouncements: async () => {
     const teamId = get().team?.id
     if (!teamId) return
     const { data, error } = await supabase.from('announcements').select('*, team_members(name, initials)').eq('team_id', teamId).order('created_at', { ascending: false })
-    if (error) { console.error(error); return }
-    set({ announcements: (data || []).map(a => ({ id: a.id, title: a.title, body: a.body, priority: a.priority, createdAt: a.created_at, createdBy: a.team_members?.name })) })
+    if (error) { console.error(error); set({ announcementsLoaded: true }); return }
+    set({ announcementsLoaded: true, announcements: (data || []).map(a => ({ id: a.id, title: a.title, body: a.body, priority: a.priority, createdAt: a.created_at, createdBy: a.team_members?.name })) })
   },
   createAnnouncement: async (title, body, priority) => {
     const teamId = get().team?.id

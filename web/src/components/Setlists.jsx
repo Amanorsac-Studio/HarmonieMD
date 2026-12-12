@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import NextService from './NextService'
+import { ListSkeleton } from './Skeleton'
 
 function Modal({ title, onClose, onSave, children }) {
   return (
@@ -18,7 +19,7 @@ function Modal({ title, onClose, onSave, children }) {
 }
 
 export default function Setlists() {
-  const { teamMember, db, setPage, createSetlist, updateSetlist, deleteSetlist } = useStore()
+  const { teamMember, db, dbLoaded, setPage, createSetlist, updateSetlist, deleteSetlist } = useStore()
   const isMD = teamMember?.role === 'md'
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
@@ -65,7 +66,7 @@ export default function Setlists() {
 
       <NextService />
 
-      {db.setlists.length === 0 ? (
+      {!dbLoaded && db.setlists.length === 0 ? <ListSkeleton rows={3} label="Loading set lists" /> : db.setlists.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--muted)' }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>🎼</div>
           <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>No setlists yet</p>

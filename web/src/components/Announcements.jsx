@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore'
+import { ListSkeleton } from './Skeleton'
 
 function timeAgo(dateStr) {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -14,7 +15,7 @@ function timeAgo(dateStr) {
 }
 
 export default function Announcements() {
-  const { teamMember, announcements, loadAnnouncements, createAnnouncement, deleteAnnouncement } = useStore()
+  const { teamMember, announcements, announcementsLoaded, loadAnnouncements, createAnnouncement, deleteAnnouncement } = useStore()
   const isMD = teamMember?.role === 'md'
   const [modal, setModal] = useState(false)
   const [form, setForm] = useState({ title: '', body: '', priority: 'normal' })
@@ -48,7 +49,7 @@ export default function Announcements() {
         </div>
       </div>
 
-      {announcements.length === 0 ? (
+      {!announcementsLoaded && announcements.length === 0 ? <ListSkeleton rows={3} square={false} label="Loading notices" /> : announcements.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--muted)' }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}>📢</div>
           <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>No announcements yet</p>

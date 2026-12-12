@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, ensureSongLoaded } from '../audio/engine'
 import Timeline from './Timeline'
-import FaderCard from './FaderCard'
+import Mixer from './Mixer'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconMusic,
   IconStar, IconUsers, IconRefresh,
@@ -135,10 +135,7 @@ export default function ExplorePlayer() {
         <div style={{ marginTop: 12 }}><Timeline songId={explorerSongId} /></div>
       </div>
 
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.6px', color: 'var(--muted)', marginBottom: 10 }}>Mixer</div>
-      <div className="choir-grid">
-        {CHOIR_KEYS.map(k => <FaderCard key={k} songId={explorerSongId} choirKey={k} />)}
-      </div>
+      <Mixer key={explorerSongId} songId={explorerSongId} channels={CHOIR_KEYS} />
     </div>
   )
 }

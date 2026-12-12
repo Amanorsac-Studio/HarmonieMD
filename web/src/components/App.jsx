@@ -1,3 +1,4 @@
+import { bootReady } from '../lib/boot'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { stopAllAudio, refreshSongFromCloud } from '../audio/engine'
@@ -183,6 +184,13 @@ export default function App() {
   } = useStore()
 
   useEffect(() => { initAuth(); initNative() }, [])
+  // Lift the boot splash once the first real screen can draw: signed out, waiting
+  // on a team, or signed in with the team's set lists loaded.
+  const bootDbLoading = useStore(st => st.dbLoading)
+  useEffect(() => {
+    if (authLoading) return
+    if (!authUser || !teamMember || teamMember.status !== 'approved' || !bootDbLoading) bootReady()
+  }, [authLoading, authUser, teamMember, bootDbLoading])
   // Already on a team: an old invite code has done its job.
   useEffect(() => { if (teamMember) clearPendingJoinCode() }, [teamMember])
 
@@ -301,7 +309,8 @@ export default function App() {
   }, [approved])
 
   if (authLoading) {
-    return <div className="login-screen"><div style={{ color: 'var(--muted)', fontSize: 13 }}>Loading…</div></div>
+    // The boot splash (index.html) is still covering the screen; keep the page quiet under it.
+    return <div className="login-screen" aria-busy="true" />
   }
 
   if (!authUser) return <GuestShell />

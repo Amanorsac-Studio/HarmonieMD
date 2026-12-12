@@ -22,8 +22,26 @@
       form-action 'self';
     " />
     <title>HarmonieMD</title>
+    <!-- Boot splash: the same green and mark as the iPhone launch screen, drawn the same
+         size, so the hand-off from the native launch screen to the app shows no flash.
+         lib/boot.js fades it out once the first real screen is ready. -->
+    <style>
+      #boot{position:fixed;inset:0;z-index:2147483000;background:#204C3B;display:grid;place-items:center;transition:opacity .38s ease .05s}
+      #boot svg{width:12.96vmax;height:12.96vmax;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+      #boot.breath svg{animation:bootb 1.6s ease-in-out infinite}
+      #boot.out{opacity:0;pointer-events:none}
+      #boot.out svg{transform:scale(1.18);opacity:0}
+      @keyframes bootb{50%{transform:scale(1.05)}}
+      @media (prefers-reduced-motion:reduce){#boot svg,#boot.breath svg{animation:none;transition:none}}
+    </style>
   </head>
   <body>
+    <div id="boot" aria-hidden="true">
+      <svg viewBox="840 843 251 245" fill="none" stroke="#F7F6F2" stroke-width="19">
+        <path d="M881.5 1069V936a84.5 84.5 0 0 1 169 0v133M966 852v217M916.5 990v79M1015.5 990v79" />
+        <path d="M840 1078.5h251" />
+      </svg>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

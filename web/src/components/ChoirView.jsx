@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, ensureSongLoaded, refreshSongFromCloud, drawTrackTimeline, doSeek, setReverbLive } from '../audio/engine'
 import Timeline from './Timeline'
-import FaderCard from './FaderCard'
+import Mixer from './Mixer'
 import ChartPanel from './ChartPanel'
 import ChoirNotesPanel from './ChoirNotesPanel'
 import HarmonyPanel from './HarmonyPanel'
@@ -203,12 +203,8 @@ export default function ChoirView() {
         <span className="reverb-pct">{Math.round(globalReverb * 100)}%</span>
       </div>
 
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.6px', color: 'var(--muted)', marginBottom: 10 }}>Mixer</div>
-      <div className="choir-grid">
-        {CHOIR_KEYS.map(k => <FaderCard key={k} songId={currentSongId} choirKey={k} />)}
-        {STEM_CARDS.filter(([, tk]) => useStore.getState().getSongAudio(currentSongId).tracks[tk]?.hasAudio)
-          .map(([k]) => <FaderCard key={k} songId={currentSongId} choirKey={k} />)}
-      </div>
+      <Mixer key={currentSongId} songId={currentSongId} channels={[...CHOIR_KEYS, ...STEM_CARDS
+        .filter(([, tk]) => songAudio.tracks[tk]?.hasAudio).map(([k]) => k)]} />
     </div>
   )
 }
