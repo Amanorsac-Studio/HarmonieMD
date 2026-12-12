@@ -406,3 +406,12 @@ html.app .edit-window{padding:var(--sat) var(--sar) var(--sab) var(--sal)}
   html.app .sl-actions{grid-column:1 / -1;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:.5px solid var(--border)}
   html.app .sl-actions .btn-teal{margin-left:auto}
 }
+
+/* iPad: the sidebar goes dark with the studio, so the light status-bar text
+   stays readable across the whole top edge. */
+html.app .theme-dark-screen .sidebar{background:#0f1420;border-right-color:rgba(255,255,255,.08)}
+html.app .theme-dark-screen .sidebar button,html.app .theme-dark-screen .sb-brand,html.app .theme-dark-screen .sb-me{color:#eef1fb}
+html.app .theme-dark-screen .sidebar button svg,html.app .theme-dark-screen .sb-brand span{color:#9FD4BA}
+html.app .theme-dark-screen .sidebar button.on{background:#2E7D5A;color:#fff}
+html.app .theme-dark-screen .sidebar button.on svg{color:#fff}
+html.app .theme-dark-screen .sb-foot{border-top-color:rgba(255,255,255,.1)}
