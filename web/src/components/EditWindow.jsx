@@ -552,7 +552,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
   const ticks = []; for (let t = 0; t <= dur; t += tickEvery) ticks.push(t)
 
   return (
-    <div className="theme-dark" style={{ position: 'fixed', inset: 0, background: 'var(--bg)', zIndex: 300, display: 'flex', flexDirection: 'column' }}>
+    <div className="theme-dark edit-window" style={{ position: 'fixed', inset: 0, background: 'var(--bg)', zIndex: 300, display: 'flex', flexDirection: 'column' }}>
       {/* ── Top bar ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--border)', background: 'rgba(17,23,38,.85)', backdropFilter: 'blur(12px)', flexShrink: 0, flexWrap: 'wrap' }}>
         {onBack && <button className="btn" onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconChevronLeft size={13} /> {backLabel}</button>}

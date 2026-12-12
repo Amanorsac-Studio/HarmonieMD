@@ -40,7 +40,7 @@ export default function Announcements() {
     <div>
       <div className="page-hdr">
         <div>
-          <h1>📢 Announcements</h1>
+          <h1>Notices</h1>
           <p>Team-wide messages from your Music Director</p>
         </div>
         <div className="page-hdr-r">

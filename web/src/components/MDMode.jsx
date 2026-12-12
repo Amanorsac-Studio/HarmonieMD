@@ -128,7 +128,7 @@ export default function MDMode() {
   return (
     <div className="theme-dark studio-surface">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <button className="btn" onClick={goBack} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconChevronLeft size={13} /> {songReturnTo === 'library' ? 'Library' : 'Back'}</button>
+        <button className="btn web-back" onClick={goBack} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconChevronLeft size={13} /> {songReturnTo === 'library' ? 'Library' : 'Back'}</button>
         {song && <>
           <span style={{ fontSize: 14, fontWeight: 700 }}>{song.title}</span>
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>Key of {song.key} · {song.bpm} BPM</span>

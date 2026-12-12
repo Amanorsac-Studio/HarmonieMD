@@ -30,7 +30,7 @@ export default function MiniPlayer() {
   function handleGoToSong() { setPage('song', currentSetlistId, currentSongId) }
 
   return (
-    <div style={{
+    <div className="mini-player" style={{
       position: 'fixed',
       bottom: 0, left: 0, right: 0,
       zIndex: 999,

@@ -6,7 +6,7 @@
     "allowMixedContent": false
   },
   "ios": {
-    "contentInset": "always",
+    "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false
   },
   "server": {
@@ -16,6 +16,13 @@
   "plugins": {
     "CapacitorHttp": {
       "enabled": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    },
+    "StatusBar": {
+      "overlaysWebView": false
     }
   }
 }

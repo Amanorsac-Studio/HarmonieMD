@@ -1,0 +1,408 @@
+/* ============================================================================
+   HarmonieMD inside the iPhone, iPad and Android apps.
+   Everything here is scoped to html.app (set by lib/native.js), so the website
+   is untouched. Follows the platform conventions: iOS (SF type, large titles,
+   translucent bars, edge swipe, sheets) and Android (Material 3 type, top app
+   bar, navigation bar with a pill indicator).
+   ============================================================================ */
+
+html.app{
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);
+  --sar:env(safe-area-inset-right,0px);
+  --nbh:44px;                                     /* nav bar row */
+  --tabh:49px;                                    /* tab bar row */
+  --bar-bg:rgba(249,248,245,.82);
+  --bar-line:rgba(32,39,36,.14);
+  --press:rgba(32,39,36,.07);
+  --tint:var(--accent);                           /* nav, tab and link text */
+  --sys-font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Helvetica Neue',system-ui,sans-serif;
+  height:100%;
+  overflow:hidden;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+html.app.android{
+  --nbh:64px;
+  --tabh:80px;
+  --bar-bg:var(--bg);
+  --sys-font:Roboto,'Google Sans','Noto Sans',system-ui,sans-serif;
+}
+html.app{--serif:var(--sys-font)}
+html.app body{
+  font-family:var(--sys-font);
+  font-size:15px;
+  letter-spacing:0;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+html.app.ios body{letter-spacing:-.01em}
+html.app #root{height:100%;display:flex;flex-direction:column}
+html.app input,html.app textarea,html.app [contenteditable]{-webkit-user-select:text;user-select:text}
+/* 16px fields: iOS zooms into anything smaller */
+html.app input:not([type=range]):not([type=checkbox]):not([type=radio]),
+html.app textarea,html.app select{font-size:16px!important}
+html.app button,html.app a,html.app [role=button]{touch-action:manipulation}
+html.app .badge,html.app h2 span{font-family:var(--sys-font)}
+
+/* The website's own chrome is replaced by the app's. */
+html.app .topbar,html.app .web-back{display:none!important}
+
+/* Touch: no hover lifts, a pressed state instead. */
+@media (hover:none){
+  html.app .btn:hover,html.app .card:hover,html.app [class*=card]:hover{transform:none!important}
+}
+html.app .btn:active,html.app .card:active,html.app .aw-primary:active,html.app .aw-secondary:active,
+html.app .sidebar button:active,html.app .nb-btn:active,html.app .nb-back:active{opacity:.6;transition:opacity 0s}
+html.app .btn{min-height:40px}
+html.app .ibtn{min-width:36px;min-height:36px}
+
+/* ── Shell ─────────────────────────────────────────────────────────────── */
+html.app .app-native{
+  position:relative;
+  height:100%;
+  height:100dvh;
+  display:flex;flex-direction:row;
+  overflow:hidden;
+  background:var(--bg);
+}
+html.app .app-main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+
+/* ── Nav bar ───────────────────────────────────────────────────────────── */
+html.app .nb{
+  flex-shrink:0;
+  position:relative;z-index:20;
+  padding-top:var(--sat);
+  padding-left:var(--sal);padding-right:var(--sar);
+  background:var(--bg);
+  transition:background-color .2s,box-shadow .2s;
+}
+html.app.ios .nb.scrolled,html.app.ios .nb.always{
+  background:var(--bar-bg);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);
+  backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 .5px 0 var(--bar-line);
+}
+html.app.android .nb.scrolled{background:color-mix(in srgb,var(--accent) 7%,var(--bg))}
+html.app .nb-row{
+  height:var(--nbh);
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  padding:0 8px;
+}
+html.app.android .nb-row{grid-template-columns:auto 1fr auto;padding:0 4px;gap:4px}
+html.app .nb-left{display:flex;align-items:center;min-width:0}
+html.app .nb-right{display:flex;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+html.app .nb-title{
+  font-size:17px;font-weight:600;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  max-width:62vw;text-align:center;
+  opacity:0;transform:translateY(4px);
+  transition:opacity .18s,transform .18s;
+}
+html.app.android .nb-title{font-size:22px;font-weight:400;text-align:left;max-width:none;padding-left:12px}
+html.app.android .nb-left:not(:empty)+.nb-title{padding-left:4px}
+html.app .nb.scrolled .nb-title,html.app .nb.always .nb-title{opacity:1;transform:none}
+html.app .nb-back,html.app .nb-btn,html.app .nb-text{
+  appearance:none;border:0;background:none;color:var(--tint);
+  display:inline-flex;align-items:center;gap:0;
+  min-height:44px;min-width:44px;padding:0 6px;
+  font-size:17px;font-weight:400;cursor:pointer;
+}
+html.app .nb-back{margin-left:-6px;max-width:42vw}
+html.app .nb-back svg{flex-shrink:0}
+html.app .nb-back-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:-2px}
+html.app .nb-btn{justify-content:center}
+html.app .nb-text{font-weight:600;padding:0 10px}
+html.app.android .nb-back,html.app.android .nb-btn{
+  width:48px;height:48px;min-width:48px;padding:0;justify-content:center;border-radius:50%;color:var(--text);margin:0;
+}
+html.app.android .nb-back:active,html.app.android .nb-btn:active{background:var(--press);opacity:1}
+html.app.android .nb-text{font-size:14px;font-weight:500;letter-spacing:.01em}
+
+/* Dark studio screen */
+html.app .nb.nb-dark{--bar-bg:rgba(10,14,23,.86);--bar-line:rgba(255,255,255,.12);background:#0a0e17}
+html.app .nb.nb-dark .nb-title{color:#eef1fb}
+html.app .nb.nb-dark .nb-back,html.app .nb.nb-dark .nb-btn{color:#9FD4BA}
+html.app .theme-dark-screen{background:#0a0e17}
+html.app .theme-dark-screen .app-content{background:#0a0e17}
+
+/* Segmented control under the bar (MD Mode / Choir Mode) */
+html.app .nb-sub{flex-shrink:0;padding:6px 16px 10px;background:var(--bg);position:relative;z-index:19}
+html.app .theme-dark-screen .nb-sub{background:#0a0e17}
+html.app .seg{
+  display:flex;gap:2px;padding:2px;border-radius:9px;
+  background:rgba(118,118,128,.12);
+}
+html.app .seg button{
+  flex:1;appearance:none;border:0;background:none;color:var(--text);
+  height:30px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:background-color .2s,box-shadow .2s;
+}
+html.app .seg button.on{background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+html.app .theme-dark-screen .seg{background:rgba(118,118,128,.24)}
+html.app .theme-dark-screen .seg button{color:#eef1fb}
+html.app .theme-dark-screen .seg button.on{background:#636366}
+html.app.android .seg{background:none;border:1px solid var(--border-strong);border-radius:999px;padding:0;gap:0;overflow:hidden}
+html.app.android .seg button{border-radius:0;height:40px;font-weight:500}
+html.app.android .seg button+button{border-left:1px solid var(--border-strong)}
+html.app.android .seg button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:none}
+html.app.android .theme-dark-screen .seg button.on{background:rgba(159,212,186,.22)}
+
+/* ── Page area ─────────────────────────────────────────────────────────── */
+html.app .app-content{
+  flex:1;min-height:0;
+  overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  padding:0 16px calc(var(--tabh) + var(--sab) + 24px);
+  padding-left:calc(16px + var(--sal));padding-right:calc(16px + var(--sar));
+  position:relative;
+}
+html.app .app-content.with-mini{padding-bottom:calc(var(--tabh) + var(--sab) + 96px)}
+html.app .app-page{min-height:100%;will-change:auto}
+
+/* Large title: the page's own h1 */
+html.app .page-hdr{margin:2px 0 18px;align-items:flex-end}
+html.app .page-hdr h1{font-family:var(--sys-font);font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.2}
+html.app.android .page-hdr h1{font-size:28px;font-weight:400;letter-spacing:0}
+html.app .page-hdr p{font-size:14px}
+
+/* Cards breathe a little more on a phone, keep the platform radius */
+html.app.ios .card{border-radius:14px}
+html.app.android .card{border-radius:16px}
+
+/* ── Transitions ───────────────────────────────────────────────────────── */
+@keyframes hmd-push{from{transform:translateX(100%)}to{transform:none}}
+@keyframes hmd-pop{from{transform:translateX(-30%);opacity:.6}to{transform:none;opacity:1}}
+@keyframes hmd-fade{from{opacity:0}to{opacity:1}}
+@keyframes hmd-a-push{from{transform:translateX(12%);opacity:0}to{transform:none;opacity:1}}
+@keyframes hmd-a-pop{from{transform:translateX(-12%);opacity:0}to{transform:none;opacity:1}}
+html.app.ios .app-page.t-push{animation:hmd-push .38s cubic-bezier(.2,.8,.2,1)}
+html.app.ios .app-page.t-pop{animation:hmd-pop .32s cubic-bezier(.2,.8,.2,1)}
+html.app.android .app-page.t-push{animation:hmd-a-push .3s cubic-bezier(.2,0,0,1)}
+html.app.android .app-page.t-pop{animation:hmd-a-pop .3s cubic-bezier(.2,0,0,1)}
+html.app .app-page.t-fade{animation:hmd-fade .2s ease-out}
+html.app .app-page.swiping{transition:none;box-shadow:-8px 0 24px rgba(0,0,0,.12);background:var(--bg)}
+html.app .app-page:not(.swiping){transition:transform .18s ease-out}
+@media (prefers-reduced-motion:reduce){
+  html.app .app-page{animation:hmd-fade .15s ease-out!important}
+  html.app .app-page:not(.swiping){transition:none}
+}
+
+/* ── Pull to refresh ───────────────────────────────────────────────────── */
+html.app .ptr{
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  margin:0 -16px;
+}
+html.app .ptr:not(.spinning){transition:height .2s ease-out}
+html.app .ptr-spin{
+  width:22px;height:22px;border-radius:50%;
+  border:2.5px solid var(--border-strong);border-top-color:var(--accent);
+}
+html.app .ptr.ready .ptr-spin{border-color:var(--accent);border-top-color:transparent}
+html.app .ptr.spinning .ptr-spin{animation:spin .8s linear infinite;opacity:1!important}
+html.app.android .ptr-spin{
+  width:36px;height:36px;border-width:3px;
+  background:var(--surface);box-shadow:var(--shadow-md);
+  border-color:transparent;border-top-color:var(--accent);border-right-color:var(--accent);
+}
+
+/* ── Tab bar (phones) ──────────────────────────────────────────────────── */
+html.app .nb-tabs{
+  position:absolute;left:0;right:0;bottom:0;z-index:30;
+  display:flex;
+  padding:0 var(--sar) var(--sab) var(--sal);
+  height:calc(var(--tabh) + var(--sab));
+  transition:transform .25s cubic-bezier(.2,.8,.2,1);
+}
+html.app.ios .nb-tabs{
+  background:var(--bar-bg);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);
+  backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 -.5px 0 var(--bar-line);
+}
+html.app.android .nb-tabs{background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+html.app .nb-tabs.hidden,html.app.kb-open .nb-tabs{transform:translateY(110%);pointer-events:none}
+html.app .nb-tabs button{
+  flex:1;appearance:none;border:0;background:none;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding-top:6px;gap:2px;
+  color:var(--muted2);
+  font-size:10px;font-weight:500;letter-spacing:.01em;
+}
+html.app.ios .nb-tabs button.on{color:var(--tint)}
+html.app .nb-tab-ic{display:flex;align-items:center;justify-content:center}
+html.app.android .nb-tabs button{padding-top:12px;gap:4px;font-size:12px;color:var(--muted)}
+html.app.android .nb-tab-ic{width:64px;height:32px;border-radius:16px;transition:background-color .2s}
+html.app.android .nb-tabs button.on .nb-tab-ic{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--tint)}
+html.app.android .nb-tabs button.on{color:var(--text);font-weight:700}
+
+/* ── Mini player floats above the tab bar ──────────────────────────────── */
+html.app .mini-player{
+  position:absolute!important;
+  left:calc(8px + var(--sal))!important;right:calc(8px + var(--sar))!important;
+  bottom:calc(var(--tabh) + var(--sab) + 8px)!important;
+  height:60px!important;
+  padding:0 14px!important;gap:12px!important;
+  border:0!important;border-radius:14px!important;
+  background:var(--bar-bg)!important;
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  box-shadow:0 6px 24px rgba(0,0,0,.14),0 0 0 .5px var(--bar-line)!important;
+  z-index:29!important;
+}
+html.app.android .mini-player{background:var(--surface)!important;border-radius:16px!important}
+html.app.kb-open .mini-player{display:none!important}
+
+/* ── iPad and large screens: sidebar instead of tabs ───────────────────── */
+html.app .sidebar{display:none}
+@media (min-width:768px){
+  html.app .sidebar{
+    display:flex;flex-direction:column;flex-shrink:0;
+    width:280px;
+    padding:calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px) calc(12px + var(--sal));
+    background:var(--panel2);
+    border-right:.5px solid var(--bar-line);
+    overflow-y:auto;
+  }
+  html.app .nb-tabs{display:none}
+  html.app .app-content{padding:0 32px calc(var(--sab) + 32px)}
+  html.app .app-content.with-mini{padding-bottom:calc(var(--sab) + 104px)}
+  html.app .app-page{max-width:1100px;margin:0 auto}
+  html.app .mini-player{bottom:calc(var(--sab) + 12px)!important;left:12px!important;right:16px!important;max-width:760px;margin:0 auto}
+  html.app .nb-row{padding:0 16px}
+  html.app .nb-sub{padding:6px 32px 10px}
+  html.app .nb-sub .seg{max-width:420px;margin:0 auto}
+}
+html.app .sb-head{padding:8px 10px 18px}
+html.app .sb-brand{font-size:22px;font-weight:700;color:var(--text);letter-spacing:-.01em}
+html.app .sb-brand span{color:var(--tint)}
+html.app .sb-items{display:flex;flex-direction:column;gap:2px;flex:1}
+html.app .sidebar button{
+  appearance:none;border:0;background:none;cursor:pointer;
+  display:flex;align-items:center;gap:12px;
+  height:44px;padding:0 12px;border-radius:10px;
+  color:var(--text);font-size:17px;font-weight:400;text-align:left;
+}
+html.app .sidebar button svg{color:var(--tint)}
+html.app .sidebar button.on{background:var(--accent);color:#fff}
+html.app .sidebar button.on svg{color:#fff}
+html.app.android .sidebar button{border-radius:999px;height:56px;padding:0 16px;font-size:14px;font-weight:500}
+html.app.android .sidebar button.on{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--text)}
+html.app.android .sidebar button.on svg{color:var(--accent)}
+html.app .sb-foot{padding:12px 10px 0;border-top:.5px solid var(--bar-line)}
+html.app .sb-me{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--text)}
+html.app .sb-av{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  background:var(--accent);color:#fff;font-size:12px;font-weight:700;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+
+/* ── Dialogs become bottom sheets on phones ────────────────────────────── */
+@keyframes hmd-sheet{from{transform:translateY(100%)}to{transform:none}}
+@media (max-width:767px){
+  html.app .modal-overlay{align-items:flex-end;backdrop-filter:none;-webkit-backdrop-filter:none}
+  html.app .modal{
+    width:100%!important;max-width:100%!important;
+    max-height:calc(100% - var(--sat) - 12px);overflow-y:auto;
+    border:0;border-radius:14px 14px 0 0;
+    padding:28px 20px calc(20px + var(--sab));
+    animation:hmd-sheet .34s cubic-bezier(.2,.8,.2,1);
+    position:relative;
+  }
+  html.app.android .modal{border-radius:28px 28px 0 0}
+  html.app .modal::before{
+    content:'';position:absolute;top:8px;left:50%;transform:translateX(-50%);
+    width:36px;height:5px;border-radius:3px;background:var(--border-strong);
+  }
+  html.app .modal-btns{flex-direction:column-reverse;align-items:stretch}
+  html.app .modal-btns .btn{height:50px;justify-content:center;font-size:17px;border-radius:12px}
+}
+@media (min-width:768px){
+  html.app .modal{border-radius:14px}
+  html.app.android .modal{border-radius:28px}
+}
+
+/* ── Welcome screen (signed out) ───────────────────────────────────────── */
+html.app .aw{
+  height:100%;height:100dvh;
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:calc(var(--sat) + 40px) calc(24px + var(--sar)) calc(var(--sab) + 20px) calc(24px + var(--sal));
+  background:var(--bg);
+  overflow-y:auto;
+  max-width:560px;margin:0 auto;width:100%;
+}
+html.app .aw-top{display:flex;flex-direction:column;align-items:flex-start}
+html.app .aw-icon{width:84px;height:84px;border-radius:19px;box-shadow:0 8px 24px rgba(32,76,59,.25)}
+html.app .aw-name{font-size:34px;font-weight:700;margin-top:22px;color:var(--text);letter-spacing:.005em}
+html.app .aw-name span{color:var(--tint)}
+html.app .aw-tag{font-size:19px;line-height:1.35;color:var(--text-dim);margin-top:8px}
+html.app .aw-points{list-style:none;margin-top:30px;display:flex;flex-direction:column;gap:16px}
+html.app .aw-points li{font-size:15px;line-height:1.45;color:var(--muted);padding-left:18px;position:relative}
+html.app .aw-points li::before{content:'';position:absolute;left:0;top:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+html.app .aw-points b{color:var(--text);font-weight:600}
+html.app .aw-actions{display:flex;flex-direction:column;gap:10px;margin-top:32px}
+html.app .aw-primary,html.app .aw-secondary{
+  appearance:none;border:0;cursor:pointer;
+  height:50px;border-radius:12px;font-size:17px;font-weight:600;
+}
+html.app .aw-primary{background:var(--accent);color:#fff}
+html.app .aw-secondary{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--tint)}
+html.app.android .aw-primary,html.app.android .aw-secondary{height:48px;border-radius:999px;font-size:15px;font-weight:500}
+html.app .aw-link{appearance:none;border:0;background:none;color:var(--tint);font-size:15px;height:44px;cursor:pointer}
+
+/* Signed-out sub-screens (auth, guest explore) reuse the shell */
+html.app .app-guest{height:100%;height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
+html.app .app-guest .app-content{padding-bottom:calc(var(--sab) + 24px)}
+
+/* ── Dark mode follows the phone ───────────────────────────────────────── */
+@media (prefers-color-scheme:dark){
+  html.app:not(.force-light){
+    color-scheme:dark;
+    --bg:#000000;--surface:#1c1c1e;--panel:#1c1c1e;--panel2:#1c1c1e;--panel3:#2c2c2e;
+    --border:#38383a;--border-soft:#2c2c2e;--border-strong:#48484a;
+    --text:#f2f2f7;--text-dim:#d1d1d6;--muted:#98989f;--muted2:#8e8e93;
+    --accent:#2E7D5A;--accent-hi:#38936B;--accent-lo:#256B4C;--accent-glow:rgba(79,174,132,.3);--tint:#5FBF92;
+    --accent2:#9FD4BA;--accent2-lo:#3E8E6A;
+    --song:#30d158;--soprano:#bf9eff;--alto:#40d6c4;--tenor:#ffd60a;--bass:#ff9f0a;
+    --red:#ff6961;--yellow:#ffd60a;--green:#30d158;
+    --ok-bg:#0f2e20;--ok-fg:#5fd39a;--ok-line:#1d5a3e;
+    --warn-bg:#33270a;--warn-fg:#ffd60a;--warn-line:#5c4710;
+    --bad-bg:#3a1513;--bad-fg:#ff6961;--bad-line:#5e201c;
+    --info-bg:#132a20;--info-fg:#9FD4BA;
+    --key-bg:#2E2A44;--key-fg:#CFC6FF;
+    --field-bg:#1c1c1e;--well-bg:#111113;--header-bg:rgba(0,0,0,.8);--overlay:rgba(0,0,0,.55);
+    --shadow-sm:none;--shadow-md:0 4px 16px rgba(0,0,0,.5);--shadow-lg:0 12px 40px rgba(0,0,0,.6);
+    --bar-bg:rgba(22,22,24,.8);--bar-line:rgba(255,255,255,.15);--press:rgba(255,255,255,.1);
+  }
+  html.app.android:not(.force-light){--bg:#121413;--surface:#1d201f;--panel:#1d201f;--panel2:#1a1c1b;--panel3:#272a29;--bar-bg:#121413}
+  html.app:not(.force-light) .sidebar{background:#0f0f10}
+  html.app:not(.force-light) .seg button.on{background:#636366}
+  html.app:not(.force-light) .aw-icon{box-shadow:none}
+  html.app:not(.force-light) .modal{background:var(--panel)}
+  html.app:not(.force-light) .sidebar button.on{background:var(--accent-lo)}
+  html.app.android:not(.force-light) .sidebar button.on{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+}
+
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ── Full-screen studio (EditWindow) keeps clear of the notch and home bar ── */
+html.app .edit-window{padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+
+/* ── Set list rows on phones: title on top, actions underneath ─────────── */
+@media (max-width:767px){
+  html.app .sl-card{display:grid;grid-template-columns:44px 1fr;gap:4px 14px;padding:14px 16px;align-items:start}
+  html.app .sl-info{grid-column:2}
+  html.app .sl-title{font-size:17px;font-weight:600}
+  html.app .sl-meta{font-size:13px;gap:12px}
+  html.app .sl-desc{font-size:13px}
+  html.app .sl-actions{grid-column:1 / -1;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:.5px solid var(--border)}
+  html.app .sl-actions .btn-teal{margin-left:auto}
+}

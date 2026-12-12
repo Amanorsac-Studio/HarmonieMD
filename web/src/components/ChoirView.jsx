@@ -120,7 +120,7 @@ export default function ChoirView() {
     <div>
       <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={goBack} style={{ flexShrink: 0 }}>← {songReturnTo === 'library' ? 'Library' : 'Setlist'}</button>
+          <button className="btn web-back" onClick={goBack} style={{ flexShrink: 0 }}>← {songReturnTo === 'library' ? 'Library' : 'Setlist'}</button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{song?.title || 'No song'}</div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 10, flexWrap: 'wrap' }}>

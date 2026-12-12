@@ -21,6 +21,61 @@ import Landing from './Landing'
 import { pendingJoinCode, clearPendingJoinCode } from '../lib/joinLink'
 import { pendingSetlist, clearPendingSetlist, previewSetlist, whenText } from '../lib/shareLink'
 import '../styles/global.css'
+import '../styles/native.css'
+import { isApp, initNative, setBackHandler } from '../lib/native'
+import AppFrame from './AppFrame'
+import { NavBar, AppWelcome } from './NativeShell'
+
+// Signed out, inside the app: a welcome screen instead of the website's homepage.
+function AppGuest({ wantsAuth, setWantsAuth, browsing, setBrowsing, authMode, setAuthMode, shared }) {
+  const { page, explorerSongs, explorerSongId, setPage } = useStore()
+  if (!wantsAuth && !browsing) {
+    return (
+      <div className="app-shell app-native app-guest">
+        <AppWelcome
+          onSignUp={() => { setAuthMode('signup'); setWantsAuth(true) }}
+          onSignIn={() => { setAuthMode('signin'); setWantsAuth(true) }}
+          onExplore={() => { setPage('explore'); setBrowsing(true) }} />
+      </div>
+    )
+  }
+  if (wantsAuth) {
+    const mode = pendingJoinCode() ? 'signup' : (authMode || 'signin')
+    return (
+      <div className="app-shell app-native app-guest">
+        <div className="app-main">
+          <NavBar title={mode === 'signup' ? 'Create account' : 'Sign in'} alwaysTitle back={() => setWantsAuth(false)} backLabel="Welcome" />
+          <main className="content app-content">
+            {pendingJoinCode() && (
+              <div className="join-banner" role="status">
+                You're joining a team with the code <strong>{pendingJoinCode()}</strong>. Create an account, or sign in, to continue.
+              </div>
+            )}
+            {!pendingJoinCode() && pendingSetlist() && (
+              <div className="join-banner" role="status">
+                {shared ? <>Sign in to open <strong>{shared.title}</strong>{shared.team ? ` from ${shared.team}` : ''}.</> : <>Sign in to open the set list you were sent.</>}
+              </div>
+            )}
+            <AuthScreen initialMode={mode} />
+          </main>
+        </div>
+      </div>
+    )
+  }
+  const song = page === 'explore-song' ? explorerSongs.find(s => s.id === explorerSongId) : null
+  return (
+    <div className="app-shell app-native app-guest">
+      <div className="app-main">
+        <NavBar title={song ? song.title : 'Explore'} alwaysTitle
+          back={song ? () => setPage('explore') : () => setBrowsing(false)} backLabel={song ? 'Explore' : 'Welcome'}
+          right={<button type="button" className="nb-text" onClick={() => { setAuthMode('signin'); setWantsAuth(true) }}>Sign in</button>} />
+        <main className="content app-content">
+          {page === 'explore-song' ? <ExplorePlayer /> : <Explorer />}
+        </main>
+      </div>
+    </div>
+  )
+}
 
 // Signed-out visitors can browse Explore and listen to public songs with no
 // account. An account is only required to join/create a team or to rate.
@@ -34,6 +89,19 @@ function GuestShell() {
   }, [])
   // Visitors land on the homepage; "Explore songs" opens the guest listening pages.
   const [browsing, setBrowsing] = useState(() => window.location.hash === '#explore')
+
+  const [authMode, setAuthMode] = useState(null)
+  useEffect(() => {
+    if (!isApp) return
+    setBackHandler(() => {
+      if (useStore.getState().page === 'explore-song') { useStore.getState().setPage('explore'); return true }
+      if (wantsAuth || browsing) { setWantsAuth(false); setBrowsing(false); return true }
+      return false
+    })
+    return () => setBackHandler(null)
+  }, [wantsAuth, browsing])
+
+  if (isApp) return <AppGuest {...{ wantsAuth, setWantsAuth, browsing, setBrowsing, authMode, setAuthMode, shared }} />
 
   if (!wantsAuth && !browsing) {
     return <Landing onLogin={() => setWantsAuth(true)} onExplore={() => setBrowsing(true)}
@@ -100,7 +168,7 @@ export default function App() {
     explorerSongs, explorerSongId,
   } = useStore()
 
-  useEffect(() => { initAuth() }, [])
+  useEffect(() => { initAuth(); initNative() }, [])
   // Already on a team: an old invite code has done its job.
   useEffect(() => { if (teamMember) clearPendingJoinCode() }, [teamMember])
 
@@ -304,6 +372,11 @@ export default function App() {
   else if (page === 'profile') content = <ProfilePage />
   else if (page === 'song') {
     content = (!showMDTab || mode === 'choir') ? <ChoirView /> : <MDMode />
+  }
+
+  if (isApp) {
+    return <AppFrame content={content} showMiniPlayer={showMiniPlayer} payNote={payNote} onDismissPayNote={() => setPayNote(null)}
+      handleSetPage={handleSetPage} isMD={isMD} showMDTab={showMDTab} />
   }
 
   return (

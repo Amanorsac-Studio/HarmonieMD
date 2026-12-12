@@ -84,7 +84,7 @@ export default function ExplorePlayer() {
 
   return (
     <div>
-      <button className="btn" onClick={() => { stopAllAudio(); setPage('explore') }} style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+      <button className="btn web-back" onClick={() => { stopAllAudio(); setPage('explore') }} style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
         <IconChevronLeft size={13} /> Back to Explore
       </button>
 
