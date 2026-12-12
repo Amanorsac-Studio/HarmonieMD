@@ -30,7 +30,7 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
   } else if (page === 'explore-song') { back = () => { stopAllAudio(); setPage('explore') }; backLabel = 'Explore' }
 
   const titles = {
-    setlists: 'Setlists', explore: 'Explore', announcements: 'Notices', team: 'Team', profile: 'Profile',
+    setlists: 'Setlists', explore: 'Explore', announcements: 'Notices', team: 'Team', profile: teamMember?.name || 'Me',
     library: 'Song Library', detail: sl?.title || 'Set list', song: song?.title || 'Song', 'explore-song': exSong?.title || 'Song',
   }
   const title = titles[page] || 'HarmonieMD'
@@ -96,7 +96,7 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
         header={<div className="sb-brand">Harmonie<span>MD</span></div>}
         footer={<div className="sb-me"><span className="sb-av">{teamMember?.initials}</span><span>{teamMember?.name}</span></div>} />
       <div className="app-main">
-        <NavBar title={title} back={back} backLabel={backLabel.length > 12 ? 'Back' : backLabel} right={right} scrolled={scrolled} alwaysTitle={page === 'song'} dark={darkScreen} />
+        <NavBar title={title} back={back} backLabel={backLabel.length > 12 ? 'Back' : backLabel} right={right} scrolled={scrolled} alwaysTitle={page === 'song' || page === 'profile'} dark={darkScreen} />
         {page === 'song' && showMDTab && (
           <div className="nb-sub">
             <div className="seg" role="tablist" aria-label="View">

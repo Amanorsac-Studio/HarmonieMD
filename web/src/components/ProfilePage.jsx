@@ -6,7 +6,8 @@ import { stopAllAudio } from '../audio/engine'
 
 const PARTS = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Keys', 'Drums', 'Guitar', 'Music Director']
 
-export default function ProfilePage() {
+/** mode: 'all' (the website page), 'profile' or 'password' (the app's sheets). onDone runs after a save. */
+export default function ProfilePage({ mode = 'all', onDone }) {
   const { teamMember, authUser, updateMyProfile, changeMyPassword, signOut } = useStore()
 
   const [name, setName] = useState(teamMember?.name || '')
@@ -37,6 +38,7 @@ export default function ProfilePage() {
     setBusy(false)
     if (res.error) { setErr(res.error); return }
     setAvatarFile(null); setAvatarPreview('')
+    if (onDone) { onDone(); return }
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
   }
@@ -50,22 +52,24 @@ export default function ProfilePage() {
     setPwBusy(false)
     if (res.error) { setPwErr(res.error); return }
     setPw1(''); setPw2('')
+    if (onDone) { onDone(); return }
     setPwSaved(true)
     setTimeout(() => setPwSaved(false), 3000)
   }
 
   const avatarSrc = avatarPreview || teamMember?.avatarUrl
 
+  const all = mode === 'all'
   return (
-    <div style={{ maxWidth: 520 }}>
-      <div className="page-hdr">
+    <div style={{ maxWidth: all ? 520 : undefined }}>
+      {all && <div className="page-hdr">
         <div>
           <h1>Profile</h1>
           <p>Your photo, bio, and account settings</p>
         </div>
-      </div>
+      </div>}
 
-      <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '20px', marginBottom: 16 }}>
+      {(all || mode === 'profile') && <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '20px', marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 18 }}>
           <div style={{
             width: 72, height: 72, borderRadius: '50%', flexShrink: 0, overflow: 'hidden',
@@ -101,11 +105,11 @@ export default function ProfilePage() {
         {saved && <div style={{ background: 'var(--ok-bg)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)', display: 'flex', alignItems: 'center', gap: 6 }}><IconCheck size={13} /> Profile saved</div>}
 
         <button className="btn btn-primary" onClick={handleSave} disabled={busy}>{busy ? 'Saving…' : 'Save Profile'}</button>
-      </div>
+      </div>}
 
-      <AvailabilityPanel />
+      {all && <AvailabilityPanel />}
 
-      <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '20px' }}>
+      {(all || mode === 'password') && <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '20px' }}>
         <h3 style={{ margin: '0 0 4px', fontSize: 14 }}>Change Password</h3>
         <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 14px' }}>Set a new password for signing in.</p>
         <div className="mfield"><label>New password</label><input type="password" value={pw1} onChange={e => setPw1(e.target.value)} placeholder="At least 6 characters" /></div>
@@ -115,10 +119,10 @@ export default function ProfilePage() {
         {pwSaved && <div style={{ background: 'var(--ok-bg)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)' }}>Password updated</div>}
 
         <button className="btn btn-primary" onClick={handleChangePassword} disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update Password'}</button>
-      </div>
+      </div>}
 
-      <button type="button" className="btn btn-red" style={{ marginTop: 16, width: '100%', justifyContent: 'center', minHeight: 44 }}
-        onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>
+      {all && <button type="button" className="btn btn-red" style={{ marginTop: 16, width: '100%', justifyContent: 'center', minHeight: 44 }}
+        onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>}
     </div>
   )
 }

@@ -24,6 +24,8 @@ import '../styles/global.css'
 import '../styles/native.css'
 import { isApp, initNative, setBackHandler } from '../lib/native'
 import AppFrame from './AppFrame'
+import AppMe from './AppMe'
+import AppExplore from './AppExplore'
 import { NavBar, AppWelcome } from './NativeShell'
 
 // Signed out, inside the app: a welcome screen instead of the website's homepage.
@@ -66,11 +68,11 @@ function AppGuest({ wantsAuth, setWantsAuth, browsing, setBrowsing, authMode, se
   return (
     <div className="app-shell app-native app-guest">
       <div className="app-main">
-        <NavBar title={song ? song.title : 'Explore'} alwaysTitle
+        <NavBar title={song ? song.title : 'Explore'} alwaysTitle={!!song}
           back={song ? () => setPage('explore') : () => setBrowsing(false)} backLabel={song ? 'Explore' : 'Welcome'}
           right={<button type="button" className="nb-text" onClick={() => { setAuthMode('signin'); setWantsAuth(true) }}>Sign in</button>} />
         <main className="content app-content">
-          {page === 'explore-song' ? <ExplorePlayer /> : <Explorer />}
+          {page === 'explore-song' ? <ExplorePlayer /> : <AppExplore />}
         </main>
       </div>
     </div>
@@ -108,7 +110,7 @@ function GuestShell() {
     const t = [
       setTimeout(() => { setAuthMode('signin'); setWantsAuth(true) }, 12000),
       setTimeout(() => { setWantsAuth(false); useStore.getState().setPage('explore'); setBrowsing(true) }, 22000),
-      setTimeout(() => { const s = useStore.getState().explorerSongs[0]; if (s) openExplorerSong(s.id) }, 34000),
+      setTimeout(() => { const st = useStore.getState(), s = st.explorerSongs[0]; if (s) st.openExplorerSong(s.id) }, 34000),
     ]
     return () => t.forEach(clearTimeout)
   }, [])
@@ -378,10 +380,10 @@ export default function App() {
   else if (page === 'detail') content = <SetlistDetail />
   else if (page === 'team') content = <TeamPage />
   else if (page === 'library') content = <SongLibrary />
-  else if (page === 'explore') content = <Explorer />
+  else if (page === 'explore') content = isApp ? <AppExplore /> : <Explorer />
   else if (page === 'explore-song') content = <ExplorePlayer />
   else if (page === 'announcements') content = <Announcements />
-  else if (page === 'profile') content = <ProfilePage />
+  else if (page === 'profile') content = isApp ? <AppMe /> : <ProfilePage />
   else if (page === 'song') {
     content = (!showMDTab || mode === 'choir') ? <ChoirView /> : <MDMode />
   }

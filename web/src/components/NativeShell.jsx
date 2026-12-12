@@ -2,7 +2,7 @@
 // a platform nav bar whose title appears as the large title scrolls away,
 // a tab bar on phones, a sidebar on iPad, push / pop / tab transitions,
 // the iOS edge swipe back and pull to refresh.
-import { useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useRef, useState } from 'react'
 import { IconChevronLeft } from './Icons'
 import { haptic, isIOS } from '../lib/native'
 
@@ -61,6 +61,23 @@ export function Sidebar({ items, current, onSelect, header, footer }) {
       {footer && <div className="sb-foot">{footer}</div>}
     </aside>
   )
+}
+
+/** One screen failing to draw shows a message in place; the tabs keep working. */
+class ScreenBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null } }
+  static getDerivedStateFromError(error) { return { error } }
+  componentDidCatch(error, info) { console.error('Screen failed to draw:', error, info?.componentStack) }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="screen-err" role="alert">
+        <b>This screen didn't load</b>
+        <p>Your songs and recordings are safe. Try again, or pick another tab.</p>
+        <button type="button" className="btn btn-primary" onClick={() => this.setState({ error: null })}>Try again</button>
+      </div>
+    )
+  }
 }
 
 /**
@@ -168,7 +185,7 @@ export function AppContent({ children, onScrolled, onRefresh, onSwipeBack, trans
       <div ref={pageRef} key={screenKey}
         className={`app-page t-${transition}${dragging ? ' pulling' : ''}${swipeX ? ' swiping' : ''}`}
         style={swipeX ? { transform: `translateX(${swipeX}px)` } : undefined}>
-        {children}
+        <ScreenBoundary>{children}</ScreenBoundary>
       </div>
     </main>
   )
@@ -192,6 +209,25 @@ export function AppWelcome({ onSignUp, onSignIn, onExplore }) {
         <button type="button" className="aw-primary" onClick={onSignUp}>Create an account</button>
         <button type="button" className="aw-secondary" onClick={onSignIn}>Sign in</button>
         <button type="button" className="aw-link" onClick={onExplore}>Explore songs without an account</button>
+      </div>
+    </div>
+  )
+}
+
+/** A bottom sheet (phones) / centred card (iPad) with a title and a Close button. */
+export function Sheet({ title, onClose, children }) {
+  useEffect(() => {
+    const prev = document.activeElement
+    return () => prev?.focus?.()
+  }, [])
+  return (
+    <div className="modal-overlay sheet-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="sheet-hdr">
+          <span className="sheet-title">{title}</span>
+          <button type="button" className="nb-text sheet-close" onClick={onClose}>Done</button>
+        </div>
+        <div className="sheet-body">{children}</div>
       </div>
     </div>
   )
