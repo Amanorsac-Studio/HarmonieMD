@@ -1,4 +1,5 @@
 import { SITE } from '../lib/shareLink'
+import { canRecordHere } from '../lib/native'
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { normaliseNotes } from '../lib/choirNotes'
@@ -1063,6 +1064,7 @@ export const useStore = create((set, get) => ({
     })
   },
   toggleArm: (songId, trackKey) => {
+    if (!canRecordHere) return
     const songAudio = get().getSongAudio(songId)
     const track = songAudio.tracks[trackKey]
     get().updateSongTrack(songId, trackKey, { armed: !track.armed })

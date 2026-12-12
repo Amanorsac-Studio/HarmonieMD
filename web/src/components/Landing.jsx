@@ -8,7 +8,7 @@ import TalkToUs from './TalkToUs'
 
 const FEATURES = [
   { icon: IconSliders, title: 'Learn your part', text: 'Every song has its own soprano, alto, tenor and bass tracks. Turn yours up, or mute it and sing it yourself.' },
-  { icon: IconMic, title: 'Record at home', text: 'Music directors record each part straight into the song. Every take is kept, so nothing a singer performed is lost.' },
+  { icon: IconMic, title: 'Record at home', text: 'Music directors record each part straight into the song in the HarmonieMD app, or drop in a recording made anywhere else. Every take is kept, so nothing a singer performed is lost.' },
   { icon: IconScissors, title: 'Split any song', desktop: true, text: 'Give it a finished recording and get the instrumental, lead vocal and backing vocals as separate tracks.' },
   { icon: IconSparkle, title: 'Hear the harmonies', desktop: true, text: 'HarmonieMD listens to the choir in a recording and writes out each voice as notes you can play, check and correct.' },
   { icon: IconListMusic, title: 'Choir notes', text: 'A rehearsal sheet for every song: sections, repeats, who sings what. Send it to the group chat as a picture.' },

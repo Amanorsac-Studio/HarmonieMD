@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { canRecordHere } from '../lib/native'
 import { useStore } from '../store/useStore'
 import {
   playAllTracks, stopAllAudio, pauseAudio, resumeAudio, doSeek,
@@ -563,16 +564,16 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
             : isPaused ? <button className="btn bplay" onClick={handleResume} title="Resume (Space)"><IconPlay size={14} /></button>
             : <button className="btn bpause" onClick={handlePause} title="Pause (Space)"><IconPause size={14} /></button>}
           <button className="btn bstop" onClick={handleStop} disabled={!isPlaying} title="Stop"><IconStop size={14} /></button>
-          <button
+          {canRecordHere && <button
             className={`btn${anyRecording ? ' bstop' : ''}`}
             onClick={handleRecord}
             disabled={!armedLane && !anyRecording}
             title={armedLane ? `Record to ${armedLane.label}` : 'ARM a lane first'}
             style={{ display: 'flex', alignItems: 'center', gap: 6, ...(anyRecording ? { animation: 'rpulse 1s infinite' } : {}) }}
-          ><IconRecord size={13} style={{ color: anyRecording ? '#fff' : 'var(--red)' }} /> {anyRecording ? 'Stop Rec' : armedLane ? `Rec → ${armedLane.label}` : 'Rec'}</button>
+          ><IconRecord size={13} style={{ color: anyRecording ? '#fff' : 'var(--red)' }} /> {anyRecording ? 'Stop Rec' : armedLane ? `Rec → ${armedLane.label}` : 'Rec'}</button>}
           <button className={`btn${rtz ? ' bloop' : ''}`} onClick={() => setRtz(v => !v)} title="Return to start position on Stop" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}><IconRTZ size={12} /> RTZ</button>
           {effBpm && <button className={`btn${clickOn ? ' bloop' : ''}`} onClick={() => setClickOn(v => !v)} title={`Metronome (${effBpm} BPM)`} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}><IconMetronome size={12} /> Click</button>}
-          {!isCalibrated && (
+          {canRecordHere && !isCalibrated && (
             <button className="btn" onClick={() => setDevOpen(true)}
               title="Your audio hardware's latency hasn't been measured yet, so recordings may land behind the beat. Click to calibrate."
               style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 5, color: 'var(--yellow)', borderColor: 'var(--yellow)' }}>
@@ -655,7 +656,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
           }, 30)
         }} title="Analyze the song track and suggest a BPM"><IconGauge size={12} /> BPM{effBpm ? ` (${effBpm})` : ''}</button>
         <button className={`btn${inspectorOpen ? ' bloop' : ''}`} style={{ fontSize: 11 }} onClick={() => setInspectorOpen(v => !v)} title="Inspector panel"><IconInfo size={12} /></button>
-        <button className={`btn${devOpen ? ' bloop' : ''}`} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={async () => {
+        {canRecordHere && <button className={`btn${devOpen ? ' bloop' : ''}`} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={async () => {
           if (!devOpen) {
             try {
               await navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t => t.stop()))
@@ -665,7 +666,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
             } catch (e) { console.warn('Device enumeration failed', e) }
           }
           setDevOpen(v => !v)
-        }} title="Audio interface: input & output devices"><IconSliders size={12} /> I/O</button>
+        }} title="Audio interface: input & output devices"><IconSliders size={12} /> I/O</button>}
         <div style={{ marginLeft: 'auto', fontSize: 15, fontFamily: 'JetBrains Mono, monospace', fontWeight: 600, color: 'var(--accent-hi)' }}>
           {fmt(playheadPos * dur)} <span style={{ color: 'var(--muted)', fontSize: 12 }}>/ {fmt(dur)}</span>
         </div>
@@ -766,7 +767,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
                   <div style={{ display: 'flex', gap: 3 }}>
                     <button className={`xbtn${track?.muted ? ' on-m' : ''}`} style={{ width: 22, height: 20, fontSize: 10 }} onClick={() => { const nm = !track?.muted; updateSongTrack(songId, lane.key, { muted: nm }); applyMuteSoloLiveDirect(songId, lane.key, { ...track, muted: nm }) }} title="Mute">M</button>
                     <button className={`xbtn${track?.solo ? ' on-s' : ''}`} style={{ width: 22, height: 20, fontSize: 10 }} onClick={() => { const ns = !track?.solo; updateSongTrack(songId, lane.key, { solo: ns }); applyMuteSoloLiveDirect(songId, lane.key, { ...track, solo: ns }) }} title="Solo">S</button>
-                    {lane.key !== 'song' && (
+                    {canRecordHere && lane.key !== 'song' && (
                       <button className={`xbtn${track?.armed ? ' on-m' : ''}`} style={{ width: 30, height: 20, fontSize: 8 }} onClick={() => toggleArm(songId, lane.key)} title="Arm for recording">●ARM</button>
                     )}
                   </div>
@@ -904,7 +905,9 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
         <span><b>Alt</b>+drag = free adjust (ignore grid)</span><span>·</span>
         <span>Right-click a clip = actions</span><span>·</span>
         <span><b>S</b> split · <b>D</b> dup · <b>Del</b> delete · <b>Space</b> play</span><span>·</span>
-        <span>ARM a lane, then Record in the transport</span><span>·</span>
+        {canRecordHere
+          ? <><span>ARM a lane, then Record in the transport</span><span>·</span></>
+          : <><span>Drop a recorded file on a lane to add it</span><span>·</span></>}
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fbbf24', display: 'inline-block' }} /> = on this device only — press Save to share</span>
       </div>
     </div>

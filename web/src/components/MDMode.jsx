@@ -1,4 +1,5 @@
 import ChoirNotesPanel from './ChoirNotesPanel'
+import { canRecordHere } from '../lib/native'
 import HarmonyPanel from './HarmonyPanel'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
@@ -174,7 +175,9 @@ export default function MDMode() {
       </div>
 
       <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 14 }}>
-        ARM a track before recording, then press Record in the Multi-Track Editor. A new take replaces any take in the same time range — non-overlapping takes elsewhere on the track are kept. Double-click a track to open the editor.
+        {canRecordHere
+          ? <>ARM a track before recording, then press Record in the Multi-Track Editor. A new take replaces any take in the same time range — non-overlapping takes elsewhere on the track are kept. Double-click a track to open the editor.</>
+          : <>Drop a recorded part on its track, or click the track to choose a file (WAV, MP3, M4A, FLAC, AIFF or OGG). Export it from the very start of the song so it lines up, then fine-tune its position in the Multi-Track Editor (double-click a track). To record, use the HarmonieMD app on Windows, Mac, iPhone, iPad or Android: a browser can't keep what you hear and what the mic captures in time.</>}
       </div>
 
       {song && <HarmonyPanel song={song} />}
@@ -212,7 +215,7 @@ export default function MDMode() {
               songId={currentSongId}
               trackKey={key}
               canUpload={isMD || (isAMD && key !== 'song')}
-              canRecord={isMD || (isAMD && key !== 'song')}
+              canRecord={canRecordHere && (isMD || (isAMD && key !== 'song'))}
               onOpenEditor={() => setView('editor')}
             />
           ))}

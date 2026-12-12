@@ -24,6 +24,13 @@ export const isApp = platform === 'ios' || platform === 'android'
 export const isIOS = platform === 'ios'
 export const isAndroid = platform === 'android'
 
+// Recording happens in the apps only: iPhone, iPad and Android (this code
+// inside the app), and the desktop wrapper. Windows and Mac users record in
+// the HarmonieMD desktop app. In a plain browser the timing between what you
+// hear and what the mic captures can't be trusted, so the website takes
+// finished recordings (drag and drop or a file picker) instead.
+export const canRecordHere = native || (typeof window !== 'undefined' && !!window.harmonie?.isDesktop)
+
 if (isApp) {
   const html = document.documentElement
   html.classList.add('app', platform)

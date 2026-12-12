@@ -1,5 +1,6 @@
 // HarmonieMD Audio Engine v5 — public API facade.
 // Same function names as before, so no component import changes are needed.
+import { canRecordHere } from '../lib/native'
 //
 // WHAT CHANGED vs v4:
 // 1. Recording no longer uses MediaRecorder. CaptureEngine records raw PCM
@@ -1253,6 +1254,7 @@ export function songHasLocalClips(songId) {
 
 export function toggleRecording(songId, trackKey) {
   const state = useStore.getState()
+  if (!canRecordHere && !state.recording[trackKey]) return   // the website takes uploads, not recordings
   if (state.recording[trackKey]) stopRecording(trackKey)
   else startRecording(songId, trackKey)
 }
