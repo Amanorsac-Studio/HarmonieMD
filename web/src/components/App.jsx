@@ -101,6 +101,18 @@ function GuestShell() {
     return () => setBackHandler(null)
   }, [wantsAuth, browsing])
 
+  // Simulator screenshots only (CI builds with VITE_SHOT_CYCLE=1; normal builds
+  // drop this): step through the signed-out screens on a timer.
+  useEffect(() => {
+    if (!import.meta.env.VITE_SHOT_CYCLE) return
+    const t = [
+      setTimeout(() => { setAuthMode('signin'); setWantsAuth(true) }, 12000),
+      setTimeout(() => { setWantsAuth(false); useStore.getState().setPage('explore'); setBrowsing(true) }, 22000),
+      setTimeout(() => { const s = useStore.getState().explorerSongs[0]; if (s) openExplorerSong(s.id) }, 34000),
+    ]
+    return () => t.forEach(clearTimeout)
+  }, [])
+
   if (isApp) return <AppGuest {...{ wantsAuth, setWantsAuth, browsing, setBrowsing, authMode, setAuthMode, shared }} />
 
   if (!wantsAuth && !browsing) {

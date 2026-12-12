@@ -89,6 +89,8 @@ body{
   display:flex;flex-direction:column;
   -webkit-font-smoothing:antialiased;
   letter-spacing:-.01em;
+  /* iPhone landscape: keep clear of the notch (viewport-fit=cover) */
+  padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);
 }
 button,input,textarea,select{font-family:inherit}
 ::selection{background:var(--accent-glow)}

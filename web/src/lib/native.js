@@ -40,6 +40,26 @@ if (isApp) {
   if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no')
 }
 
+// ---- safe areas -------------------------------------------------------------------
+// The layout pads with env(safe-area-inset-*). If iOS ever reports 0 at the
+// top in portrait (which would put the bar under the notch), fall back to the
+// status bar height for this screen size.
+function checkSafeArea() {
+  if (!isIOS || !native) return
+  const html = document.documentElement
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'
+  document.body.appendChild(probe)
+  const top = probe.getBoundingClientRect().height
+  probe.remove()
+  const portrait = window.innerHeight > window.innerWidth
+  if (top > 0 || !portrait) { html.style.removeProperty('--sat'); return }
+  const h = Math.max(window.screen.height, window.screen.width)
+  const isPad = Math.min(window.screen.height, window.screen.width) >= 744
+  const fallback = isPad ? 24 : h >= 852 ? 59 : h >= 812 ? 47 : 20
+  html.style.setProperty('--sat', `${fallback}px`)
+}
+
 const dark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches
 
 // ---- haptics ------------------------------------------------------------------
@@ -99,6 +119,9 @@ export function initNative() {
 
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyStatusBar)
   applyStatusBar()
+
+  checkSafeArea()
+  window.addEventListener('resize', () => requestAnimationFrame(checkSafeArea))
 
   if (!native) return
 
