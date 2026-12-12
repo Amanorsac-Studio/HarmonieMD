@@ -13,7 +13,7 @@ on:
     paths: [".github/workflows/ios-simulator-shots.yml"]
 
 permissions:
-  contents: read
+  contents: write   # to attach the screenshots to the sim-shots pre-release
 
 jobs:
   shots:
@@ -78,6 +78,14 @@ jobs:
             xcrun simctl shutdown "$UDID" || true
           done
           ls -la shots
+      - name: Attach to the sim-shots pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view sim-shots >/dev/null 2>&1 || gh release create sim-shots --prerelease \
+            --title "Simulator screenshots" --notes "iOS Simulator screenshots from the latest test run. Not a release."
+          gh release upload sim-shots shots/*.png --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: simulator-shots
