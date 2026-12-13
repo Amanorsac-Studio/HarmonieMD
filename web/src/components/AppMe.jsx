@@ -1,10 +1,11 @@
 // "Me" in the iPhone, iPad and Android apps: a profile in the style people
 // know from social apps (photo, counts, name, bio, a grid of songs), with
-// account settings below. The website keeps ProfilePage as its own page.
+// account settings below (only what the Edit profile and Dates away buttons
+// don't already cover). The website keeps ProfilePage as its own page.
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { stopAllAudio } from '../audio/engine'
-import { IconGrid, IconCheck, IconUsers, IconClock, IconLock, IconChevronRight, IconMusic, IconPencil } from './Icons'
+import { IconGrid, IconCheck, IconUsers, IconLock, IconChevronRight, IconMusic } from './Icons'
 import { Sheet } from './NativeShell'
 import ProfilePage from './ProfilePage'
 import AvailabilityPanel from './AvailabilityPanel'
@@ -97,9 +98,8 @@ export default function AppMe() {
       )}
 
       <div className="me-list">
+        {/* Edit profile and Dates away are the two buttons under your name, so the list keeps only what they don't cover. */}
         <div className="me-list-h">Account</div>
-        <button type="button" onClick={() => setSheet('edit')}><IconPencil size={18} /><span>Name, photo and part</span><IconChevronRight size={16} /></button>
-        <button type="button" onClick={() => setSheet('dates')}><IconClock size={18} /><span>Dates I can't serve</span><IconChevronRight size={16} /></button>
         <button type="button" onClick={() => setSheet('password')}><IconLock size={18} /><span>Change password</span><IconChevronRight size={16} /></button>
         <div className="me-email">{authUser?.email}</div>
         <button type="button" className="me-signout" onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>
