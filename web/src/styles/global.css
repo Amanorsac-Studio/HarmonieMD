@@ -1003,3 +1003,6 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 .sv-done-btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--accent);color:#fff;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
 .ew-tools{display:contents}
 .more-overlay{z-index:400}
+/* Explore, minimal: title with a search button; search, filter and genres open from it */
+.ax-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ax-top .ax-title{margin-bottom:10px}

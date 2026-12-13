@@ -1,9 +1,8 @@
-// Explore in the iPhone, iPad and Android apps. A search bar with a filter
-// button and genre chips that stay put, then: a Featured banner, songs
-// recently added to your team's library, your team's library, genres to
-// browse, and the songs you opened lately on this phone. The full grid of
-// public songs stays at the bottom, and searching or filtering shows only
-// the matching songs. Same catalog and player as the website's Explorer.
+// Explore in the iPhone, iPad and Android apps, kept minimal: the title and a
+// search button, then a Featured banner, the songs you opened lately, your
+// team's library (newest first) and every public song. The search button opens
+// the search box, the filter button and the genre chips, which is where genres
+// are browsed. Same catalog and player as the website's Explorer.
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconSearch, IconStar, IconMusic, IconX, IconRefresh, IconSliders, IconPlay, IconChevronRight } from './Icons'
@@ -50,6 +49,7 @@ export default function AppExplore() {
   const [sort, setSort] = useState('az')        // 'az' | 'top'
   const [mine, setMine] = useState(false)       // only my team's songs
   const [filters, setFilters] = useState(false) // the filter panel is open
+  const [finding, setFinding] = useState(false) // search, filter and genres are showing
   const [recent] = useState(getRecent)
   useEffect(() => { loadExplorer() }, [loadExplorer])
 
@@ -66,9 +66,9 @@ export default function AppExplore() {
 
   const rated = [...explorerSongs].filter(s => s.avgRating > 0).sort((a, b) => b.avgRating - a.avgRating || b.ratingCount - a.ratingCount)
   const featured = rated[0] || null
-  const newest = [...library].filter(s => s.createdAt).sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)).slice(0, 4)
-  const genres = cats.filter(c => c !== 'All').map(c => ({ name: c, count: explorerSongs.filter(s => (s.category || 'Other') === c).length, cover: explorerSongs.find(s => (s.category || 'Other') === c && s.coverImageUrl) }))
-  const lately = recent.filter(r => r.kind === 'explore' ? explorerSongs.some(s => s.id === r.id) : library.some(s => s.id === r.id)).slice(0, 5)
+  // Your team's library, newest first, so songs just added lead the row.
+  const libRow = [...library].sort((a, b) => ((b.createdAt || '') > (a.createdAt || '') ? 1 : (b.createdAt || '') < (a.createdAt || '') ? -1 : 0))
+  const lately = recent.filter(r => r.kind === 'explore' ? explorerSongs.some(s => s.id === r.id) : library.some(s => s.id === r.id)).slice(0, 3)
 
   const open = (id) => { haptic('light'); openExplorerSong(id) }
   const openTeam = (song) => {
@@ -82,12 +82,19 @@ export default function AppExplore() {
 
   return (
     <div className="ax">
-      <h1 className="ax-title">Explore</h1>
-      <div className="ax-bar">
+      <div className="ax-top">
+        <h1 className="ax-title">Explore</h1>
+        <button type="button" className={`ml-round${finding ? ' on' : ''}`} aria-expanded={finding}
+          aria-label={finding ? 'Close search' : 'Search and filter'}
+          onClick={() => { haptic('selection'); if (finding) { setQ(''); setCat('All'); setMine(false); setSort('az'); setFilters(false) } setFinding(f => !f) }}>
+          {finding ? <IconX size={16} /> : <IconSearch size={17} />}
+        </button>
+      </div>
+      {finding && <div className="ax-bar">
         <div className="ax-sr">
           <label className="ax-search">
             <IconSearch size={16} />
-            <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Songs, keys, teams" enterKeyHint="search" aria-label="Search songs" />
+            <input type="search" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Songs, keys, teams" enterKeyHint="search" aria-label="Search songs" />
             {q && <button type="button" onClick={() => setQ('')} aria-label="Clear search"><IconX size={14} /></button>}
           </label>
           <button type="button" className={`ax-filter${filters || mine || sort !== 'az' ? ' on' : ''}`} aria-expanded={filters} aria-label="Filter and sort"
@@ -117,7 +124,7 @@ export default function AppExplore() {
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {explorerLoading && !explorerSongs.length ? (
         <div className="ax-grid" aria-busy="true" aria-label="Loading songs">
@@ -150,10 +157,10 @@ export default function AppExplore() {
             </button>
           )}
 
-          {!filtering && newest.length > 0 && (
-            <section className="ax-sec" aria-label="Recently added">
-              <Head title="Recently added" />
-              <div className="ax-list">{newest.map(s => <Row key={s.id} song={s} onOpen={() => openTeam(s)} />)}</div>
+          {!filtering && lately.length > 0 && (
+            <section className="ax-sec" aria-label="Recently practised">
+              <Head title="Recently practised" />
+              <div className="ax-list">{lately.map(r => <Row key={`${r.kind}-${r.id}`} song={r} onOpen={() => openRecent(r)} />)}</div>
             </section>
           )}
 
@@ -161,7 +168,7 @@ export default function AppExplore() {
             <section className="ax-sec" aria-label="Your team's library">
               <Head title={`${team?.name ? `${team.name}` : "Your team"}'s library`} />
               <div className="ax-row">
-                {library.slice(0, 12).map(s => (
+                {libRow.slice(0, 12).map(s => (
                   <button key={s.id} type="button" className="ax-tile" onClick={() => openTeam(s)}>
                     <Cover song={s} />
                     <span className="ax-t">{s.title}</span>
@@ -169,28 +176,6 @@ export default function AppExplore() {
                   </button>
                 ))}
               </div>
-            </section>
-          )}
-
-          {!filtering && genres.length > 1 && (
-            <section className="ax-sec" aria-label="Browse by genre">
-              <Head title="Browse by genre" />
-              <div className="ax-genres">
-                {genres.map(g => (
-                  <button key={g.name} type="button" className="ax-genre" onClick={() => pickCat(g.name)}>
-                    {g.cover?.coverImageUrl && <img src={g.cover.coverImageUrl} alt="" loading="lazy" />}
-                    <span className="ax-genre-t">{g.name}</span>
-                    <span className="ax-genre-n">{g.count} {g.count === 1 ? 'song' : 'songs'}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {!filtering && lately.length > 0 && (
-            <section className="ax-sec" aria-label="Recently practised">
-              <Head title="Recently practised" />
-              <div className="ax-list">{lately.map(r => <Row key={`${r.kind}-${r.id}`} song={r} onOpen={() => openRecent(r)} />)}</div>
             </section>
           )}
 
