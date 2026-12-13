@@ -1013,3 +1013,12 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 .ml-lib-row.playing .ml-row-t span:first-child{color:var(--accent)}
 .ml-lib-prog{margin-top:6px;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
 .ml-lib-prog>div{height:100%;background:var(--accent);transition:width .1s linear}
+/* Team, minimal: one plan line, invite behind Invite, member actions in … */
+.ml-plan{margin-bottom:6px}
+.ml-plan-ic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--panel2,var(--ok-bg));color:var(--muted);flex-shrink:0}
+.ml-plan-ic.on{background:var(--ok-bg);color:var(--accent)}
+.ml-plan-btn{font-size:13px;padding:7px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.ml-row-m.bad,.ml-note.bad{color:var(--red)}
+.ml-team .invite{margin-bottom:16px}
+.ml-team .ml-sec-hdr{margin-top:18px}
+.ml-team .ml-note{display:flex;gap:6px;align-items:flex-start}
