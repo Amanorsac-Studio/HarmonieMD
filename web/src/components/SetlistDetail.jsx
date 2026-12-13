@@ -192,7 +192,7 @@ export default function SetlistDetail() {
             {sl.songs.map((song, i) => {
               const leaders = getLeaders(song.id)
               const drag = songDrag.rowProps(i)
-              const meta = [song.key && song.key !== '?' && song.key, song.bpm ? `${song.bpm} BPM` : null, song.practiced ? `${song.practiced} practised` : null].filter(Boolean).join(' · ')
+              const meta = [song.key && song.key !== '?' && song.key, song.bpm ? `${song.bpm} BPM` : null, song.practiced ? `${song.practiced} practised` : null].filter(Boolean).map(x => String(x).replace(/ /g, '\u00a0')).join(' · ')
               return (
                 <div key={song.id} {...drag} className={'ml-row ml-song' + (drag.className || '')}
                   role="button" tabIndex={0} onClick={() => setPage('song', sl.id, song.id)}
