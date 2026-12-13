@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import { ensureSongLoaded, refreshSongFromCloud, playAllTracks, stopAllAudio, uploadTrackFileDirect, looksLikeAudio } from '../audio/engine'
-import { IconPlay, IconStop, IconPencil, IconTrash, IconMusic, IconListMusic, IconRefresh, IconGlobe, IconUpload, IconCheck, IconAlert } from './Icons'
+import { IconPlay, IconStop, IconMusic, IconRefresh, IconGlobe, IconUpload, IconCheck, IconAlert, IconSearch, IconX, IconPlus } from './Icons'
+import MoreMenu from './MoreMenu'
 import ConfirmModal from './ConfirmModal'
 import SongCover from './SongCover'
 import { matchFilesToTracks } from '../lib/matchParts'
@@ -66,6 +67,9 @@ export default function SongLibrary() {
   } = useStore()
   const isMD = teamMember?.role === 'md'
   const [search, setSearch] = useState('')
+  const [finding, setFinding] = useState(false)
+  const coverInput = useRef(null)
+  const coverFor = useRef(null)
   const [rowErr, setRowErr] = useState('')
   const [deleteConfirm, setDeleteConfirm] = useState(null) // song pending delete
 
@@ -244,21 +248,29 @@ export default function SongLibrary() {
 
   const progress = songDuration > 0 ? Math.min(1, playheadPos) : 0
 
+  const pickCover = (song) => { coverFor.current = song; coverInput.current?.click() }
+  const closeFind = () => { setFinding(false); setSearch('') }
+
   return (
-    <div>
-      <div className="page-hdr">
-        <div>
-          <h1>Song Library</h1>
-          <p>{library.length} song{library.length !== 1 ? 's' : ''} in your team's library — press play to listen</p>
-        </div>
-        {isMD && (
-          <div className="page-hdr-r">
-            <button className="btn btn-primary" onClick={openCreate} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              ＋ New Song
+    <div className="ml-library">
+      <div className="page-hdr ml-hdr">
+        <h1>Song Library</h1>
+        <div className="page-hdr-r">
+          {library.length > 0 && (
+            <button type="button" className={`ml-round${finding ? ' on' : ''}`} onClick={() => finding ? closeFind() : setFinding(true)}
+              aria-label={finding ? 'Close search' : 'Search songs'} aria-expanded={finding}>
+              {finding ? <IconX size={18} /> : <IconSearch size={18} />}
             </button>
-          </div>
-        )}
+          )}
+          {isMD && <button type="button" className="btn btn-primary ml-new" onClick={openCreate}><IconPlus size={16} /> New</button>}
+        </div>
       </div>
+
+      {finding && (
+        <div className="ml-find">
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by title or key" aria-label="Search songs" autoFocus />
+        </div>
+      )}
 
       {rowErr && (
         <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -267,106 +279,74 @@ export default function SongLibrary() {
         </div>
       )}
 
-      {/* Search */}
-      <div style={{ marginBottom: 16 }}>
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search songs by title or key…"
-          style={{ width: '100%', background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 16px', color: 'var(--text)', fontSize: 13 }}
-        />
-      </div>
+      {/* One hidden picker for every row's "Add cover" / "Change cover" */}
+      <input ref={coverInput} type="file" accept="image/*" hidden onChange={async e => {
+        const f = e.target.files?.[0]; e.target.value = ''
+        const song = coverFor.current
+        if (!f || !song) return
+        const res = await setSongCover(song.id, f)
+        if (res.error) alert(res.error)
+      }} />
 
       {filtered.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--muted)' }}>
-          <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'center' }}><IconMusic size={32} /></div>
-          <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>
-            {search ? 'No songs match your search' : 'No songs in the library yet'}
-          </p>
-          <p style={{ fontSize: 12, marginTop: 4 }}>
-            {isMD ? 'Click "＋ New Song" above to create one and upload its audio, or add songs from a setlist.'
-                  : 'Songs appear here when your Music Director adds them.'}
-          </p>
+        <div className="ml-empty">
+          <p className="ml-empty-t">{search ? 'Nothing matches.' : 'No songs in the library yet'}</p>
+          {!search && <p>{isMD ? 'Tap New to add a song and its audio.' : 'Songs appear here when your Music Director adds them.'}</p>}
         </div>
-      ) : filtered.map(song => {
-        const inSetlists = getSetlists(song.id)
-        const isThisPlaying = playingId === song.id
-        const isThisLoading = loadingId === song.id
-        return (
-          <div key={song.id} style={{ background: 'var(--panel)', border: `1px solid ${isThisPlaying ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 12, padding: '14px 16px', marginBottom: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-              {/* Play / stop */}
-              <button
-                type="button"
-                className={`lib-cover${isThisPlaying ? ' playing' : ''}`}
-                onClick={() => handlePlayStop(song)}
-                disabled={isThisLoading}
-                aria-label={(isThisPlaying ? 'Stop ' : 'Play ') + song.title}
-                title={isThisPlaying ? 'Stop' : 'Play'}
-              >
-                <SongCover song={song} size={64} />
-                <span className="lib-cover-btn">
-                  {isThisLoading ? <IconRefresh size={15} style={{ animation: 'spin 1s linear infinite' }} />
-                    : isThisPlaying ? <IconStop size={14} /> : <IconPlay size={14} />}
-                </span>
-              </button>
-
-              <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => setOpener(song)} title="Open in MD or Choir Mode">
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{song.title}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <span>Key of {song.key}</span>
-                  <span>{song.bpm} BPM</span>
-                  {isThisLoading && <span style={{ color: 'var(--accent2)' }}>Downloading to this device…</span>}
-                  {!song.hasAudio && <span style={{ fontStyle: 'italic' }}>No audio uploaded yet</span>}
-                </div>
-
-                {/* Waveform preview (doubles as a progress indicator while playing) */}
-                {song.previewPeaks ? (
-                  <MiniWaveform peaks={song.previewPeaks} progress={progress} playing={isThisPlaying} />
-                ) : isThisPlaying && (
-                  <div style={{ marginTop: 8, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
-                    <div style={{ width: `${progress * 100}%`, height: '100%', background: 'linear-gradient(90deg, var(--accent), var(--accent2))', transition: 'width 0.1s linear' }} />
+      ) : (
+        <div className="ml-list">
+          {filtered.map(song => {
+            const inSetlists = getSetlists(song.id)
+            const isThisPlaying = playingId === song.id
+            const isThisLoading = loadingId === song.id
+            const metaLine = [
+              song.key && song.key !== '?' && song.key,
+              song.bpm ? `${song.bpm}\u00a0BPM` : null,
+              inSetlists.length ? `${inSetlists.length}\u00a0setlist${inSetlists.length !== 1 ? 's' : ''}` : null,
+            ].filter(Boolean).join(' · ')
+            return (
+              <div key={song.id} className={`ml-row ml-lib-row${isThisPlaying ? ' playing' : ''}`} role="button" tabIndex={0}
+                onClick={() => setOpener(song)} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpener(song))}>
+                <button
+                  type="button"
+                  className={`lib-cover${isThisPlaying ? ' playing' : ''}`}
+                  onClick={e => { e.stopPropagation(); handlePlayStop(song) }}
+                  disabled={isThisLoading}
+                  aria-label={(isThisPlaying ? 'Stop ' : 'Play ') + song.title}
+                  title={isThisPlaying ? 'Stop' : 'Play'}
+                >
+                  <SongCover song={song} size={52} />
+                  <span className="lib-cover-btn">
+                    {isThisLoading ? <IconRefresh size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                      : isThisPlaying ? <IconStop size={13} /> : <IconPlay size={13} />}
+                  </span>
+                </button>
+                <div className="ml-row-main">
+                  <div className="ml-row-t">
+                    <span>{song.title}</span>
+                    {isMD && song.isPublic && <span className="ml-tag ok">Public</span>}
+                    {!song.hasAudio && <span className="ml-tag">No audio</span>}
                   </div>
-                )}
-
-                {/* Setlist appearances */}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                  {inSetlists.length === 0 ? (
-                    <span style={{ fontSize: 10, color: 'var(--muted)', fontStyle: 'italic' }}>Not in any setlist</span>
-                  ) : inSetlists.map(sl => (
-                    <span key={sl.id} style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, background: 'var(--panel2)', border: '1px solid var(--border)', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <IconListMusic size={10} /> {sl.title}
-                    </span>
-                  ))}
+                  <div className="ml-row-m">{isThisLoading ? 'Downloading to this device…' : metaLine || ' '}</div>
+                  {isThisPlaying && (song.previewPeaks
+                    ? <MiniWaveform peaks={song.previewPeaks} progress={progress} playing />
+                    : <div className="ml-lib-prog"><div style={{ width: `${progress * 100}%` }} /></div>)}
                 </div>
+                <MoreMenu title={song.title} label={`More for ${song.title}`} items={[
+                  { label: 'Open in MD Mode', hidden: !isMD, onClick: () => openInMode(song, 'md') },
+                  { label: 'Open in Choir Mode', onClick: () => openInMode(song, 'choir') },
+                  { label: isThisPlaying ? 'Stop' : 'Play', onClick: () => handlePlayStop(song) },
+                  { label: song.hasAudio ? 'Edit details and audio' : 'Edit details and add audio', hidden: !isMD, onClick: () => openEdit(song) },
+                  { label: song.coverImageUrl ? 'Change cover' : 'Add cover', hidden: !isMD, onClick: () => pickCover(song) },
+                  { label: song.isPublic ? `Unpublish from Explore (${song.category || 'Other'})` : 'Publish to Explore', hidden: !isMD, onClick: () => song.isPublic ? handleUnpublish(song) : openPublish(song) },
+                  ...inSetlists.map(sl => ({ label: `In setlist: ${sl.title}`, onClick: () => openSongFrom('library', sl.id, song.id, isMD ? 'md' : 'choir') })),
+                  { label: 'Delete from library', hidden: !isMD, danger: true, onClick: () => handleDelete(song) },
+                ]} />
               </div>
-              {isMD && (
-                <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
-                  <button
-                    className="btn"
-                    onClick={() => song.isPublic ? handleUnpublish(song) : openPublish(song)}
-                    title={song.isPublic ? `Public (${song.category || 'Other'}) — visible on Explore. Click to unpublish.` : 'Private — only your team. Click to publish to Explore.'}
-                    style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 5, color: song.isPublic ? 'var(--green)' : 'var(--muted)', borderColor: song.isPublic ? 'var(--green)' : undefined }}
-                  >
-                    <IconGlobe size={12} /> {song.isPublic ? 'Public' : 'Private'}
-                  </button>
-                  <label className="btn" title={song.coverImageUrl ? 'Change the cover picture' : 'Add a cover picture (album art)'} style={{ fontSize: 12, cursor: 'pointer' }}>
-                    {song.coverImageUrl ? 'Change cover' : 'Add cover'}
-                    <input type="file" accept="image/*" hidden onChange={async e => {
-                      const f = e.target.files?.[0]; e.target.value = ''
-                      if (!f) return
-                      const res = await setSongCover(song.id, f)
-                      if (res.error) alert(res.error)
-                    }} />
-                  </label>
-                  <button className="ibtn" onClick={() => openEdit(song)} title="Edit (also where you upload audio)"><IconPencil size={13} /></button>
-                  <button className="ibtn red" onClick={() => handleDelete(song)} title="Delete from library"><IconTrash size={13} /></button>
-                </div>
-              )}
-            </div>
-          </div>
-        )
-      })}
+            )
+          })}
+        </div>
+      )}
 
       {/* Publish to Explore modal */}
       {publishing && (
