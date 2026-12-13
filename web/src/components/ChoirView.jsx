@@ -67,6 +67,7 @@ export default function ChoirView() {
 
   function goBack() {
     if (songReturnTo === 'library') setPage('library')
+    else if (songReturnTo === 'explore') setPage('explore')
     else setPage('detail', currentSetlistId)
   }
 
@@ -128,7 +129,7 @@ export default function ChoirView() {
   return (
     <div className="sv">
       <div className="sv-head">
-        <button className="btn web-back" onClick={goBack}>← {songReturnTo === 'library' ? 'Library' : 'Setlist'}</button>
+        <button className="btn web-back" onClick={goBack}>← {songReturnTo === 'library' ? 'Library' : songReturnTo === 'explore' ? 'Explore' : 'Setlist'}</button>
         <div className="sv-id">
           <SongCover song={song} size={64} radius={12} />
           <div className="sv-id-text">

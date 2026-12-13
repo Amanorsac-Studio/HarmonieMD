@@ -26,6 +26,7 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
   if (page === 'detail' || page === 'library') { back = () => handleSetPage('setlists'); backLabel = 'Setlists' }
   else if (page === 'song') {
     if (songReturnTo === 'library') { back = () => setPage('library'); backLabel = 'Library' }
+    else if (songReturnTo === 'explore') { back = () => setPage('explore'); backLabel = 'Explore' }
     else { back = () => setPage('detail', currentSetlistId); backLabel = sl?.title || 'Set list' }
   } else if (page === 'explore-song') { back = () => { stopAllAudio(); setPage('explore') }; backLabel = 'Explore' }
 
@@ -50,7 +51,7 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
     ...(isMD ? [['team', 'Team', IconUsers]] : []),
     ['profile', 'Me', IconMic],
   ]
-  const currentTab = TAB_OF[page] || page
+  const currentTab = page === 'song' && songReturnTo === 'explore' ? 'explore' : TAB_OF[page] || page
   const selectTab = (key) => {
     if (key === currentTab && page === key) {   // tapping the current tab scrolls to the top
       document.querySelector('.app-content')?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -62,7 +63,7 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
   // Android back: pushed screen -> its parent; another tab -> Services; Services -> leave.
   const onAndroidBack = useCallback(() => {
     const st = useStore.getState()
-    if (st.page === 'song') { st.songReturnTo === 'library' ? st.setPage('library') : st.setPage('detail', st.currentSetlistId); return true }
+    if (st.page === 'song') { st.songReturnTo === 'library' ? st.setPage('library') : st.songReturnTo === 'explore' ? st.setPage('explore') : st.setPage('detail', st.currentSetlistId); return true }
     if (st.page === 'explore-song') { stopAllAudio(); st.setPage('explore'); return true }
     if (st.page !== 'setlists') { st.setPage('setlists'); return true }
     return false

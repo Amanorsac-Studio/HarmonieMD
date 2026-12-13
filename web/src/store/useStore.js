@@ -334,7 +334,7 @@ export const useStore = create((set, get) => ({
         id: m.id, userId: m.user_id, name: m.name, initials: m.initials, part: m.part, role: m.role, status: m.status, isAMD: m.role === 'amd'
       }))
       const mappedLibrary = (library || []).map(s => ({
-        id: s.id, title: s.title, key: s.song_key, bpm: s.bpm, isPublic: !!s.is_public,
+        id: s.id, title: s.title, key: s.song_key, bpm: s.bpm, isPublic: !!s.is_public, createdAt: s.created_at || null,
         chart: s.chart || '', timeSig: s.time_sig || '4/4', sequence: s.sequence || '', arrangementNotes: s.arrangement_notes || '',
         choirNotes: normaliseNotes(s.choir_notes),
         harmony: s.harmony || null,
