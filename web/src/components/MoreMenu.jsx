@@ -2,6 +2,7 @@
 // list (a bottom sheet on phones, a small card elsewhere). Screens show only
 // what most people need; everything else stays one tap away here.
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { IconMore } from './Icons'
 
 /**
@@ -10,6 +11,7 @@ import { IconMore } from './Icons'
  */
 export default function MoreMenu({ items, title, label = 'More', className = '', size = 18 }) {
   const [open, setOpen] = useState(false)
+  const [dark, setDark] = useState(false)   // opened from a dark screen (the editor): keep the sheet dark too
   const shown = (items || []).filter(x => x && !x.hidden)
   useEffect(() => {
     if (!open) return
@@ -21,11 +23,11 @@ export default function MoreMenu({ items, title, label = 'More', className = '',
   return (
     <>
       <button type="button" className={`more-btn ${className}`} aria-label={label} aria-haspopup="dialog"
-        onClick={e => { e.stopPropagation(); setOpen(true) }}>
+        onClick={e => { e.stopPropagation(); setDark(!!e.currentTarget.closest('.theme-dark')); setOpen(true) }}>
         <IconMore size={size} />
       </button>
-      {open && (
-        <div className="modal-overlay more-overlay" onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) setOpen(false) }}>
+      {open && createPortal(
+        <div className={`modal-overlay more-overlay${dark ? ' theme-dark' : ''}`} onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) setOpen(false) }}>
           <div className="modal more-sheet" role="dialog" aria-modal="true" aria-label={title || label}>
             {title && <div className="more-title">{title}</div>}
             <div className="more-list">
@@ -39,7 +41,9 @@ export default function MoreMenu({ items, title, label = 'More', className = '',
             </div>
             <button type="button" className="more-cancel" onClick={() => setOpen(false)}>Cancel</button>
           </div>
-        </div>
+        </div>,
+        // On the body, so a blurred toolbar or a scrolled panel can't clip it.
+        document.body,
       )}
     </>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { doSeek, drawMainTimeline, setSpeedLive } from '../audio/engine'
 
@@ -12,6 +12,8 @@ export default function Timeline({ songId }) {
   const outerRef = useRef(null)
   const startMarkerRef = useRef(null)
   const endMarkerRef = useRef(null)
+  // Speed is a practice extra: a small chip shows it, the slider opens on a tap.
+  const [showSpeed, setShowSpeed] = useState(false)
 
   const {
     isPlaying, isPaused, isLooping, speed,
@@ -80,30 +82,39 @@ export default function Timeline({ songId }) {
 
   return (
     <div className="timeline-block">
-      {/* Current time / total time — large and clear for debugging + general use */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 22, fontFamily: 'monospace', fontWeight: 700, color: 'var(--text)' }}>
-          {fmtTime(playheadPos * dur)}
-        </span>
-        <span style={{ fontSize: 14, color: 'var(--muted)' }}>/</span>
-        <span style={{ fontSize: 16, fontFamily: 'monospace', color: 'var(--muted)' }}>
-          {fmtTime(dur)}
-        </span>
+      {/* Time in the middle; practice speed folds into a small chip on the right */}
+      <div className="tl-top">
+        <span />
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8 }}>
+          <span style={{ fontSize: 22, fontFamily: 'monospace', fontWeight: 700, color: 'var(--text)' }}>
+            {fmtTime(playheadPos * dur)}
+          </span>
+          <span style={{ fontSize: 14, color: 'var(--muted)' }}>/</span>
+          <span style={{ fontSize: 16, fontFamily: 'monospace', color: 'var(--muted)' }}>
+            {fmtTime(dur)}
+          </span>
+        </div>
+        <button type="button" className={`speed-chip${speed !== 1 ? ' changed' : ''}${showSpeed ? ' open' : ''}`}
+          onClick={() => setShowSpeed(v => !v)} aria-expanded={showSpeed} aria-label={`Practice speed ${spdStr}`}>
+          {spdStr}
+        </button>
       </div>
 
-      <div className="speed-row">
-        <span className="speed-label">Speed</span>
-        <input type="range" className="speed-slider" min="0.5" max="1.5" step="0.05" value={speed}
-          disabled={isRecording} title={isRecording ? 'Speed is fixed at 1× while recording' : 'Practice speed'}
-          onChange={e => changeSpeed(parseFloat(e.target.value))} />
-        <span className="speed-val">{spdStr}</span>
-      </div>
-      <div className="speed-marks">
-        {[0.5, 0.75, 1, 1.25, 1.5].map(v => (
-          <span key={v} className={`speed-mark${Math.abs(speed - v) < 0.01 ? ' speed-mark-on' : ''}`}
-            onClick={() => changeSpeed(v)}>{v === 1 ? '1×' : v.toFixed(2) + '×'}</span>
-        ))}
-      </div>
+      {showSpeed && <>
+        <div className="speed-row">
+          <span className="speed-label">Speed</span>
+          <input type="range" className="speed-slider" min="0.5" max="1.5" step="0.05" value={speed}
+            disabled={isRecording} title={isRecording ? 'Speed is fixed at 1× while recording' : 'Practice speed'}
+            onChange={e => changeSpeed(parseFloat(e.target.value))} />
+          <span className="speed-val">{spdStr}</span>
+        </div>
+        <div className="speed-marks">
+          {[0.5, 0.75, 1, 1.25, 1.5].map(v => (
+            <span key={v} className={`speed-mark${Math.abs(speed - v) < 0.01 ? ' speed-mark-on' : ''}`}
+              onClick={() => changeSpeed(v)}>{v === 1 ? '1×' : v.toFixed(2) + '×'}</span>
+          ))}
+        </div>
+      </>}
 
       <div className="tl-outer" ref={outerRef} onClick={seek} style={{ cursor: 'pointer', marginTop: 8 }}>
         <canvas ref={canvasRef} style={{ width: '100%', height: 56, display: 'block', borderRadius: 7 }} />
@@ -129,7 +140,7 @@ export default function Timeline({ songId }) {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 5, flexWrap: 'wrap', gap: 8 }}>
-        <div className="tl-hint">{isLooping ? <>Drag <span style={{ color: '#34d399', fontWeight: 600 }}>S</span> <span style={{ color: '#f87171', fontWeight: 600 }}>E</span> to set loop · </> : ''}Click to seek</div>
+        {isLooping && <div className="tl-hint">Drag <span style={{ color: '#34d399', fontWeight: 600 }}>S</span> <span style={{ color: '#f87171', fontWeight: 600 }}>E</span> to set the loop</div>}
         {isLooping && (
           <div className="loop-times">
             <div className="ltf"><div className="ltdot" style={{ background: '#34d399' }} /><div className="ltlbl">Start</div><div className="ltval">{fmtTime(loopStart * dur)}</div></div>

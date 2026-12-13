@@ -12,14 +12,15 @@ import {
 } from '../audio/playback/ClipTools'
 import { startClick, stopClick } from '../audio/ClickTrack'
 import SyncCalibrator from './SyncCalibrator'
+import MoreMenu from './MoreMenu'
 import { detectBPM, applyDetectedBPM } from '../audio/TempoDetect'
 import { getCtx } from '../audio/engine'
 import {
   IconPlay, IconPause, IconStop, IconRecord, IconRTZ, IconMetronome,
   IconPointer, IconScissors, IconTrimEnds, IconFade, IconEraser, IconLock,
   IconHeadphones, IconZoomIn, IconZoomOut, IconFit, IconMagnet, IconSliders,
-  IconGauge, IconInfo, IconCloudUp, IconCloudCheck, IconDownload, IconCopy, IconTrash,
-  IconVolume, IconGrid, IconMic, IconNormalize, IconReverse, IconCrossfade,
+  IconGauge, IconInfo, IconCloudUp, IconCloudCheck, IconCopy, IconTrash,
+  IconVolume, IconMic, IconNormalize, IconReverse, IconCrossfade,
   IconFlat, IconRefresh, IconCheck, IconChevronLeft, IconAlert,
 } from './Icons'
 
@@ -66,6 +67,14 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
   const isUnsaved = !!unsavedBySong[songId]
   const isSyncing = !!syncingBySong[songId]
   const [exporting, setExporting] = useState(false)
+  // Editing tools (tools, zoom, grid, reverb, BPM, I/O) fold into one row behind
+  // "Tools"; open by default on a wide screen, closed on a phone, remembered.
+  const [showTools, setShowTools] = useState(() => {
+    try { const v = localStorage.getItem('hmd_editor_tools'); if (v != null) return v === '1' } catch { /* private mode */ }
+    return typeof window !== 'undefined' && window.innerWidth >= 900
+  })
+  const [showHints, setShowHints] = useState(false)
+  function toggleTools() { setShowTools(v => { try { localStorage.setItem('hmd_editor_tools', v ? '0' : '1') } catch { /* private mode */ } return !v }) }
   async function handleExport() {
     setExporting(true)
     try {
@@ -557,7 +566,6 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
       {/* ── Top bar ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--border)', background: 'rgba(16,28,23,.85)', backdropFilter: 'blur(12px)', flexShrink: 0, flexWrap: 'wrap' }}>
         {onBack && <button className="btn" onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconChevronLeft size={13} /> {backLabel}</button>}
-        <button className="btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconGrid size={13} /> Classic View</button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           {!isPlaying ? <button className="btn bplay" onClick={handlePlay} title="Play (Space)"><IconPlay size={14} /></button>
@@ -571,8 +579,6 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
             title={armedLane ? `Record to ${armedLane.label}` : 'ARM a lane first'}
             style={{ display: 'flex', alignItems: 'center', gap: 6, ...(anyRecording ? { animation: 'rpulse 1s infinite' } : {}) }}
           ><IconRecord size={13} style={{ color: anyRecording ? '#fff' : 'var(--red)' }} /> {anyRecording ? 'Stop Rec' : armedLane ? `Rec → ${armedLane.label}` : 'Rec'}</button>}
-          <button className={`btn${rtz ? ' bloop' : ''}`} onClick={() => setRtz(v => !v)} title="Return to start position on Stop" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}><IconRTZ size={12} /> RTZ</button>
-          {effBpm && <button className={`btn${clickOn ? ' bloop' : ''}`} onClick={() => setClickOn(v => !v)} title={`Metronome (${effBpm} BPM)`} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}><IconMetronome size={12} /> Click</button>}
           {canRecordHere && !isCalibrated && (
             <button className="btn" onClick={() => setDevOpen(true)}
               title="Your audio hardware's latency hasn't been measured yet, so recordings may land behind the beat. Click to calibrate."
@@ -595,20 +601,20 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
             : <><IconCloudCheck size={13} style={{ color: 'var(--green)' }} /> Saved</>}
         </button>
 
-        <button className="btn" onClick={handleExport} disabled={exporting || isPlaying}
-          title={isPlaying ? 'Stop playback to export' : 'Download the whole mix as a WAV file, as you hear it in the mixer'}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
-          {exporting ? <><IconRefresh size={13} style={{ animation: 'spin 1s linear infinite' }} /> Exporting…</> : <><IconDownload size={13} /> Export mix</>}
-        </button>
-
-        {onCheckUpdate && (
-          <button className="btn" onClick={onCheckUpdate} disabled={checkingUpdate} title="Check the cloud for changes made elsewhere"
-            style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}>
-            <IconRefresh size={12} style={checkingUpdate ? { animation: 'spin 1s linear infinite' } : undefined} /> {checkingUpdate ? 'Checking…' : 'Check for updates'}
-          </button>
-        )}
         {updateMsg && <span style={{ fontSize: 11, color: 'var(--accent2)' }}>{updateMsg}</span>}
 
+        <button className={`btn${showTools ? ' bloop' : ''}`} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}
+          onClick={toggleTools} aria-expanded={showTools} title="Show or hide the editing tools"><IconSliders size={12} /> Tools</button>
+        <MoreMenu title={songTitle || 'Editor'} label="More editor options" items={[
+          { label: exporting ? 'Exporting the mix…' : isPlaying ? 'Export mix (stop playback first)' : 'Export mix as WAV', onClick: () => { if (!exporting && !isPlaying) handleExport() } },
+          { label: checkingUpdate ? 'Checking for updates…' : 'Check for updates', hidden: !onCheckUpdate, onClick: () => { if (!checkingUpdate) onCheckUpdate() } },
+          { label: 'Classic view', onClick: onClose },
+          { label: showHints ? 'Hide keyboard shortcuts' : 'Show keyboard shortcuts', onClick: () => setShowHints(v => !v) },
+        ]} />
+
+        {showTools && <div className="ew-tools">
+          <button className={`btn${rtz ? ' bloop' : ''}`} onClick={() => setRtz(v => !v)} title="Return to start position on Stop" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}><IconRTZ size={12} /> RTZ</button>
+          {effBpm && <button className={`btn${clickOn ? ' bloop' : ''}`} onClick={() => setClickOn(v => !v)} title={`Metronome (${effBpm} BPM)`} style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}><IconMetronome size={12} /> Click</button>}
         {/* Tools */}
         <div style={{ display: 'flex', gap: 2, background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 8, padding: 3 }}>
           {TOOLS.map((tl, i) => (
@@ -667,6 +673,8 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
           }
           setDevOpen(v => !v)
         }} title="Audio interface: input & output devices"><IconSliders size={12} /> I/O</button>}
+        </div>}
+
         <div style={{ marginLeft: 'auto', fontSize: 15, fontFamily: 'JetBrains Mono, monospace', fontWeight: 600, color: 'var(--accent-hi)' }}>
           {fmt(playheadPos * dur)} <span style={{ color: 'var(--muted)', fontSize: 12 }}>/ {fmt(dur)}</span>
         </div>
@@ -898,8 +906,8 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
         </div>
       )}
 
-      {/* ── Bottom hints ── */}
-      <div style={{ padding: '7px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface)', fontSize: 10, color: 'var(--muted)', display: 'flex', gap: 12, flexShrink: 0, flexWrap: 'wrap' }}>
+      {/* ── Bottom hints (from … > Show keyboard shortcuts) ── */}
+      {showHints && <div style={{ padding: '7px 16px', borderTop: '1px solid var(--border)', background: 'var(--surface)', fontSize: 10, color: 'var(--muted)', display: 'flex', gap: 12, flexShrink: 0, flexWrap: 'wrap' }}>
         <span>Tools: <b>1</b>-<b>8</b></span><span>·</span>
         <span>Wheel = zoom · Shift+wheel = scroll</span><span>·</span>
         <span><b>Alt</b>+drag = free adjust (ignore grid)</span><span>·</span>
@@ -909,7 +917,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
           ? <><span>ARM a lane, then Record in the transport</span><span>·</span></>
           : <><span>Drop a recorded file on a lane to add it</span><span>·</span></>}
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fbbf24', display: 'inline-block' }} /> = on this device only — press Save to share</span>
-      </div>
+      </div>}
     </div>
   )
 }
