@@ -128,15 +128,15 @@ html.app.android .nb-back:active,html.app.android .nb-btn:active{background:var(
 html.app.android .nb-text{font-size:14px;font-weight:500;letter-spacing:.01em}
 
 /* Dark studio screen */
-html.app .nb.nb-dark{--bar-bg:rgba(10,14,23,.86);--bar-line:rgba(255,255,255,.12);background:#0a0e17}
+html.app .nb.nb-dark{--bar-bg:rgba(11,21,17,.86);--bar-line:rgba(255,255,255,.12);background:#0B1511}
 html.app .nb.nb-dark .nb-title{color:#eef1fb}
 html.app .nb.nb-dark .nb-back,html.app .nb.nb-dark .nb-btn{color:#9FD4BA}
-html.app .theme-dark-screen{background:#0a0e17}
-html.app .theme-dark-screen .app-content{background:#0a0e17}
+html.app .theme-dark-screen{background:#0B1511}
+html.app .theme-dark-screen .app-content{background:#0B1511}
 
 /* Segmented control under the bar (MD Mode / Choir Mode) */
 html.app .nb-sub{flex-shrink:0;padding:6px 16px 10px;background:var(--bg);position:relative;z-index:19}
-html.app .theme-dark-screen .nb-sub{background:#0a0e17}
+html.app .theme-dark-screen .nb-sub{background:#0B1511}
 html.app .seg{
   display:flex;gap:2px;padding:2px;border-radius:9px;
   background:rgba(118,118,128,.12);
@@ -150,7 +150,7 @@ html.app .seg button{
 html.app .seg button.on{background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
 html.app .theme-dark-screen .seg{background:rgba(118,118,128,.24)}
 html.app .theme-dark-screen .seg button{color:#eef1fb}
-html.app .theme-dark-screen .seg button.on{background:#636366}
+html.app .theme-dark-screen .seg button.on{background:#2E5E49}
 html.app.android .seg{background:none;border:1px solid var(--border-strong);border-radius:999px;padding:0;gap:0;overflow:hidden}
 html.app.android .seg button{border-radius:0;height:40px;font-weight:500}
 html.app.android .seg button+button{border-left:1px solid var(--border-strong)}
@@ -367,9 +367,9 @@ html.app .app-guest .app-content{padding-bottom:calc(var(--sab) + 24px)!importan
 @media (prefers-color-scheme:dark){
   html.app:not(.force-light){
     color-scheme:dark;
-    --bg:#000000;--surface:#1c1c1e;--panel:#1c1c1e;--panel2:#1c1c1e;--panel3:#2c2c2e;
-    --border:#38383a;--border-soft:#2c2c2e;--border-strong:#48484a;
-    --text:#f2f2f7;--text-dim:#d1d1d6;--muted:#98989f;--muted2:#8e8e93;
+    --bg:#0B1511;--surface:#13211B;--panel:#13211B;--panel2:#13211B;--panel3:#1B2E25;
+    --border:#24392F;--border-soft:#1A2B23;--border-strong:#335244;
+    --text:#EEF3EF;--text-dim:#CFDBD3;--muted:#93A89C;--muted2:#73897D;
     --accent:#2E7D5A;--accent-hi:#38936B;--accent-lo:#256B4C;--accent-glow:rgba(79,174,132,.3);--tint:#5FBF92;
     --accent2:#9FD4BA;--accent2-lo:#3E8E6A;
     --song:#30d158;--soprano:#bf9eff;--alto:#40d6c4;--tenor:#ffd60a;--bass:#ff9f0a;
@@ -379,14 +379,15 @@ html.app .app-guest .app-content{padding-bottom:calc(var(--sab) + 24px)!importan
     --bad-bg:#3a1513;--bad-fg:#ff6961;--bad-line:#5e201c;
     --info-bg:#132a20;--info-fg:#9FD4BA;
     --key-bg:#2E2A44;--key-fg:#CFC6FF;
-    --field-bg:#1c1c1e;--well-bg:#111113;--header-bg:rgba(0,0,0,.8);--overlay:rgba(0,0,0,.55);
+    --field-bg:#13211B;--well-bg:#0E1A15;--header-bg:rgba(11,21,17,.82);--overlay:rgba(3,8,6,.6);
     --shadow-sm:none;--shadow-md:0 4px 16px rgba(0,0,0,.5);--shadow-lg:0 12px 40px rgba(0,0,0,.6);
-    --bar-bg:rgba(22,22,24,.8);--bar-line:rgba(255,255,255,.15);--press:rgba(255,255,255,.1);
+    --bar-bg:rgba(12,23,18,.84);--bar-line:rgba(210,235,220,.13);--press:rgba(255,255,255,.08);
   }
-  html.app.android:not(.force-light){--bg:#121413;--surface:#1d201f;--panel:#1d201f;--panel2:#1a1c1b;--panel3:#272a29;--bar-bg:#121413}
-  html.app:not(.force-light) .sidebar{background:#0f0f10}
-  html.app:not(.force-light) .seg button.on{background:#636366}
+  html.app.android:not(.force-light){--bar-bg:#0E1A15}
+  html.app:not(.force-light) .sidebar{background:#0E1A15}
+  html.app:not(.force-light) .seg button.on{background:#2E5E49}
   html.app:not(.force-light) .aw-icon{box-shadow:none}
+  html.app:not(.force-light) .cn-scope{--panel:#13211B;--panel2:#1B2E25;--border:#24392F;--border-soft:#1A2B23;--border-strong:#335244;--text:#EEF3EF;--muted:#93A89C;--muted2:#73897D;--accent:#2E7D5A;--accent-hi:#38936B;--bad-line:#5e201c;--bad-fg:#ff6961}
   html.app:not(.force-light) .modal{background:var(--panel)}
   html.app:not(.force-light) .sidebar button.on{background:var(--accent-lo)}
   html.app.android:not(.force-light) .sidebar button.on{background:color-mix(in srgb,var(--accent) 24%,transparent)}
@@ -410,7 +411,7 @@ html.app .edit-window{padding:var(--sat) var(--sar) var(--sab) var(--sal)}
 
 /* iPad: the sidebar goes dark with the studio, so the light status-bar text
    stays readable across the whole top edge. */
-html.app .theme-dark-screen .sidebar{background:#0f1420;border-right-color:rgba(255,255,255,.08)}
+html.app .theme-dark-screen .sidebar{background:#0E1A15;border-right-color:rgba(255,255,255,.08)}
 html.app .theme-dark-screen .sidebar button,html.app .theme-dark-screen .sb-brand,html.app .theme-dark-screen .sb-me{color:#eef1fb}
 html.app .theme-dark-screen .sidebar button svg,html.app .theme-dark-screen .sb-brand span{color:#9FD4BA}
 html.app .theme-dark-screen .sidebar button.on{background:#2E7D5A;color:#fff}

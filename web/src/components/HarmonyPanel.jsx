@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { getCtx } from '../audio'
+import { readHarmony } from '../lib/harmony'
 
 // Harmony notes: the soprano, alto, tenor and bass lines the music director made in the
 // desktop app (song_library.harmony, migration 012). Here everyone can see them move with
@@ -17,30 +18,6 @@ const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 const WINDOW = 12          // seconds of music across the picture
 const AHEAD = 0.25         // how far ahead notes are handed to the audio clock
 const noteName = m => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1)
-
-function cleanPart(list) {
-  if (!Array.isArray(list)) return []
-  return list
-    .filter(n => Array.isArray(n) && n.length >= 3 && n.every(Number.isFinite) && n[1] > 0)
-    .map(([start, dur, midi]) => ({ start, dur, midi: Math.round(midi) }))
-    .sort((a, b) => a.start - b.start)
-}
-
-function readHarmony(raw) {
-  if (!raw || typeof raw !== 'object' || !raw.parts) return null
-  const parts = {}
-  let count = 0, lo = 127, hi = 0, end = 0
-  for (const [key] of PARTS) {
-    parts[key] = cleanPart(raw.parts[key])
-    for (const n of parts[key]) {
-      count++
-      lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); end = Math.max(end, n.start + n.dur)
-    }
-  }
-  if (!count) return null
-  const chords = Array.isArray(raw.chords) ? raw.chords.filter(c => Array.isArray(c) && c.length >= 3).map(([start, dur, name]) => ({ start, dur, name: String(name) })) : []
-  return { key: raw.key || '', parts, chords, lo, hi, end }
-}
 
 /** One piano-like note on the shared audio clock. Returns a function that silences it. */
 function playNote(ctx, out, midi, when, dur) {
@@ -73,13 +50,15 @@ function songTime(st, ctx) {
   return st.playStartOffset + Math.max(0, ctx.currentTime - st.playStartTime) * (st.speed || 1)
 }
 
-export default function HarmonyPanel({ song }) {
+export default function HarmonyPanel({ song, embedded }) {
   const harmony = useMemo(() => readHarmony(song?.harmony), [song?.harmony])
   const playheadPos = useStore(s => s.playheadPos)
   const songDuration = useStore(s => s.songDuration)
   const isPlaying = useStore(s => s.isPlaying)
   const isPaused = useStore(s => s.isPaused)
-  const [open, setOpen] = useState(true)
+  const [openState, setOpen] = useState(true)
+  const open = embedded || openState
+  const [boxW, setBoxW] = useState(0)   // redraw when the panel is shown (a tab) or resized
   const [sound, setSound] = useState(true)
   const [shown, setShown] = useState({ soprano: true, alto: true, tenor: true, bass: true })
   const canvasRef = useRef(null)
@@ -143,7 +122,15 @@ export default function HarmonyPanel({ song }) {
     }
     g.fillStyle = '#204C3B'
     g.fillRect(x(now) - 1, top - 4, 2, H - top + 4)
-  }, [harmony, now, shown, open])
+  }, [harmony, now, shown, open, boxW])
+
+  useEffect(() => {
+    const cv = canvasRef.current
+    if (!cv || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => setBoxW(Math.round(e.contentRect.width)))
+    ro.observe(cv)
+    return () => ro.disconnect()
+  }, [open, harmony])
 
   // Sound: hand the next quarter second of notes to the audio clock, over and over.
   useEffect(() => {
@@ -188,13 +175,16 @@ export default function HarmonyPanel({ song }) {
   return (
     <div className="cn-scope cn-card hp">
       <div className="cn-hdr">
-        <button type="button" className="hp-title" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-          <span aria-hidden="true">{open ? '▾' : '▸'}</span> Harmony notes
-          {harmony.key && <span className="hp-key">Key of {harmony.key}</span>}
-        </button>
-        <label className="hp-sound">
-          <input type="checkbox" checked={sound} onChange={e => setSound(e.target.checked)} />
-          Play the notes on piano with the song
+        {embedded
+          ? <span className="hp-title">{harmony.key ? <span className="hp-key">Key of {harmony.key}</span> : 'Harmony notes'}</span>
+          : <button type="button" className="hp-title" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+              <span aria-hidden="true">{open ? '▾' : '▸'}</span> Harmony notes
+              {harmony.key && <span className="hp-key">Key of {harmony.key}</span>}
+            </button>}
+        <label className="hp-sound sv-switch" title="Play the notes on piano with the song">
+          <input type="checkbox" role="switch" checked={sound} onChange={e => setSound(e.target.checked)} />
+          <span className="sv-switch-ui" aria-hidden="true" />
+          Play on piano
         </label>
       </div>
       {open && (

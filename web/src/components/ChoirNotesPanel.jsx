@@ -41,9 +41,10 @@ export default function ChoirNotesPanel(props) {
   return <ChoirNotesInner key={props.song?.id || 'none'} {...props} />
 }
 
-function ChoirNotesInner({ song, isMD }) {
+function ChoirNotesInner({ song, isMD, embedded }) {
   const { updateChoirNotes, updateSong, choirNotesSchemaMissing } = useStore()
-  const [open, setOpen] = useState(true)
+  const [openState, setOpen] = useState(true)
+  const open = embedded || openState
   const [draft, setDraft] = useState(null)     // the sheet being edited; null while just reading
   const [status, setStatus] = useState('')
   const [menuRow, setMenuRow] = useState(-1)
@@ -184,9 +185,9 @@ function ChoirNotesInner({ song, isMD }) {
   return (
     <div className="cn-scope cn-card">
       <div className="cn-hdr">
-        <button type="button" className="chart-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {!embedded && <button type="button" className="chart-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
           {open ? '▾' : '▸'} Choir notes
-        </button>
+        </button>}
         {open && (
           <div className="cn-actions">
             {!empty && <button className="btn" onClick={copy}>Copy</button>}

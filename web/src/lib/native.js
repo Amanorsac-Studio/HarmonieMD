@@ -89,7 +89,7 @@ async function applyStatusBar() {
     await StatusBar.setStyle({ style: lightText ? Style.Dark : Style.Light })
     if (isAndroid) {
       await StatusBar.setOverlaysWebView({ overlay: false })
-      await StatusBar.setBackgroundColor({ color: forceLightText ? '#0a0e17' : lightText ? '#000000' : '#F7F6F2' })
+      await StatusBar.setBackgroundColor({ color: forceLightText || lightText ? '#0B1511' : '#F7F6F2' })
     }
   } catch { /* plugin missing on an old build */ }
 }

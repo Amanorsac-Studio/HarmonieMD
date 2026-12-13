@@ -61,9 +61,9 @@
 
 /* The studio editor keeps a dark surround: long sessions, waveforms read better. */
 .theme-dark{
-  --bg:#0a0e17;--surface:#111726;--panel:#151d30;--panel2:#1c2740;--panel3:#233150;
-  --border:#26324e;--border-soft:#1d2740;--border-strong:#33436a;
-  --text:#eef1fb;--text-dim:#c3ccea;--muted:#8b9bc0;--muted2:#5a6a8f;
+  --bg:#0B1511;--surface:#101C17;--panel:#13211B;--panel2:#1A2C24;--panel3:#22382E;
+  --border:#24392F;--border-soft:#1A2B23;--border-strong:#335244;
+  --text:#EEF3EF;--text-dim:#CFDBD3;--muted:#93A89C;--muted2:#647A6E;
   --accent:#3E8E6A;--accent-hi:#4fa57e;--accent-lo:#2f7356;--accent-glow:rgba(62,142,106,.35);
   --accent2:#9FD4BA;--accent2-lo:#3E8E6A;
   --song:#22c55e;--soprano:#a78bfa;--alto:#2dd4bf;--tenor:#fbbf24;--bass:#fb923c;
@@ -73,7 +73,7 @@
   --bad-bg:#3a1416;--bad-fg:#ff6b6b;--bad-line:#5a1416;
   --info-bg:#1c2b25;--info-fg:#9FD4BA;
   --key-bg:#2E2A44;--key-fg:#CFC6FF;
-  --field-bg:#080b14;--well-bg:#070a12;--header-bg:rgba(17,23,38,.82);--overlay:rgba(4,7,14,.72);
+  --field-bg:#08110D;--well-bg:#07100C;--header-bg:rgba(16,28,23,.82);--overlay:rgba(3,8,6,.72);
   --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow-md:0 4px 16px rgba(0,0,0,.35);--shadow-lg:0 12px 40px rgba(0,0,0,.5);
   background:var(--bg);color:var(--text);
 }
@@ -836,3 +836,67 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 @media (prefers-reduced-motion:reduce){.skel,.tl-skel i{animation:none}}
 /* Wider screens: keep strips a hand's width apart instead of stretching across the page */
 @media (min-width:700px){.mx-grid{grid-template-columns:repeat(var(--n,5),minmax(0,112px));justify-content:center;column-gap:22px}.mx-knobs{max-width:440px;margin:0 auto}}
+
+/* ============================ Song view (Choir mode, Explore player) ============================ */
+.sv-head{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:14px;margin-bottom:12px}
+.sv-head .web-back{margin-bottom:12px}
+.sv-id{display:flex;align-items:center;gap:14px}
+.sv-id-text{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.sv-title{margin:0;font-size:19px;line-height:1.2;font-weight:700;letter-spacing:-.01em;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.sv-meta{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.sv-pill{display:inline-flex;align-items:center;gap:5px;margin-top:3px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--ok-bg);color:var(--ok-fg)}
+.sv-nav{display:flex;gap:8px;flex-shrink:0;align-self:flex-start}
+.sv-round{width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:var(--panel2);color:var(--text);display:grid;place-items:center;cursor:pointer;transition:background .15s,transform .1s}
+.sv-round:active:not(:disabled){transform:scale(.94)}
+.sv-round:disabled{opacity:.35;cursor:default}
+.sv-chips{display:flex;gap:8px;overflow-x:auto;margin:14px -14px 0;padding:0 14px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.sv-chips::-webkit-scrollbar{display:none}
+.sv-chips button{flex:0 0 auto;scroll-snap-align:start;padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);font:500 12.5px inherit;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.sv-chips button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+.sv-card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:14px;margin-bottom:12px}
+.sv-transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sv-transport .btn{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;font-size:13.5px;font-weight:600}
+.sv-transport .sv-play{padding:0 22px}
+.sv-transport .sv-upd{margin-left:auto}
+.sv-short{display:none}
+@media (max-width:430px){
+  .sv-transport .btn{padding:0 13px;font-size:13px}
+  .sv-transport .sv-play{padding:0 18px}
+  .sv-long{display:none}.sv-short{display:inline}
+}
+.sv-status{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--accent2)}
+.sv-lanes{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
+.sv-lane-l{width:66px;flex-shrink:0;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--text-dim)}
+.sv-lane-l i{width:8px;height:8px;border-radius:50%;background:var(--c);flex-shrink:0}
+
+.sv-tabs-wrap{margin-bottom:16px}
+.sv-tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:4px;margin-bottom:12px;border-radius:999px;background:var(--panel);border:1px solid var(--border);scrollbar-width:none}
+.sv-tabs::-webkit-scrollbar{display:none}
+.sv-tabs.fr{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+.sv-tabs.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%);mask-image:linear-gradient(90deg,transparent,#000 18%)}
+.sv-tabs.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.sv-tabs button{flex:1 0 auto;padding:9px 13px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:600 12.5px inherit;white-space:nowrap;cursor:pointer;transition:background .18s,color .18s}
+.sv-tabs button.on{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-sm)}
+.sv-tabs button:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
+.sv-panel[hidden]{display:none}
+.sv-panel{animation:sv-in .18s ease-out}
+@keyframes sv-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sv-panel{animation:none}}
+.sv-panel>.cn-card,.sv-panel>.chart-card,.sv-panel>.reverb-bar{margin-bottom:0}
+.sv-panel>.reverb-bar{padding:16px;border-radius:14px}
+.sv-panel .mx-head{display:none}
+.sv-panel .chart-hdr:empty{display:none}
+
+/* Play-on-piano switch */
+.sv-switch{display:inline-flex;align-items:center;gap:9px;font-size:12.5px;font-weight:500;color:var(--text-dim);cursor:pointer;user-select:none}
+.sv-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.sv-switch-ui{position:relative;width:40px;height:24px;border-radius:999px;background:var(--border-strong);transition:background .18s;flex-shrink:0}
+.sv-switch-ui::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+.sv-switch input:checked+.sv-switch-ui{background:var(--accent)}
+.sv-switch input:checked+.sv-switch-ui::after{transform:translateX(16px)}
+.sv-switch input:focus-visible+.sv-switch-ui{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* Explore player header extras */
+.sv-cat{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;background:var(--panel2);color:var(--accent2)}
+.sv-rate{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}

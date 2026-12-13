@@ -3,8 +3,10 @@ import { useStore } from '../store/useStore'
 import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, ensureSongLoaded } from '../audio/engine'
 import Timeline from './Timeline'
 import Mixer from './Mixer'
+import SongCover from './SongCover'
+import { pushRecent } from '../lib/recent'
 import {
-  IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconMusic,
+  IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft,
   IconStar, IconUsers, IconRefresh,
 } from './Icons'
 
@@ -62,6 +64,10 @@ export default function ExplorePlayer() {
 
   useEffect(() => () => stopAllAudio(), [])
 
+  useEffect(() => {
+    if (song) pushRecent({ id: song.id, kind: 'explore', title: song.title, key: song.key, bpm: song.bpm, coverImageUrl: song.coverImageUrl })
+  }, [song?.id])
+
   async function handlePlay() { setPlaying(true); setPaused(false); await playAllTracks(explorerSongId) }
   function handlePause() { setPaused(true); pauseAudio() }
   function handleResume() { setPaused(false); resumeAudio() }
@@ -83,55 +89,47 @@ export default function ExplorePlayer() {
   }
 
   return (
-    <div>
-      <button className="btn web-back" onClick={() => { stopAllAudio(); setPage('explore') }} style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
-        <IconChevronLeft size={13} /> Back to Explore
-      </button>
-
-      <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px', marginBottom: 12, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ width: 84, height: 84, borderRadius: 10, overflow: 'hidden', flexShrink: 0, background: 'var(--panel2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {song.coverImageUrl
-            ? <img src={song.coverImageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            : <IconMusic size={28} style={{ color: 'var(--muted)' }} />}
+    <div className="sv">
+      <div className="sv-head">
+        <button className="btn web-back" onClick={() => { stopAllAudio(); setPage('explore') }} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <IconChevronLeft size={13} /> Back to Explore
+        </button>
+        <div className="sv-id">
+          <SongCover song={song} size={72} radius={14} />
+          <div className="sv-id-text">
+            <h1 className="sv-title">{song.title}</h1>
+            <div className="sv-meta">
+              <span>Key of {song.key || '?'}</span><span aria-hidden="true">·</span><span>{song.bpm || '—'} BPM</span>
+            </div>
+            <div className="sv-meta" style={{ alignItems: 'center' }}>
+              {song.category && <span className="sv-cat">{song.category}</span>}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconUsers size={12} /> {song.teamName}</span>
+              {song.creatorName && <span>by {song.creatorName}</span>}
+            </div>
+          </div>
         </div>
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <h1 style={{ margin: 0, fontSize: 19 }}>{song.title}</h1>
-            <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 9px', borderRadius: 20, background: 'var(--panel2)', color: 'var(--accent2)' }}>{song.category}</span>
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <span>Key of {song.key || '?'}</span>
-            <span>{song.bpm || '—'} BPM</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><IconUsers size={11} /> {song.teamName}</span>
-            {song.creatorName && <span>by {song.creatorName}</span>}
-          </div>
-          <div style={{ marginTop: 10 }}>
-            <StarRating
-              value={song.avgRating} count={song.ratingCount}
-              mine={myRatings[song.id]} onRate={handleRate}
-              disabled={!authUser}
-            />
-            {!authUser && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>Sign in to rate this song.</div>}
-            {rateErr && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>{rateErr}</div>}
-          </div>
+        <div className="sv-rate">
+          <StarRating
+            value={song.avgRating} count={song.ratingCount}
+            mine={myRatings[song.id]} onRate={handleRate}
+            disabled={!authUser}
+          />
+          {!authUser && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>Sign in to rate this song.</div>}
+          {rateErr && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>{rateErr}</div>}
         </div>
       </div>
 
-      <div style={{ background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div className="sv-card">
+        <div className="sv-transport">
           {!isPlaying
-            ? <button className="btn bplay" onClick={handlePlay} disabled={isLoadingAudio} style={{ padding: '7px 18px', fontSize: 13, display: 'flex', alignItems: 'center', gap: 7 }}><IconPlay size={13} /> Play</button>
+            ? <button className="btn bplay sv-play" onClick={handlePlay} disabled={isLoadingAudio}><IconPlay size={14} /> Play</button>
             : isPaused
-              ? <button className="btn bplay" onClick={handleResume} style={{ padding: '7px 18px', fontSize: 13, display: 'flex', alignItems: 'center', gap: 7 }}><IconPlay size={13} /> Resume</button>
-              : <button className="btn bpause" onClick={handlePause} style={{ padding: '7px 18px', fontSize: 13, display: 'flex', alignItems: 'center', gap: 7 }}><IconPause size={13} /> Pause</button>}
-          {isPlaying && <button className="btn bstop" onClick={handleStop} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconStop size={12} /> Stop</button>}
-          <button className={`btn${isLooping ? ' bloop' : ''}`} onClick={() => toggleLoopAudio(explorerSongId)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconLoop size={12} /> Loop {isLooping ? 'ON' : 'OFF'}</button>
-          {isLoadingAudio && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--accent2)' }}>
-              <IconRefresh size={12} style={{ animation: 'spin 1s linear infinite' }} /> Loading…
-            </span>
-          )}
+              ? <button className="btn bplay sv-play" onClick={handleResume}><IconPlay size={14} /> Resume</button>
+              : <button className="btn bpause sv-play" onClick={handlePause}><IconPause size={14} /> Pause</button>}
+          {isPlaying && <button className="btn bstop" onClick={handleStop}><IconStop size={12} /> Stop</button>}
+          <button className={`btn${isLooping ? ' bloop' : ''}`} onClick={() => toggleLoopAudio(explorerSongId)} aria-pressed={isLooping}><IconLoop size={13} /> Loop{isLooping ? ' on' : ''}</button>
         </div>
+        {isLoadingAudio && <div className="sv-status" role="status"><IconRefresh size={12} style={{ animation: 'spin 1s linear infinite' }} /> Loading…</div>}
         <div style={{ marginTop: 12 }}><Timeline songId={explorerSongId} /></div>
       </div>
 

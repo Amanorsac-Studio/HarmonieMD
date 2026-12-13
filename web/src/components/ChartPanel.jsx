@@ -6,12 +6,13 @@ import { parseChart, prettyChord, transposeChart, transposeKey, semitonesBetween
 // only changes this viewer's display. The MD edits the chart and can save a
 // new key for the whole team. Needs migration 008.
 
-export default function ChartPanel({ song, isMD }) {
+export default function ChartPanel({ song, isMD, embedded }) {
   const { updateSongChart, worshipSchemaMissing } = useStore()
   const [shift, setShift] = useState(0)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState({})
-  const [open, setOpen] = useState(true)
+  const [openState, setOpen] = useState(true)
+  const open = embedded || openState
 
   if (!song || worshipSchemaMissing) return null
   const baseKey = song.key && song.key !== '?' ? song.key : 'C'
@@ -29,9 +30,9 @@ export default function ChartPanel({ song, isMD }) {
   return (
     <div className="chart-card">
       <div className="chart-hdr">
-        <button className="chart-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        {!embedded && <button className="chart-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
           {open ? '▾' : '▸'} Chord chart
-        </button>
+        </button>}
         {open && !editing && (
           <div className="chart-controls">
             <button className="btn" onClick={() => setShift(s => s - 1)} aria-label="Down a semitone">−</button>
