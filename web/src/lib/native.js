@@ -123,6 +123,19 @@ export function initNative() {
   checkSafeArea()
   window.addEventListener('resize', () => requestAnimationFrame(checkSafeArea))
 
+  // In the app only .app-content scrolls; the frame around it never should.
+  // A field coming into view (or any scrollIntoView) still scrolls the frame's
+  // overflow:hidden boxes, which slid the nav bar under the status bar clock and
+  // pulled the hidden tab bar up. Put the frame straight back.
+  const FRAME = 'html, body, #root, .app-shell, .app-main'
+  const pin = (e) => {
+    const el = e?.target === document ? document.scrollingElement : e?.target
+    if (el?.matches?.(FRAME) && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0 }
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0)
+  }
+  document.addEventListener('scroll', pin, { capture: true, passive: true })
+  window.visualViewport?.addEventListener?.('resize', () => pin())
+
   if (!native) return
 
   import('@capacitor/keyboard').then(({ Keyboard }) => {

@@ -608,7 +608,7 @@ export default function EditWindow({ songId, bpm, songTitle, onClose, onBack, ba
         <MoreMenu title={songTitle || 'Editor'} label="More editor options" items={[
           { label: exporting ? 'Exporting the mix…' : isPlaying ? 'Export mix (stop playback first)' : 'Export mix as WAV', onClick: () => { if (!exporting && !isPlaying) handleExport() } },
           { label: checkingUpdate ? 'Checking for updates…' : 'Check for updates', hidden: !onCheckUpdate, onClick: () => { if (!checkingUpdate) onCheckUpdate() } },
-          { label: 'Classic view', onClick: onClose },
+          { label: 'Classic view: chords, harmony, reverb', onClick: onClose },
           { label: showHints ? 'Hide keyboard shortcuts' : 'Show keyboard shortcuts', onClick: () => setShowHints(v => !v) },
         ]} />
 

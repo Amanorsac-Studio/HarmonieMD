@@ -1,6 +1,7 @@
 import ChoirNotesPanel from './ChoirNotesPanel'
 import { canRecordHere } from '../lib/native'
 import HarmonyPanel from './HarmonyPanel'
+import ChartPanel from './ChartPanel'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, setReverbLive, setPitchLive, ensureSongLoaded, refreshSongFromCloud, resetAudioEngine, saveSongToCloud, doSeek } from '../audio/engine'
@@ -27,7 +28,7 @@ const TRACK_GROUPS = [
 export default function MDMode() {
   const {
     teamMember, isPlaying, isPaused, isLooping,
-    pitchShift, globalReverb,
+    pitchShift, globalReverb, worshipSchemaMissing,
     setPlaying, setPaused, setPitch, setReverb,
     setPage, currentSetlistId, currentSongId, songReturnTo, db,
     getSongAudio, resetTransportForNewSong,
@@ -182,6 +183,7 @@ export default function MDMode() {
       </div>
 
       {song && <HarmonyPanel song={song} />}
+      {song && !worshipSchemaMissing && <ChartPanel song={song} isMD={isMD} />}
       {song && <ChoirNotesPanel song={song} isMD={isMD} />}
 
       <div className="reverb-bar">

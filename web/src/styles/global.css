@@ -1022,3 +1022,7 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 .ml-team .invite{margin-bottom:16px}
 .ml-team .ml-sec-hdr{margin-top:18px}
 .ml-team .ml-note{display:flex;gap:6px;align-items:flex-start}
+/* Choir notes: plain buttons on the cream sheet keep dark ink in dark mode too
+   (TAP, Click, Use N bpm were white text on cream: empty boxes on iPhone). */
+.cn-sheet .btn:not(.btn-primary){background:var(--cn-paper2);border-color:var(--cn-rule);color:var(--cn-ink)}
+.cn-sheet .btn.btn-primary{background:var(--cn-amber);border-color:var(--cn-amber);color:#fff}
