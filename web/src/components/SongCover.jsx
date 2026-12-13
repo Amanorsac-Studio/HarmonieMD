@@ -13,3 +13,9 @@ export default function SongCover({ song, size = 48, radius = 6, style }) {
     </div>
   )
 }
+
+/** A set list's cover: the first of its songs that has art, or a quiet tile. */
+export function SetlistCover({ setlist, size = 56, radius = 12 }) {
+  const withArt = setlist?.songs?.find(s => s.coverImageUrl)
+  return <SongCover song={withArt || null} size={size} radius={radius} />
+}
