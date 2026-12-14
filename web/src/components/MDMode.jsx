@@ -7,6 +7,9 @@ import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, 
 import Timeline from './Timeline'
 import TrackRow from './TrackRow'
 import EditWindow from './EditWindow'
+
+// Phones and tablets: no spacebar, no double-click — word the hints for fingers
+const TOUCH = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconSliders, IconAlert, IconMic,
   IconLock, IconCloudUp, IconRefresh, IconChevronLeft,
@@ -168,7 +171,7 @@ export default function MDMode() {
           <input type="range" min="-6" max="6" step="1" value={pitchShift} onChange={handlePitch} />
           <span className="pitch-val">{pitchShift > 0 ? '+' : ''}{pitchShift}st</span>
         </div>
-        <span style={{ fontSize: 10, color: 'var(--muted)', marginLeft: 'auto' }}>⎵ Spacebar = Play/Pause</span>
+        {!TOUCH && <span style={{ fontSize: 10, color: 'var(--muted)', marginLeft: 'auto' }}>⎵ Spacebar = Play/Pause</span>}
       </div>
 
       <div style={{ background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
@@ -177,8 +180,8 @@ export default function MDMode() {
 
       <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 14 }}>
         {canRecordHere
-          ? <>ARM a track before recording, then press Record in the Multi-Track Editor. A new take replaces any take in the same time range — non-overlapping takes elsewhere on the track are kept. Double-click a track to open the editor.</>
-          : <>Drop a recorded part on its track, or click the track to choose a file (WAV, MP3, M4A, FLAC, AIFF or OGG). Export it from the very start of the song so it lines up, then fine-tune its position in the Multi-Track Editor (double-click a track). To record, use the HarmonieMD app on Windows, Mac, iPhone, iPad or Android: a browser can't keep what you hear and what the mic captures in time.</>}
+          ? <>ARM a track before recording, then press Record in the Multi-Track Editor. A new take replaces any take in the same time range — non-overlapping takes elsewhere on the track are kept. {TOUCH ? 'Tap Multi-Track Editor to move, trim or split takes.' : 'Double-click a track to open the editor.'}</>
+          : <>Drop a recorded part on its track, or {TOUCH ? 'tap' : 'click'} the track to choose a file (WAV, MP3, M4A, FLAC, AIFF or OGG). Export it from the very start of the song so it lines up, then fine-tune its position in the Multi-Track Editor{TOUCH ? '' : ' (double-click a track)'}. To record, use the HarmonieMD app on Windows, Mac, iPhone, iPad or Android: a browser can't keep what you hear and what the mic captures in time.</>}
       </div>
 
       {song && <HarmonyPanel song={song} />}

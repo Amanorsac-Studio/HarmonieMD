@@ -68,3 +68,4 @@ export const IconCrown = (p) => <I {...p}><path d="m2 6 4 5 6-7 6 7 4-5v12a2 2 0
 export const IconSparkle = (p) => <I {...p}><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" /></I>
 export const IconStar = (p) => <I {...p} filled={p.filled !== false}><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.2 1.3-6.6-4.9-4.6 6.6-.8L12 2.5z" /></I>
 export const IconUserCircle = (p) => <I {...p}><circle cx="12" cy="12" r="10" /><circle cx="12" cy="10" r="3" /><path d="M6.2 19a6 6 0 0 1 11.6 0" /></I>
+export const IconMore = (p) => <I {...p}><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" /></I>

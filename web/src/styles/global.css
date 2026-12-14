@@ -900,3 +900,61 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 /* Explore player header extras */
 .sv-cat{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;background:var(--panel2);color:var(--accent2)}
 .sv-rate{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+
+/* ============================ Studio editor on phones ============================ */
+.ew-ptop{flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px;border-bottom:1px solid var(--border);background:var(--surface)}
+.ew-prow{display:flex;align-items:center;gap:8px;min-width:0}
+.ew-pback{appearance:none;border:0;background:none;color:var(--accent2);font:500 15px inherit;display:inline-flex;align-items:center;gap:2px;padding:6px 4px 6px 0;cursor:pointer;flex-shrink:0}
+.ew-ptitle{flex:1;min-width:0;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.ew-psave{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;font-size:13px;flex-shrink:0}
+.ew-icon{appearance:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--panel2);color:var(--text);display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+.ew-ptransport{display:flex;gap:6px;flex-shrink:0}
+.ew-ptransport .btn{height:40px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;font-size:12px}
+.ew-ptime{flex:1;min-width:0;text-align:center;font:600 16px 'JetBrains Mono',ui-monospace,monospace;color:var(--accent-hi);white-space:nowrap}
+.ew-ptime small{font-size:11px;color:var(--muted)}
+.ew-psnap{height:36px;display:inline-flex;align-items:center;gap:5px;border-radius:999px;font-size:12.5px;flex-shrink:0}
+.ew-ptools,.ew-pclip{display:flex;gap:4px;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ew-ptools::-webkit-scrollbar,.ew-pclip::-webkit-scrollbar{display:none}
+.ew-pclip{flex-shrink:0;margin:0;padding:8px 12px;border-top:1px solid var(--border);background:var(--panel);animation:sv-in .16s ease-out}
+.ew-tool{appearance:none;flex:0 0 auto;min-width:54px;height:50px;padding:4px 8px;border-radius:12px;border:1px solid transparent;background:var(--panel2);color:var(--text-dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 10.5px inherit;cursor:pointer;transition:background .15s,color .15s}
+.ew-tool span{white-space:nowrap}
+.ew-tool.on{background:var(--accent);color:var(--on-accent)}
+.ew-tool.bad{color:var(--red)}
+.ew-tool:disabled{opacity:.4;cursor:default}
+.ew-tool:active:not(:disabled){transform:scale(.95)}
+.ew-sep{flex:0 0 1px;align-self:stretch;margin:6px 4px;background:var(--border)}
+.ew-pwarn{appearance:none;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-fg);border-radius:10px;padding:7px 10px;font:500 12px inherit;display:flex;align-items:center;gap:6px;text-align:left;cursor:pointer}
+.ew-pmsg{font-size:12px;color:var(--accent2);text-align:center}
+.ew-phint{flex-shrink:0;padding:8px 12px;border-top:1px solid var(--border);background:var(--surface);font-size:11.5px;color:var(--muted);text-align:center}
+
+.ew-sheet-bg{position:fixed;inset:0;z-index:600;background:var(--overlay);display:flex;align-items:flex-end;justify-content:center;animation:ew-fade .15s ease-out}
+.ew-sheet{width:100%;max-width:560px;max-height:78vh;overflow-y:auto;background:var(--panel);color:var(--text);border-radius:20px 20px 0 0;padding:6px 16px calc(16px + var(--sab,env(safe-area-inset-bottom,0px)));box-shadow:var(--shadow-lg);animation:ew-up .22s cubic-bezier(.2,.8,.2,1)}
+.ew-sheet::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--border-strong);margin:4px auto 8px}
+.ew-sheet-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.ew-sheet-h b{font-size:17px}
+.ew-sheet-close{appearance:none;border:0;background:none;color:var(--accent2);font:600 15px inherit;cursor:pointer;padding:6px 0}
+.ew-sheet-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ew-cell{appearance:none;min-height:56px;border-radius:14px;border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:10px 12px;display:flex;align-items:center;gap:10px;text-align:left;font:500 13px/1.25 inherit;cursor:pointer}
+.ew-cell svg{flex-shrink:0;color:var(--accent2)}
+.ew-cell.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ew-cell.on svg{color:inherit}
+.ew-cell:disabled{opacity:.5}
+.ew-field{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border-soft);font-size:14px}
+.ew-field>span{flex:0 0 110px;color:var(--text-dim)}
+.ew-field input[type=range]{flex:1}
+.ew-field select,.ew-field input[type=number]{flex:1;min-width:0;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--field-bg);color:var(--text);padding:0 10px;font:15px inherit}
+.ew-field em{font:500 12px 'JetBrains Mono',ui-monospace,monospace;font-style:normal;color:var(--accent2);min-width:42px;text-align:right}
+.ew-note{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.ew-takes{margin-top:12px;font-size:12.5px;color:var(--muted)}
+.ew-takes>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ew-takes button{appearance:none;border:1px solid var(--border);background:var(--panel2);color:var(--text-dim);border-radius:999px;padding:7px 12px;font:500 12.5px inherit;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.ew-takes button.on{border-color:var(--accent);color:var(--accent2)}
+.ew-menu{display:flex;flex-direction:column}
+.ew-menu button{appearance:none;border:0;border-top:1px solid var(--border-soft);background:none;color:var(--text);min-height:48px;display:flex;align-items:center;gap:14px;padding:0 4px;font:500 15px inherit;text-align:left;cursor:pointer}
+.ew-menu button:first-child{border-top:0}
+.ew-menu button svg{color:var(--muted)}
+.ew-menu button.bad,.ew-menu button.bad svg{color:var(--red)}
+.ew-menu button:disabled{opacity:.4}
+@keyframes ew-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes ew-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ew-sheet,.ew-sheet-bg,.ew-pclip{animation:none}}
