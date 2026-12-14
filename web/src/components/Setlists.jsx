@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import NextService from './NextService'
 import { ListSkeleton } from './Skeleton'
+import MoreMenu from './MoreMenu'
+import { SetlistCover } from './SongCover'
+import { IconChevronRight, IconPlus, IconSearch, IconX } from './Icons'
 
 function Modal({ title, onClose, onSave, children }) {
   return (
@@ -18,12 +21,19 @@ function Modal({ title, onClose, onSave, children }) {
   )
 }
 
+const today = () => new Date().toISOString().slice(0, 10)
+const FILTERS = [['all', 'All'], ['upcoming', 'Upcoming'], ['drafts', 'Drafts'], ['published', 'Published']]
+
 export default function Setlists() {
   const { teamMember, db, dbLoaded, setPage, createSetlist, updateSetlist, deleteSetlist } = useStore()
   const isMD = teamMember?.role === 'md'
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
+  // Search and filters stay out of the way until asked for.
+  const [finding, setFinding] = useState(false)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('all')
 
   function openNew() { setForm({ title: '', date: '', desc: '' }); setModal('new') }
   function openEdit(sl) { setForm({ title: sl.title, date: sl.date, desc: sl.desc }); setModal(sl.id) }
@@ -53,53 +63,78 @@ export default function Setlists() {
     await deleteSetlist(id)
   }
 
+  function closeFind() { setFinding(false); setQuery(''); setFilter('all') }
+
+  const q = query.trim().toLowerCase()
+  const list = db.setlists.filter(sl => {
+    if (q && !`${sl.title} ${sl.date || ''} ${sl.desc || ''}`.toLowerCase().includes(q)) return false
+    if (filter === 'upcoming') return !!sl.serviceDate && sl.serviceDate >= today()
+    if (filter === 'drafts') return sl.status !== 'published'
+    if (filter === 'published') return sl.status === 'published'
+    return true
+  })
+  const filters = FILTERS.filter(([k]) => isMD || k !== 'drafts')
+
   return (
-    <div>
-      <div className="page-hdr">
-        <div><h1>Setlists</h1><p>Manage your service setlists</p></div>
+    <div className="ml-setlists">
+      <div className="page-hdr ml-hdr">
+        <h1>Setlists</h1>
         <div className="page-hdr-r">
-          {isMD
-            ? <button className="btn btn-primary" onClick={openNew}>＋ New Setlist</button>
-            : <span className="lock-hint">🔒 Only the MD can create setlists</span>}
+          {db.setlists.length > 0 && (
+            <button type="button" className={`ml-round${finding ? ' on' : ''}`} onClick={() => finding ? closeFind() : setFinding(true)}
+              aria-label={finding ? 'Close search' : 'Search and filter'} aria-expanded={finding}>
+              {finding ? <IconX size={18} /> : <IconSearch size={18} />}
+            </button>
+          )}
+          {isMD && <button type="button" className="btn btn-primary ml-new" onClick={openNew}><IconPlus size={16} /> New</button>}
         </div>
       </div>
 
-      <NextService />
+      {finding && (
+        <div className="ml-find">
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search setlists" aria-label="Search setlists" autoFocus />
+          <div className="ml-chips" role="group" aria-label="Show">
+            {filters.map(([k, l]) => (
+              <button key={k} type="button" className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!finding && <NextService />}
 
       {!dbLoaded && db.setlists.length === 0 ? <ListSkeleton rows={3} label="Loading set lists" /> : db.setlists.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--muted)' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🎼</div>
-          <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>No setlists yet</p>
-          <p style={{ fontSize: 12, marginTop: 4 }}>Your Music Director will create one soon</p>
+        <div className="ml-empty">
+          <p className="ml-empty-t">No setlists yet</p>
+          <p>{isMD ? 'Tap New to plan your first service.' : 'Your Music Director will create one soon.'}</p>
         </div>
-      ) : db.setlists.map(sl => (
-        <div key={sl.id} className="sl-card" onClick={() => setPage('detail', sl.id)}>
-          <div className="sl-icon">🎼</div>
-          <div className="sl-info">
-            <div className="sl-title">
-              {sl.title}
-              <span className={`badge ${sl.status === 'published' ? 'badge-pub' : 'badge-draft'}`}>
-                {sl.status === 'published' ? 'Published' : 'Draft'}
-              </span>
+      ) : list.length === 0 ? (
+        <div className="ml-empty"><p>Nothing matches.</p></div>
+      ) : (
+        <div className="ml-list">
+          {list.map(sl => (
+            <div key={sl.id} className="ml-row" role="button" tabIndex={0}
+              onClick={() => setPage('detail', sl.id)} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setPage('detail', sl.id))}>
+              <SetlistCover setlist={sl} size={52} radius={12} />
+              <div className="ml-row-main">
+                <div className="ml-row-t">
+                  <span>{sl.title}</span>
+                  {sl.status !== 'published' && <span className="ml-tag">Draft</span>}
+                </div>
+                <div className="ml-row-m">{sl.date || 'TBD'} · {sl.songs.length} song{sl.songs.length !== 1 ? 's' : ''}</div>
+              </div>
+              {isMD
+                ? <MoreMenu title={sl.title} label={`More for ${sl.title}`} items={[
+                    { label: 'Open', onClick: () => setPage('detail', sl.id) },
+                    { label: 'Edit details', onClick: () => openEdit(sl) },
+                    { label: sl.status === 'published' ? 'Unpublish' : 'Publish', onClick: () => togglePublish(sl) },
+                    { label: 'Delete setlist', danger: true, onClick: () => handleDelete(sl.id) },
+                  ]} />
+                : <IconChevronRight size={18} className="ml-chev" />}
             </div>
-            <div className="sl-meta">
-              <span>📅 {sl.date}</span>
-              <span>🎵 {sl.songs.length} song{sl.songs.length !== 1 ? 's' : ''}</span>
-            </div>
-            {sl.desc && <div className="sl-desc">{sl.desc}</div>}
-          </div>
-          <div className="sl-actions" onClick={e => e.stopPropagation()}>
-            {isMD && <>
-              <button className="ibtn" onClick={() => togglePublish(sl)} title={sl.status === 'published' ? 'Unpublish' : 'Publish'}>
-                {sl.status === 'published' ? '👁' : '🚫'}
-              </button>
-              <button className="ibtn red" onClick={() => handleDelete(sl.id)} title="Delete">🗑</button>
-              <button className="btn" onClick={() => openEdit(sl)}>✏️</button>
-            </>}
-            <button className="btn btn-teal" onClick={() => setPage('detail', sl.id)}>Open ›</button>
-          </div>
+          ))}
         </div>
-      ))}
+      )}
 
       {modal === 'new' && (
         <Modal title="New Setlist" onClose={() => setModal(null)} onSave={saveNew}>

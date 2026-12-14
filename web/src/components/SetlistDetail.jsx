@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import SongAssignments from './SongAssignments'
 import ServiceOrder from './ServiceOrder'
-import SongCover from './SongCover'
+import SongCover, { SetlistCover } from './SongCover'
 import { useDragReorder, moved } from '../lib/useDragReorder'
 import ConfirmModal, { isDontAskSet } from './ConfirmModal'
 import { setlistUrl, shareMessage, whatsappShare } from '../lib/shareLink'
+import MoreMenu from './MoreMenu'
+import { IconPlay, IconPlus } from './Icons'
 
 const REMOVE_SONG_DONT_ASK_KEY = 'hmd_hide_setlist_remove_confirm'
 
@@ -30,6 +32,9 @@ export default function SetlistDetail() {
   const [pageErr, setPageErr] = useState('')
   const [removeConfirm, setRemoveConfirm] = useState(null) // song pending removal
   const [copied, setCopied] = useState(false)
+  // Sections sit behind tabs; practice progress stays folded away until asked for.
+  const [tab, setTab] = useState('songs')
+  const [showProgress, setShowProgress] = useState(false)
 
   useEffect(() => {
     if (!sl) return
@@ -102,36 +107,53 @@ export default function SetlistDetail() {
   const declined = attendance.filter(a => a.status === 'declined')
   const invited = attendance.filter(a => a.status === 'invited')
 
+  const canShare = typeof navigator !== 'undefined' && !!navigator.share
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(setlistUrl(sl.id)); setCopied(true); setTimeout(() => setCopied(false), 2000) }
+    catch { window.prompt('Copy this link', setlistUrl(sl.id)) }
+  }
+  const tabs = [
+    ['songs', `Songs${sl.songs.length ? ` ${sl.songs.length}` : ''}`],
+    ['order', 'Order'],
+    ['roster', 'Roster'],
+    ...(isMD || sl.notes ? [['notes', 'Notes']] : []),
+  ]
+  const shownTab = tabs.some(([k]) => k === tab) ? tab : 'songs'
+  const practisedAny = sl.songs.some(s => s.practiced > 0)
+
   return (
-    <div>
-      <div className="page-hdr">
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {sl.title}
-            <span className={`badge ${sl.status === 'published' ? 'badge-pub' : 'badge-draft'}`}>
-              {sl.status === 'published' ? 'Published' : 'Draft'}
-            </span>
-          </h1>
-          <p>{sl.date}</p>
+    <div className="ml-detail">
+      {/* The setlist at a glance: what, when, and one button to start */}
+      <div className="ml-hero">
+        <SetlistCover setlist={sl} size={76} radius={16} />
+        <div className="ml-hero-main">
+          <h1 className="ml-hero-t">{sl.title}</h1>
+          <div className="ml-hero-m">
+            {sl.date || 'TBD'} · {sl.songs.length} song{sl.songs.length !== 1 ? 's' : ''}
+            {sl.status !== 'published' && <span className="ml-tag">Draft</span>}
+          </div>
         </div>
-        <div className="page-hdr-r">
-          {isMD && <button className="btn" onClick={togglePublish}>{sl.status === 'published' ? '🚫 Unpublish' : '✅ Publish'}</button>}
+        <div className="ml-hero-r">
+          <MoreMenu title={sl.title} label="More for this setlist" className="solid" items={[
+            { label: sl.status === 'published' ? 'Unpublish' : 'Publish to the team', hidden: !isMD, onClick: togglePublish },
+            { label: 'Share on WhatsApp', href: whatsappShare(shareMessage(sl, team?.name)) },
+            { label: copied ? 'Link copied' : 'Copy link', onClick: copyLink },
+            { label: 'Share…', hidden: !canShare, onClick: () => navigator.share({ title: sl.title, text: shareMessage(sl, team?.name).replace(/\n\S+$/, ''), url: setlistUrl(sl.id) }).catch(() => {}) },
+            { label: 'Copy a service into this one', hidden: !isMD || db.setlists.length < 2, onClick: () => setModal('copy') },
+          ]} />
+          {sl.songs.length > 0 && (
+            <button type="button" className="ml-play" onClick={() => setPage('song', sl.id, sl.songs[0].id)} aria-label="Open the player at the first song">
+              <IconPlay size={22} />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="share-row">
-        <a className="btn share-wa" href={whatsappShare(shareMessage(sl, team?.name))} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-        <button className="btn" onClick={async () => {
-          try { await navigator.clipboard.writeText(setlistUrl(sl.id)); setCopied(true); setTimeout(() => setCopied(false), 2000) }
-          catch { window.prompt('Copy this link', setlistUrl(sl.id)) }
-        }}>{copied ? 'Link copied' : 'Copy link'}</button>
-        {typeof navigator !== 'undefined' && navigator.share && (
-          <button className="btn" onClick={() => navigator.share({ title: sl.title, text: shareMessage(sl, team?.name).replace(/\n\S+$/, ''), url: setlistUrl(sl.id) }).catch(() => {})}>More…</button>
-        )}
-        {isMD && sl.status !== 'published' && <span className="share-hint">Publish it first so the team can open it.</span>}
-      </div>
-
-      {sl.desc && <div className="detail-desc">{sl.desc}</div>}
+      {sl.desc && <p className="ml-desc">{sl.desc}</p>}
+      {copied && <p className="ml-note">Link copied.</p>}
+      {isMD && sl.status !== 'published' && (
+        <p className="ml-note">Only you can see this draft. Publish it from <b>…</b> when the team should open it.</p>
+      )}
 
       {pageErr && (
         <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--red)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -140,134 +162,151 @@ export default function SetlistDetail() {
         </div>
       )}
 
-      {/* Choir Member RSVP */}
+      {/* Choir member: one short line to say if they're coming */}
       {!isMD && myAttendance && (
-        <div style={{ background: myAttendance.status === 'confirmed' ? 'var(--ok-bg)' : myAttendance.status === 'declined' ? 'var(--bad-bg)' : 'var(--panel)', border: `1px solid ${myAttendance.status === 'confirmed' ? 'var(--green)' : myAttendance.status === 'declined' ? 'var(--red)' : 'var(--border)'}`, borderRadius: 10, padding: '12px 16px', marginBottom: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ fontSize: 20 }}>{myAttendance.status === 'confirmed' ? '✅' : myAttendance.status === 'declined' ? '❌' : '📋'}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>
-              {myAttendance.status === 'confirmed' ? "You're confirmed for this service" : myAttendance.status === 'declined' ? "You've declined this service" : 'Will you be at this service?'}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sl.date}</div>
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className="btn" style={{ borderColor: 'var(--green)', color: 'var(--green)', background: myAttendance.status === 'confirmed' ? 'var(--ok-bg)' : 'transparent' }} onClick={() => handleRespond('confirmed')}>✓ I'll be there</button>
-            <button className="btn" style={{ borderColor: 'var(--red)', color: 'var(--red)', background: myAttendance.status === 'declined' ? 'var(--bad-bg)' : 'transparent' }} onClick={() => handleRespond('declined')}>✗ Can't make it</button>
+        <div className={`ml-rsvp ${myAttendance.status}`}>
+          <span className="ml-rsvp-q">
+            {myAttendance.status === 'confirmed' ? "You're serving" : myAttendance.status === 'declined' ? "You can't make it" : 'Will you be there?'}
+          </span>
+          <div className="ml-rsvp-b">
+            <button type="button" className={myAttendance.status === 'confirmed' ? 'on yes' : ''} onClick={() => handleRespond('confirmed')}>I'll be there</button>
+            <button type="button" className={myAttendance.status === 'declined' ? 'on no' : ''} onClick={() => handleRespond('declined')}>Can't make it</button>
           </div>
         </div>
       )}
 
-      <ServiceOrder setlist={sl} isMD={isMD} />
-
-      {/* Songs */}
-      <div className="songs-hdr">
-        <h2>Songs ({sl.songs.length})</h2>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {isMD
-            ? <button className="btn btn-primary" onClick={() => { setAddTab('new'); setModal('add') }}>＋ Add Song</button>
-            : <span className="lock-hint">🔒 MD only</span>}
-          {sl.songs.length > 0 && (
-            <button className="btn btn-teal" onClick={() => setPage('song', sl.id, sl.songs[0].id)}>🎤 Open Player</button>
-          )}
-        </div>
-      </div>
-
-      {sl.songs.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>
-          <div style={{ fontSize: 24, marginBottom: 8 }}>🎵</div>
-          <p>{isMD ? 'Add your first song above' : 'No songs added yet'}</p>
-        </div>
-      ) : sl.songs.map((song, i) => {
-        const leaders = getLeaders(song.id)
-        return (
-          <div key={song.id} {...songDrag.rowProps(i)} className={'song-row' + (songDrag.rowProps(i).className || '')}>
-            {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
-            <div className="snum">{i + 1}</div>
-            <SongCover song={song} size={44} />
-            <div className="sinfo" style={{ flex: 1 }}>
-              <div className="stitle" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {song.title}
-                {leaders.map(l => (
-                  <span key={l.id} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 20, background: 'var(--info-bg)', border: '1px solid var(--accent)', color: 'var(--accent)', fontWeight: 600 }}>
-                    🎤 {l.member_name}
-                  </span>
-                ))}
-              </div>
-              <div className="smeta">
-                <span>Key of {song.key}</span>
-                <span>{song.bpm} BPM</span>
-                <span>👤 {song.practiced} practiced</span>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              {isMD && <>
-                <button className="ibtn" onClick={() => setAssignSong(song)} title="Song leader">🎤</button>
-                <button className="ibtn" onClick={() => { setForm({ title: song.title, key: song.key, bpm: song.bpm }); setModal({ type: 'edit', song }) }} title="Edit">✏️</button>
-                <button className="ibtn red" onClick={() => handleDeleteSong(song)} title="Remove">🗑</button>
-              </>}
-              <button className="btn btn-teal" onClick={() => setPage('song', sl.id, song.id)}>🎧 Open</button>
-            </div>
-          </div>
-        )
-      })}
-
-      {/* Attendance */}
-      <div style={{ marginTop: 28 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>
-            Service Roster
-            <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400, marginLeft: 8 }}>
-              {confirmed.length} confirmed · {declined.length} declined · {invited.length} pending
-            </span>
-          </h2>
-          {isMD && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {db.setlists.length > 1 && <button className="btn" onClick={() => setModal('copy')} title="Bring in the service order and team from another service">Copy a service</button>}
-              <button className="btn btn-primary" onClick={() => setModal('roster')}>＋ Add Member</button>
-            </div>
-          )}
-        </div>
-
-        {attendance.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '24px 20px', color: 'var(--muted)', background: 'var(--panel)', borderRadius: 10, border: '1px solid var(--border)' }}>
-            <p style={{ fontSize: 12 }}>{isMD ? 'Add members to the roster so they can confirm attendance.' : "Your Music Director hasn't added you to the roster yet."}</p>
-          </div>
-        ) : attendance.map(a => (
-          <div key={a.id} style={{ background: 'var(--panel)', border: `1px solid ${a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--border)'}`, borderRadius: 10, padding: '10px 14px', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--panel2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--muted)', flexShrink: 0 }}>{a.member_initials}</div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{a.member_name}</div>
-              <div style={{ fontSize: 11, color: 'var(--muted)' }}>{a.member_part}</div>
-            </div>
-            {isMD ? (
-              <input className="pos-input" list="hmd-positions" defaultValue={a.position} key={a.id + a.position} placeholder="Set position"
-                aria-label={`Position for ${a.member_name}`}
-                onBlur={e => e.target.value.trim() !== a.position && setPosition(a.id, sl.id, e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
-            ) : a.position && <span className="pos-chip">{a.position}</span>}
-            {awayOn(a.member_id, sl.serviceDate) && (
-              <span title={awayOn(a.member_id, sl.serviceDate).note || 'Blocked this date'} style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: 'var(--warn-bg)', color: 'var(--warn-fg)', border: '1px dashed var(--warn-line)' }}>Away</span>
-            )}
-            <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: a.status === 'confirmed' ? 'var(--ok-bg)' : a.status === 'declined' ? 'var(--bad-bg)' : 'var(--panel2)', color: a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--muted)', border: `1px solid ${a.status === 'confirmed' ? 'var(--green)' : a.status === 'declined' ? 'var(--red)' : 'var(--border)'}` }}>
-              {a.status === 'confirmed' ? '✓ Confirmed' : a.status === 'declined' ? '✗ Declined' : '⏳ Pending'}
-            </span>
-            {isMD && <button className="ibtn red" onClick={() => handleRemoveAttendee(a.id)} title="Remove">🗑</button>}
-          </div>
+      <div className="ml-tabs" role="tablist" aria-label="Setlist sections">
+        {tabs.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={shownTab === k} className={shownTab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
 
-      {/* Practice Progress */}
-      <div className="prog-sec">
-        <h2>Practice Progress</h2>
-        {sl.songs.length === 0
-          ? <p style={{ fontSize: 12, color: 'var(--muted)' }}>No songs yet.</p>
-          : sl.songs.map(song => (
-            <div key={song.id} className="prog-card">
-              <div className="prog-card-l">{song.title}</div>
-              <div className="prog-card-r">{song.practiced} member{song.practiced !== 1 ? 's' : ''} · {song.practiced > 0 ? 'Active' : 'No activity yet'}</div>
+      {shownTab === 'songs' && <>
+        {sl.songs.length === 0 ? (
+          <div className="ml-empty">
+            <p className="ml-empty-t">No songs yet</p>
+            <p>{isMD ? 'Add the songs for this service.' : 'Your Music Director will add them soon.'}</p>
+          </div>
+        ) : (
+          <div className="ml-list">
+            {sl.songs.map((song, i) => {
+              const leaders = getLeaders(song.id)
+              const drag = songDrag.rowProps(i)
+              const meta = [song.key && song.key !== '?' && song.key, song.bpm ? `${song.bpm} BPM` : null, song.practiced ? `${song.practiced} practised` : null].filter(Boolean).map(x => String(x).replace(/ /g, '\u00a0')).join(' · ')
+              return (
+                <div key={song.id} {...drag} className={'ml-row ml-song' + (drag.className || '')}
+                  role="button" tabIndex={0} onClick={() => setPage('song', sl.id, song.id)}
+                  onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), setPage('song', sl.id, song.id))}>
+                  {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
+                  <span className="ml-num">{i + 1}</span>
+                  <SongCover song={song} size={48} radius={10} />
+                  <div className="ml-row-main">
+                    <div className="ml-row-t"><span>{song.title}</span></div>
+                    <div className="ml-row-m">
+                      {meta || 'Tap to open'}
+                      {leaders.length > 0 && <span className="ml-lead">{leaders.map(l => l.member_name).join(', ')}</span>}
+                    </div>
+                  </div>
+                  {isMD && <MoreMenu title={song.title} label={`More for ${song.title}`} items={[
+                    { label: 'Open', onClick: () => setPage('song', sl.id, song.id) },
+                    { label: 'Song leader', onClick: () => setAssignSong(song) },
+                    { label: 'Edit title, key, BPM', onClick: () => { setForm({ title: song.title, key: song.key, bpm: song.bpm }); setModal({ type: 'edit', song }) } },
+                    { label: 'Remove from setlist', danger: true, onClick: () => handleDeleteSong(song) },
+                  ]} />}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {isMD && (
+          <button type="button" className="ml-add" onClick={() => { setAddTab('new'); setModal('add') }}>
+            <IconPlus size={16} /> Add song
+          </button>
+        )}
+        {sl.songs.length > 0 && (
+          <button type="button" className="ml-toggle" aria-expanded={showProgress} onClick={() => setShowProgress(v => !v)}>
+            {showProgress ? 'Hide practice progress' : 'Show practice progress'}
+          </button>
+        )}
+        {showProgress && (
+          <div className="prog-sec ml-prog">
+            {!practisedAny && <p style={{ fontSize: 12, color: 'var(--muted)' }}>Nobody has practised yet.</p>}
+            {sl.songs.map(song => (
+              <div key={song.id} className="prog-card">
+                <div className="prog-card-l">{song.title}</div>
+                <div className="prog-card-r">{song.practiced} member{song.practiced !== 1 ? 's' : ''} · {song.practiced > 0 ? 'Active' : 'No activity yet'}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </>}
+
+      {shownTab === 'order' && <ServiceOrder setlist={sl} isMD={isMD} />}
+
+      {shownTab === 'roster' && <>
+        <div className="ml-sec-hdr">
+          <span className="ml-sec-sum">{confirmed.length} confirmed · {declined.length} declined · {invited.length} pending</span>
+          {isMD && <button type="button" className="ml-link" onClick={() => setModal('roster')}><IconPlus size={14} /> Add</button>}
+        </div>
+        {attendance.length === 0 ? (
+          <div className="ml-empty">
+            <p>{isMD ? 'Add members so they can confirm.' : "Your Music Director hasn't added you to the roster yet."}</p>
+          </div>
+        ) : (
+          <div className="ml-list">
+            {attendance.map(a => {
+              const away = awayOn(a.member_id, sl.serviceDate)
+              return (
+                <div key={a.id} className="ml-row ml-member">
+                  <span className={`ml-av ${a.status}`}>{a.member_initials}</span>
+                  <div className="ml-row-main">
+                    <div className="ml-row-t"><span>{a.member_name}</span>{away && <span className="ml-tag warn" title={away.note || 'Blocked this date'}>Away</span>}</div>
+                    {isMD ? (
+                      <input className="pos-input ml-pos" list="hmd-positions" defaultValue={a.position} key={a.id + a.position} placeholder={a.member_part || 'Set position'}
+                        aria-label={`Position for ${a.member_name}`}
+                        onBlur={e => e.target.value.trim() !== a.position && setPosition(a.id, sl.id, e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
+                    ) : <div className="ml-row-m">{a.position || a.member_part}</div>}
+                  </div>
+                  <span className={`ml-status ${a.status}`}>{a.status === 'confirmed' ? 'Confirmed' : a.status === 'declined' ? 'Declined' : 'Pending'}</span>
+                  {isMD && <MoreMenu title={a.member_name} label={`More for ${a.member_name}`} items={[
+                    { label: 'Remove from roster', danger: true, onClick: () => handleRemoveAttendee(a.id) },
+                  ]} />}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </>}
+
+      {shownTab === 'notes' && (
+        <div>
+          {editingNotes ? (
+            <div>
+              <textarea
+                value={notesForm}
+                onChange={e => setNotesForm(e.target.value)}
+                placeholder="Service flow, key changes, special instructions, prayer points…"
+                style={{ width: '100%', background: 'var(--panel)', border: '1px solid var(--accent)', borderRadius: 12, padding: '12px 16px', color: 'var(--text)', fontSize: 15, minHeight: 160, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.6 }}
+                autoFocus
+              />
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
+                <button className="btn" onClick={() => setEditingNotes(false)}>Cancel</button>
+                <button className="btn btn-primary" onClick={async () => { await updateNotes(sl.id, notesForm); setEditingNotes(false) }}>Save</button>
+              </div>
             </div>
-          ))}
-      </div>
+          ) : sl.notes ? (
+            <div className="ml-notes" onClick={isMD ? () => { setNotesForm(sl.notes || ''); setEditingNotes(true) } : undefined}>
+              {sl.notes}
+              {isMD && <span className="ml-notes-edit">Tap to edit</span>}
+            </div>
+          ) : (
+            <button type="button" className="ml-add" onClick={() => { setNotesForm(''); setEditingNotes(true) }}>
+              <IconPlus size={16} /> Add notes for the team
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Add Song Modal */}
       {modal === 'add' && (
@@ -392,39 +431,6 @@ export default function SetlistDetail() {
           </div>
         </div>
       )}
-
-      {/* MD Notes */}
-      <div style={{ marginTop: 28 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>📝 MD Notes</h2>
-          {isMD && !editingNotes && (
-            <button className="btn" onClick={() => { setNotesForm(sl.notes || ''); setEditingNotes(true) }}>✏️ Edit</button>
-          )}
-        </div>
-        {editingNotes ? (
-          <div>
-            <textarea
-              value={notesForm}
-              onChange={e => setNotesForm(e.target.value)}
-              placeholder="Service flow, key changes, special instructions, prayer points…"
-              style={{ width: '100%', background: 'var(--panel)', border: '1px solid var(--accent)', borderRadius: 10, padding: '12px 16px', color: 'var(--text)', fontSize: 13, minHeight: 140, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.6 }}
-              autoFocus
-            />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-              <button className="btn" onClick={() => setEditingNotes(false)}>Cancel</button>
-              <button className="btn btn-primary" onClick={async () => { await updateNotes(sl.id, notesForm); setEditingNotes(false) }}>Save Notes</button>
-            </div>
-          </div>
-        ) : sl.notes ? (
-          <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', fontSize: 13, color: 'var(--text)', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
-            {sl.notes}
-          </div>
-        ) : (
-          <div style={{ background: 'var(--panel)', border: '1px dashed var(--border)', borderRadius: 10, padding: '20px 16px', textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>
-            {isMD ? 'No notes yet — click Edit to add service notes.' : 'No notes from the Music Director yet.'}
-          </div>
-        )}
-      </div>
 
       {assignSong && <SongAssignments song={assignSong} onClose={() => setAssignSong(null)} />}
 

@@ -69,6 +69,11 @@ jobs:
 
   mac:
     name: Mac App Store to TestFlight
+    # Off until the Mac App Store signing is fixed: it has failed on every run
+    # and costs about 40 of the account's included Actions minutes each time.
+    # Turn it back on by adding a repository variable MAC_APPSTORE_BUILD = on
+    # (Settings > Secrets and variables > Actions > Variables).
+    if: ${{ vars.MAC_APPSTORE_BUILD == 'on' }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:

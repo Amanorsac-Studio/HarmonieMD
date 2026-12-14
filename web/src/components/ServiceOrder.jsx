@@ -24,9 +24,12 @@ export default function ServiceOrder({ setlist, isMD }) {
   const [editing, setEditing] = useState(null)       // item being edited (or new)
   const [editingDetails, setEditingDetails] = useState(false)
   const [details, setDetails] = useState({})
+  // The order reads clean by default; the MD's editing tools show after tapping Edit.
+  const [arranging, setArranging] = useState(false)
+  const tools = isMD && arranging
 
   useEffect(() => { loadServiceOrder(setlist.id) }, [setlist.id])
-  const drag = useDragReorder((from, to) => reorderServiceItems(setlist.id, moved(items.map(x => x.id), from, to)), isMD)
+  const drag = useDragReorder((from, to) => reorderServiceItems(setlist.id, moved(items.map(x => x.id), from, to)), isMD && arranging)
 
   if (worshipSchemaMissing) {
     return isMD ? (
@@ -106,7 +109,7 @@ export default function ServiceOrder({ setlist, isMD }) {
               {!setlist.serviceDate && !setlist.serviceTimes?.length && !setlist.callTime && !setlist.location &&
                 <span style={{ color: 'var(--muted)' }}>{isMD ? 'Add the service date, times and call time so the team knows when to arrive.' : 'Service details not set yet.'}</span>}
             </div>
-            {isMD && <button className="btn" onClick={() => {
+            {tools && <button className="btn" onClick={() => {
               setDetails({ serviceDate: setlist.serviceDate || '', times: (setlist.serviceTimes || []).join(', '), callTime: setlist.callTime, location: setlist.location })
               setEditingDetails(true)
             }}>✏️ Details</button>}
@@ -117,29 +120,31 @@ export default function ServiceOrder({ setlist, isMD }) {
       {/* Service order */}
       <div className="songs-hdr">
         <h2>Service Order {items.length > 0 && <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400 }}>· {Math.round(total / 60)} min{start != null ? ` · ${clockText(start)}–${clockText(start + Math.round(total / 60))}` : ''}</span>}</h2>
-        {isMD && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {isMD && !tools && <button type="button" className="ml-link" onClick={() => setArranging(true)}>Edit</button>}
+        {tools && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {songsMissing > 0 && <button className="btn" onClick={addSongsFromSetlist}>＋ Add {songsMissing} song{songsMissing > 1 ? 's' : ''} from setlist</button>}
             <button className="btn" onClick={() => setEditing({ kind: 'header', title: '', lengthText: '0' })}>＋ Section</button>
             <button className="btn btn-primary" onClick={() => setEditing({ kind: 'item', title: '', who: '', lengthText: '5', notes: '', cuesText: '' })}>＋ Item</button>
+            <button type="button" className="ml-link" onClick={() => setArranging(false)}>Done</button>
           </div>
         )}
       </div>
 
       {items.length === 0 ? (
-        <div className="so-empty">{isMD ? 'Plan the service: welcome, songs, message, response. Each item has a length so the team sees the timing.' : 'The MD hasn\'t planned the service order yet.'}</div>
+        <div className="so-empty">{isMD ? (tools ? '' : 'Tap Edit to start. ') + 'Plan the service: welcome, songs, message, response. Each item has a length so the team sees the timing.' : 'The MD hasn\'t planned the service order yet.'}</div>
       ) : (
         <div className="so-list">
           {items.map((x, i) => x.kind === 'header' ? (
             <div key={x.id} {...drag.rowProps(i)} className={'so-row so-header' + (drag.rowProps(i).className || '')}>
-              {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
+              {tools && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
               <span className="so-title">{x.title}</span>
               {start != null && <span className="so-time">{clockText(Math.floor(starts[i] / 60))}</span>}
-              {isMD && <RowTools onUp={() => move(i, -1)} onDown={() => move(i, 1)} onEdit={() => setEditing({ ...x, lengthText: lengthText(x.lengthSec) })} onDelete={() => deleteServiceItem(setlist.id, x.id)} />}
+              {tools && <RowTools onUp={() => move(i, -1)} onDown={() => move(i, 1)} onEdit={() => setEditing({ ...x, lengthText: lengthText(x.lengthSec) })} onDelete={() => deleteServiceItem(setlist.id, x.id)} />}
             </div>
           ) : (
             <div key={x.id} {...drag.rowProps(i)} className={'so-row' + (drag.rowProps(i).className || '')}>
-              {isMD && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
+              {tools && <span className="so-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>}
               <span className="so-time">{start != null ? clockText(Math.floor(starts[i] / 60)) : ''}</span>
               <div className="so-main">
                 <div className="so-title">
@@ -150,7 +155,7 @@ export default function ServiceOrder({ setlist, isMD }) {
               </div>
               <span className="so-who">{x.who}</span>
               <span className="so-len">{lengthText(x.lengthSec)}</span>
-              {isMD && <RowTools onUp={() => move(i, -1)} onDown={() => move(i, 1)} onEdit={() => setEditing({ ...x, lengthText: lengthText(x.lengthSec), cuesText: x.cues.join('\n') })} onDelete={() => deleteServiceItem(setlist.id, x.id)} />}
+              {tools && <RowTools onUp={() => move(i, -1)} onDown={() => move(i, 1)} onEdit={() => setEditing({ ...x, lengthText: lengthText(x.lengthSec), cuesText: x.cues.join('\n') })} onDelete={() => deleteServiceItem(setlist.id, x.id)} />}
             </div>
           ))}
         </div>

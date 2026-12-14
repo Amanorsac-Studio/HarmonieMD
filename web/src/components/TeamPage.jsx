@@ -4,7 +4,8 @@ import TalkToUs from './TalkToUs'
 import { PLANS, STORAGE_ADDON, BILLING_OPEN, planById, ghs, formatBytes, daysLeft } from '../lib/plans'
 import { CONTACT, whatsappLink } from '../lib/contact'
 import { useStore } from '../store/useStore'
-import { IconCheck, IconTrash, IconMic, IconCrown, IconSparkle, IconUsers, IconClock, IconX } from './Icons'
+import { IconCheck, IconMic, IconCrown, IconSparkle, IconUsers, IconX, IconPlus } from './Icons'
+import MoreMenu from './MoreMenu'
 
 export default function TeamPage() {
   const { db, team, teamMember, toggleAMD, removeMember, approveMember, getPlanCap, startCheckout, planInfo, loadPlan } = useStore()
@@ -13,6 +14,7 @@ export default function TeamPage() {
   const [checkoutBusy, setCheckoutBusy] = useState(null)
   const [checkoutErr, setCheckoutErr] = useState('')
   const [showMomo, setShowMomo] = useState(false)
+  const [showAmdInfo, setShowAmdInfo] = useState(false)
 
   useEffect(() => { loadPlan() }, [team?.id, db.members.length, loadPlan])
 
@@ -26,6 +28,8 @@ export default function TeamPage() {
   const paidDays = info?.paid_until ? daysLeft(info.paid_until) : null
   const storagePct = info?.storage_cap ? Math.min(100, (info.storage_used / info.storage_cap) * 100) : 0
   const atCapacity = approved.length >= cap
+  // A new team (only the MD so far) sees the invite straight away; later it opens from Invite.
+  const [inviting, setInviting] = useState(() => approved.length <= 1)
 
   async function handleApprove(mid) {
     const r = await approveMember(mid)
@@ -53,100 +57,88 @@ export default function TeamPage() {
     : paidDays != null ? `Paid until ${new Date(info.paid_until).toLocaleDateString()}${paidDays <= 30 ? ` · ${paidDays} days left` : ''}`
     : 'Renews by card each year'
 
+  const openPlan = () => { setLimitHit(false); setShowUpgrade(true) }
+  const usage = [`${approved.length} of ${cap} members`, info?.storage_cap > 0 && `${formatBytes(info.storage_used)} of ${formatBytes(info.storage_cap)}`].filter(Boolean).join(' · ')
+  const storageFull = storagePct >= 95
+
   return (
-    <div>
-      <div className="page-hdr">
-        <div><h1>Team</h1><p>Manage choir members and permissions</p></div>
-      </div>
-
-      {/* ── Plan / usage card ── */}
-      <div style={{ background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ color: plan === 'free' ? 'var(--muted)' : 'var(--accent)' }}><IconCrown size={20} /></span>
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{planName} plan</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>{planLine}</div>
+    <div className="ml-team">
+      <div className="page-hdr ml-hdr">
+        <h1>Team</h1>
+        {isMD && team?.join_code && (
+          <div className="page-hdr-r">
+            <button type="button" className={`btn ${inviting ? '' : 'btn-primary '}ml-new`} aria-expanded={inviting} onClick={() => setInviting(v => !v)}>
+              {inviting ? <><IconX size={15} /> Close</> : <><IconPlus size={16} /> Invite</>}
+            </button>
           </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><IconUsers size={11} /> Members</span>
-            <span style={{ color: atCapacity ? 'var(--red)' : 'var(--text)' }}>{approved.length} / {cap}</span>
-          </div>
-          <div style={{ height: 6, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
-            <div style={{ width: `${Math.min(100, (approved.length / cap) * 100)}%`, height: '100%', borderRadius: 3, background: atCapacity ? 'var(--red)' : 'linear-gradient(90deg, var(--accent), var(--accent2))' }} />
-          </div>
-        </div>
-        {info?.storage_cap > 0 && (
-          <div style={{ flex: 1, minWidth: 160 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
-              <span>Storage</span>
-              <span style={{ color: storagePct >= 95 ? 'var(--red)' : 'var(--text)' }}>{formatBytes(info.storage_used)} / {formatBytes(info.storage_cap)}</span>
-            </div>
-            <div style={{ height: 6, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ width: `${storagePct}%`, height: '100%', borderRadius: 3, background: storagePct >= 95 ? 'var(--red)' : 'linear-gradient(90deg, var(--accent), var(--accent2))' }} />
-            </div>
-          </div>
-        )}
-        {isMD && (
-          <button className="btn btn-primary" onClick={() => { setLimitHit(false); setShowUpgrade(true) }} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-            <IconSparkle size={13} /> {plan === 'team' ? 'Plan & storage' : plan === 'trial' ? 'Keep it after the trial' : 'Upgrade'}
-          </button>
         )}
       </div>
 
-      <InviteCard team={team} />
+      {inviting && <InviteCard team={team} />}
+
+      {/* Plan: one line; prices and payment live behind the Plan button */}
+      <div className="ml-list ml-plan">
+        <div className="ml-row ml-member">
+          <span className={`ml-plan-ic${plan === 'free' ? '' : ' on'}`}><IconCrown size={18} /></span>
+          <div className="ml-row-main">
+            <div className="ml-row-t"><span>{planName} plan</span></div>
+            <div className={`ml-row-m${atCapacity || storageFull ? ' bad' : ''}`}>{usage}</div>
+          </div>
+          {isMD && (
+            <button type="button" className="btn ml-plan-btn" onClick={openPlan}>
+              {plan === 'team' ? 'Plan' : plan === 'trial' ? 'Keep it' : 'Upgrade'}
+            </button>
+          )}
+        </div>
+      </div>
+      {plan === 'trial' && <p className="ml-note">{planLine}</p>}
 
       {pending.length > 0 && (
         <>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, color: 'var(--yellow)', display: 'flex', alignItems: 'center', gap: 6 }}><IconClock size={14} /> Pending Approval ({pending.length})</div>
-          {atCapacity && (
-            <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 11, color: 'var(--red)' }}>
-              Your {planName} plan is full ({cap} members). Upgrade to approve more.
-            </div>
-          )}
-          {pending.map(m => (
-            <div key={m.id} className="member-row" style={{ borderColor: 'var(--yellow)' }}>
-              <div className="m-av">{m.initials}</div>
-              <div className="m-info">
-                <div className="m-name">{m.name}</div>
-                <div className="m-part">{m.part} · requested to join</div>
+          <div className="ml-sec-hdr"><span>Waiting for you · {pending.length}</span></div>
+          {atCapacity && <p className="ml-note bad">Your {planName} plan is full ({cap} members). Upgrade to approve more.</p>}
+          <div className="ml-list">
+            {pending.map(m => (
+              <div key={m.id} className="ml-row ml-member">
+                <span className="ml-av">{m.initials}</span>
+                <div className="ml-row-main">
+                  <div className="ml-row-t"><span>{m.name}</span></div>
+                  <div className="ml-row-m">{[m.part, 'asked to join'].filter(Boolean).join(' · ')}</div>
+                </div>
+                <button type="button" className="btn btn-primary ml-plan-btn" onClick={() => handleApprove(m.id)}><IconCheck size={13} /> Approve</button>
+                <MoreMenu title={m.name} label={`More for ${m.name}`} items={[
+                  { label: 'Decline', danger: true, onClick: () => handleRemove(m.id) },
+                ]} />
               </div>
-              <div className="m-actions">
-                <button className="btn btn-primary" onClick={() => handleApprove(m.id)} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconCheck size={12} /> Approve</button>
-                <button className="ibtn red" onClick={() => handleRemove(m.id)} title="Decline"><IconTrash size={13} /></button>
-              </div>
-            </div>
-          ))}
-          <div style={{ height: 20 }} />
+            ))}
+          </div>
         </>
       )}
 
-      <div style={{ background: 'var(--panel2)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 16px', marginBottom: 20, fontSize: 12, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <IconMic size={14} style={{ color: 'var(--accent2)', flexShrink: 0 }} />
-        <span><strong style={{ color: 'var(--accent2)' }}>Assistant MD</strong> privilege allows a choir member to record and upload vocal harmony tracks. Toggle it below.</span>
+      <div className="ml-sec-hdr">
+        <span>Members · {approved.length}</span>
+        <button type="button" className="ml-link" aria-expanded={showAmdInfo} onClick={() => setShowAmdInfo(v => !v)}>What's an Assistant MD?</button>
       </div>
-
-      {approved.map(m => (
-        <div key={m.id} className="member-row">
-          <div className="m-av">{m.initials}</div>
-          <div className="m-info">
-            <div className="m-name">{m.name}{m.role === 'md' && <span style={{ color: 'var(--accent)', marginLeft: 6, fontSize: 11 }}>· Music Director</span>}</div>
-            <div className="m-part">
-              {m.part}
-              {m.isAMD && <span style={{ color: 'var(--accent2)', marginLeft: 6 }}>· Assistant MD</span>}
+      {showAmdInfo && (
+        <p className="ml-note"><IconMic size={13} /> An Assistant MD can record and upload vocal harmony tracks. Turn it on from a member's … menu.</p>
+      )}
+      <div className="ml-list">
+        {approved.map(m => (
+          <div key={m.id} className="ml-row ml-member">
+            <span className={`ml-av${m.role === 'md' || m.isAMD ? ' confirmed' : ''}`}>{m.initials}</span>
+            <div className="ml-row-main">
+              <div className="ml-row-t"><span>{m.name}</span></div>
+              <div className="ml-row-m">{[m.part, m.role === 'md' ? 'Music Director' : m.isAMD ? 'Assistant MD' : null].filter(Boolean).join(' · ')}</div>
             </div>
+            {m.role !== 'md' && (
+              <MoreMenu title={m.name} label={`More for ${m.name}`} items={[
+                { label: m.isAMD ? 'Remove Assistant MD' : 'Make Assistant MD', onClick: () => handleToggleAMD(m.id) },
+                { label: 'Remove from team', danger: true, onClick: () => handleRemove(m.id) },
+              ]} />
+            )}
           </div>
-          {m.role !== 'md' && (
-            <div className="m-actions">
-              <button className={`amd-toggle ${m.isAMD ? 'on' : 'off'}`} onClick={() => handleToggleAMD(m.id)}>
-                {m.isAMD ? '✓ Asst. MD' : '＋ Make Asst. MD'}
-              </button>
-              <button className="ibtn red" onClick={() => handleRemove(m.id)} title="Remove"><IconTrash size={13} /></button>
-            </div>
-          )}
-        </div>
-      ))}
+        ))}
+      </div>
 
       {/* ── Upgrade modal ── */}
       {showUpgrade && (

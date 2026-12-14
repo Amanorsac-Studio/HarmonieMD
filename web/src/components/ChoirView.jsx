@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
-import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, ensureSongLoaded, refreshSongFromCloud, drawTrackTimeline, doSeek, setReverbLive } from '../audio/engine'
+import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, ensureSongLoaded, refreshSongFromCloud, drawTrackTimeline, doSeek } from '../audio/engine'
 import Timeline from './Timeline'
 import Mixer from './Mixer'
-import ChartPanel from './ChartPanel'
 import ChoirNotesPanel from './ChoirNotesPanel'
-import HarmonyPanel from './HarmonyPanel'
-import { hasHarmony } from '../lib/harmony'
 import SongTabs from './SongTabs'
 import SongCover from './SongCover'
 import { pushRecent } from '../lib/recent'
 import PracticeControls from './PracticeControls'
+import MoreMenu from './MoreMenu'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft, IconChevronRight,
-  IconCheck, IconMusic, IconRefresh, IconSliders,
+  IconCheck, IconRefresh,
 } from './Icons'
 
 const CHOIR_KEYS = ['song', 'soprano', 'alto', 'tenor', 'bass']
@@ -60,9 +58,8 @@ export default function ChoirView() {
     currentSetlistId, currentSongId, songReturnTo,
     practicedSongs, markPracticed,
     resetTransportForNewSong,
-    getSongAudio, globalReverb, setReverb,
+    getSongAudio,
     playheadPos, songDuration,
-    worshipSchemaMissing,
   } = useStore()
 
   function goBack() {
@@ -82,9 +79,12 @@ export default function ChoirView() {
   const prevSongRef = useRef(null)
   const songAudio = getSongAudio(currentSongId)
   const isLoadingAudio = songAudio.loading
+  const strips = PART_STRIPS.filter(([trackKey]) => songAudio.waveData?.[trackKey])
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [updateMsg, setUpdateMsg] = useState('')
   const playFromRef = useRef(0)
+  // The list of the set's songs stays folded; tap "2 of 3" to see it.
+  const [showList, setShowList] = useState(false)
 
   useEffect(() => {
     if (!currentSongId) return
@@ -116,7 +116,6 @@ export default function ChoirView() {
     doSeek(currentSongId, playFromRef.current)
   }
   function navSong(id) { prevSongRef.current = null; setPage('song', currentSetlistId, id) }
-  function handleReverb(e) { const v = parseFloat(e.target.value); setReverb(v); setReverbLive(v) }
 
   async function handleCheckUpdate() {
     setCheckingUpdate(true); setUpdateMsg('')
@@ -137,7 +136,11 @@ export default function ChoirView() {
             <div className="sv-meta">
               {song && <><span>Key of {song.key}</span><span aria-hidden="true">·</span><span>{song.bpm} BPM</span></>}
             </div>
-            <span className="sv-pill">{sl ? `${songIdx + 1} of ${songs.length}` : 'From your library'}</span>
+            {sl && songs.length > 1
+              ? <button type="button" className="sv-pill sv-pill-btn" aria-expanded={showList} onClick={() => setShowList(v => !v)}>
+                  {songIdx + 1} of {songs.length} <IconChevronRight size={11} style={{ transform: showList ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }} />
+                </button>
+              : <span className="sv-pill">{sl ? `${songIdx + 1} of ${songs.length}` : 'From your library'}</span>}
           </div>
           {sl && (
             <div className="sv-nav">
@@ -146,7 +149,7 @@ export default function ChoirView() {
             </div>
           )}
         </div>
-        {sl && songs.length > 1 && (
+        {sl && songs.length > 1 && showList && (
           <div className="sv-chips" role="list" aria-label="Songs in this set list">
             {songs.map((s, i) => (
               <button key={s.id} role="listitem" className={s.id === currentSongId ? 'on' : ''} aria-current={s.id === currentSongId ? 'true' : undefined}
@@ -167,9 +170,9 @@ export default function ChoirView() {
               : <button className="btn bpause sv-play" onClick={handlePause}><IconPause size={14} /> Pause</button>}
           {isPlaying && <button className="btn bstop" onClick={handleStop}><IconStop size={12} /> Stop</button>}
           <button className={`btn${isLooping ? ' bloop' : ''}`} onClick={() => toggleLoopAudio(currentSongId)} aria-pressed={isLooping}><IconLoop size={13} /> Loop{isLooping ? ' on' : ''}</button>
-          <button className="btn sv-upd" onClick={handleCheckUpdate} disabled={checkingUpdate || isLoadingAudio} title="Check the cloud for changes the MD made">
-            <IconRefresh size={13} style={checkingUpdate ? { animation: 'spin 1s linear infinite' } : undefined} /> {checkingUpdate ? 'Checking…' : <><span className="sv-long">Check for updates</span><span className="sv-short">Updates</span></>}
-          </button>
+          <MoreMenu title={song?.title} label="More for this song" className="sv-more" items={[
+            { label: checkingUpdate ? 'Checking for updates…' : 'Check for updates', onClick: () => !checkingUpdate && !isLoadingAudio && handleCheckUpdate() },
+          ]} />
         </div>
         {(updateMsg || isLoadingAudio) && (
           <div className="sv-status" role="status">
@@ -183,37 +186,33 @@ export default function ChoirView() {
         )}
         <PracticeControls songId={currentSongId} song={song} />
         <div style={{ marginTop: 12 }}><Timeline songId={currentSongId} /></div>
-        <div className="sv-lanes">
-          {PART_STRIPS.map(([trackKey, label, color]) => (
-            <PartStrip key={trackKey} songId={currentSongId} trackKey={trackKey} label={label} color={color} />
-          ))}
-        </div>
+        {/* Only the parts that have audio get a strip */}
+        {strips.length > 0 && (
+          <div className="sv-lanes">
+            {strips.map(([trackKey, label, color]) => (
+              <PartStrip key={trackKey} songId={currentSongId} trackKey={trackKey} label={label} color={color} />
+            ))}
+          </div>
+        )}
       </div>
 
       {!isMD && sl && (
-        <div style={{ background: isPracticed ? 'var(--ok-bg)' : 'var(--panel)', border: `1px solid ${isPracticed ? 'var(--green)' : 'var(--border)'}`, borderRadius: 10, padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ color: isPracticed ? 'var(--green)' : 'var(--accent2)' }}>{isPracticed ? <IconCheck size={20} /> : <IconMusic size={20} />}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: isPracticed ? 'var(--green)' : 'var(--text)' }}>{isPracticed ? 'Marked as practiced' : 'Done practicing?'}</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{isPracticed ? 'Your MD can see this' : 'Let your MD know you worked on it'}</div>
-          </div>
-          {!isPracticed && <button className="btn btn-teal" onClick={async () => { const r = await markPracticed(currentSongId, currentSetlistId); if (r?.error) alert(r.error) }} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconCheck size={12} /> Mark Practiced</button>}
+        <div className={`sv-done${isPracticed ? ' on' : ''}`}>
+          {isPracticed
+            ? <><IconCheck size={16} /><span>Practised. Your MD can see this.</span></>
+            : <><span>Done practising?</span>
+                <button type="button" className="sv-done-btn" onClick={async () => { const r = await markPracticed(currentSongId, currentSetlistId); if (r?.error) alert(r.error) }}>
+                  <IconCheck size={14} /> Mark practised
+                </button></>}
         </div>
       )}
 
-      <SongTabs tabs={[
-        hasHarmony(song) && { key: 'harmony', label: 'Harmony', node: <HarmonyPanel song={song} embedded /> },
-        !worshipSchemaMissing && song && { key: 'chart', label: 'Chords', node: <ChartPanel song={song} isMD={isMD} embedded /> },
-        song && { key: 'notes', label: 'Choir notes', node: <ChoirNotesPanel song={song} isMD={isMD} embedded /> },
+      {/* Choir Mode keeps two tabs, Mixer first. Harmony notes, the chord chart
+          and vocal reverb are MD tools: they live in MD Mode (classic view). */}
+      <SongTabs remember={false} tabs={[
         { key: 'mixer', label: 'Mixer', node: <Mixer key={currentSongId} songId={currentSongId} channels={[...CHOIR_KEYS, ...STEM_CARDS
           .filter(([, tk]) => songAudio.tracks[tk]?.hasAudio).map(([k]) => k)]} /> },
-        { key: 'reverb', label: 'Reverb', node: (
-          <div className="reverb-bar">
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconSliders size={12} /> Vocal Reverb</label>
-            <input type="range" min="0" max="1" step="0.01" value={globalReverb} onChange={handleReverb} aria-label="Vocal reverb" />
-            <span className="reverb-pct">{Math.round(globalReverb * 100)}%</span>
-          </div>
-        ) },
+        song && { key: 'notes', label: 'Choir notes', node: <ChoirNotesPanel song={song} isMD={isMD} embedded /> },
       ].filter(Boolean)} />
     </div>
   )

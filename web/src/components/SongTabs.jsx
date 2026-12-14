@@ -8,8 +8,9 @@ const KEY = 'hmd.songTab'
 const remembered = () => { try { return localStorage.getItem(KEY) } catch { return null } }
 
 /** tabs: [{ key, label, node }] — pass only the tabs this song has. */
-export default function SongTabs({ tabs }) {
-  const [pick, setPick] = useState(remembered)
+// remember={false}: always open on the first tab (Choir Mode opens on Mixer).
+export default function SongTabs({ tabs, remember = true }) {
+  const [pick, setPick] = useState(() => (remember ? remembered() : null))
   const current = tabs.some(t => t.key === pick) ? pick : tabs[0]?.key
   const rowRef = useRef(null)
   const [edge, setEdge] = useState({ l: false, r: false })
@@ -34,7 +35,7 @@ export default function SongTabs({ tabs }) {
   const choose = (k) => {
     if (k === current) return
     haptic('selection'); setPick(k)
-    try { localStorage.setItem(KEY, k) } catch { /* fine: it just won't be remembered */ }
+    if (remember) try { localStorage.setItem(KEY, k) } catch { /* fine: it just won't be remembered */ }
   }
   return (
     <section className="sv-tabs-wrap">
