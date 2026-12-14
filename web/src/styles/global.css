@@ -1083,3 +1083,22 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
    (TAP, Click, Use N bpm were white text on cream: empty boxes on iPhone). */
 .cn-sheet .btn:not(.btn-primary){background:var(--cn-paper2);border-color:var(--cn-rule);color:var(--cn-ink)}
 .cn-sheet .btn.btn-primary{background:var(--cn-amber);border-color:var(--cn-amber);color:#fff}
+
+/* ============================ Classic view on phones ============================ */
+.mdc-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.mdc-title{flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.mdc-title b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mdc-title span{font-size:11px;color:var(--muted)}
+.mdc-amd{display:flex;align-items:center;gap:5px;margin-bottom:8px}
+.mdc-actions{display:flex;gap:8px;margin-bottom:10px}
+.mdc-actions .btn{min-height:40px}
+.mdc .mdc-transport{flex-wrap:nowrap;gap:6px;padding:10px;margin-bottom:10px}
+.mdc .mdc-transport .btn{min-height:36px;flex-shrink:0}
+.mdc .mdc-transport .pitch-ctrl{flex:1;min-width:0;padding:6px 8px;gap:6px}
+.mdc .mdc-transport .pitch-ctrl input[type=range]{flex:1;width:auto;min-width:40px}
+.mdc-msg{font-size:11px;color:var(--accent2);margin:-4px 0 8px}
+.mdc-timeline{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.mdc-tracks .glabel:first-child{margin-top:4px}
+.mdc-help{margin:14px 0 4px;font-size:12px;color:var(--muted)}
+.mdc-help summary{cursor:pointer;font-weight:600;color:var(--text);padding:6px 0;min-height:32px}
+.mdc-help p{margin:6px 0 0;line-height:1.5}
