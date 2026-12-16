@@ -1,0 +1,144 @@
+/* ============================================================================
+   Liquid glass (app only, opt-in: html.app.glass, see lib/native.js)
+   Bars, cards and sheets become frosted glass over a soft evergreen light.
+   Colours, type and layout stay as they are; only surfaces change.
+   Falls back to solid surfaces when the phone asks for reduced transparency.
+   ============================================================================ */
+
+html.app.glass{
+  --g-fill:rgba(255,255,255,.58);
+  --g-fill-hi:rgba(255,255,255,.74);
+  --g-on:rgba(255,255,255,.92);
+  --g-line:rgba(255,255,255,.75);
+  --g-edge:rgba(22,48,36,.10);
+  --g-shine:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(22,48,36,.05);
+  --g-shadow:0 10px 30px rgba(18,52,38,.12),0 1px 3px rgba(18,52,38,.08);
+  --g-blur:saturate(180%) blur(22px);
+  --g-ambient:
+    radial-gradient(60% 40% at 12% 0%,rgba(46,125,90,.20),transparent 70%),
+    radial-gradient(50% 35% at 100% 22%,rgba(64,214,196,.16),transparent 70%),
+    radial-gradient(55% 40% at 30% 100%,rgba(255,196,92,.14),transparent 70%);
+}
+@media (prefers-color-scheme:dark){
+  html.app.glass:not(.force-light){
+    --g-fill:rgba(30,52,42,.46);
+    --g-fill-hi:rgba(24,42,34,.66);
+    --g-on:rgba(255,255,255,.14);
+    --g-line:rgba(255,255,255,.13);
+    --g-edge:rgba(0,0,0,.40);
+    --g-shine:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.25);
+    --g-shadow:0 12px 36px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3);
+    --g-ambient:
+      radial-gradient(60% 40% at 10% 0%,rgba(56,147,107,.30),transparent 70%),
+      radial-gradient(50% 35% at 100% 25%,rgba(64,214,196,.14),transparent 70%),
+      radial-gradient(55% 40% at 25% 100%,rgba(255,196,92,.10),transparent 70%);
+  }
+}
+
+/* The light the glass sits on */
+html.app.glass .app-main,html.app.glass .app-guest{background:var(--g-ambient),var(--bg)}
+html.app.glass .app-content{background:transparent}
+html.app.glass .nb,html.app.glass .nb-sub{background:transparent}
+html.app.glass.ios .nb.scrolled,html.app.glass.ios .nb.always,
+html.app.glass.android .nb.scrolled{
+  background:var(--g-fill-hi);
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  box-shadow:0 .5px 0 var(--g-edge);
+}
+
+/* Shared glass surface */
+html.app.glass .sl-card,html.app.glass .me-tile,html.app.glass .ax-card,
+html.app.glass .ax-feat,html.app.glass .sv-card,html.app.glass .sv-transport,
+html.app.glass .transport,html.app.glass .seg,html.app.glass .sv-tabs,
+html.app.glass .mdc-timeline,html.app.glass .ml-sec,html.app.glass .me-stats button{
+  background:var(--g-fill)!important;
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  border:1px solid var(--g-line)!important;
+  box-shadow:var(--g-shine),var(--g-shadow)!important;
+}
+html.app.glass .sl-card,html.app.glass .me-tile,html.app.glass .ax-card,html.app.glass .sv-card{border-radius:22px!important}
+
+/* Segmented controls and tabs: a glass track with a lens on the chosen one */
+html.app.glass .seg{border-radius:999px;padding:3px}
+html.app.glass .seg button,html.app.glass .sv-tabs [role=tab]{border-radius:999px}
+html.app.glass .seg button.on,html.app.glass .sv-tabs [aria-selected=true]{
+  background:var(--g-on)!important;
+  box-shadow:var(--g-shine),0 2px 10px rgba(0,0,0,.10)!important;
+}
+html.app.glass .theme-dark-screen .seg button.on{color:#fff}
+html.app.glass .sv-tabs [aria-selected=true]{color:var(--text)!important}
+
+/* Tab bar: a floating glass capsule */
+html.app.glass .nb-tabs{
+  left:calc(12px + var(--sal));right:calc(12px + var(--sar));
+  bottom:calc(var(--sab) + 6px);
+  height:62px;padding:0 6px;
+  border-radius:31px;
+  background:var(--g-fill-hi)!important;
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  border:1px solid var(--g-line);
+  box-shadow:var(--g-shine),var(--g-shadow)!important;
+}
+html.app.glass .nb-tabs.hidden,html.app.glass.kb-open .nb-tabs{transform:translateY(calc(100% + var(--sab) + 24px))}
+html.app.glass .nb-tabs button{padding-top:0;justify-content:center;margin:6px 0;border-radius:25px;transition:background-color .2s,color .2s}
+html.app.glass .nb-tabs button.on{background:var(--g-on);box-shadow:var(--g-shine)}
+html.app.glass.android .nb-tabs button{font-size:11px;gap:2px}
+html.app.glass.android .nb-tab-ic{width:auto;height:auto;background:none!important}
+html.app.glass .app-content{padding-bottom:calc(var(--sab) + 96px)!important}
+html.app.glass .app-content.with-mini{padding-bottom:calc(var(--sab) + 166px)!important}
+html.app.glass .mini-player{
+  bottom:calc(var(--sab) + 76px)!important;
+  left:calc(12px + var(--sal))!important;right:calc(12px + var(--sar))!important;
+  border-radius:22px!important;
+  background:var(--g-fill-hi)!important;
+  border:1px solid var(--g-line)!important;
+  box-shadow:var(--g-shine),var(--g-shadow)!important;
+}
+
+/* Sheets and pop-ups */
+html.app.glass .modal,html.app.glass .sheet,html.app.glass .more-sheet,html.app.glass .ew-sheet{
+  background:var(--g-fill-hi)!important;
+  -webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);
+  border:1px solid var(--g-line)!important;
+  box-shadow:var(--g-shine),0 -10px 40px rgba(0,0,0,.18)!important;
+}
+
+/* Buttons: light glass, the main action keeps its solid green */
+html.app.glass .btn:not(.btn-primary):not(.bplay):not(.bstop):not(.bpause){
+  background:var(--g-fill);
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  border-color:var(--g-line);
+  box-shadow:var(--g-shine);
+}
+html.app.glass .btn-primary,html.app.glass .bplay{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 18px rgba(46,125,90,.30)}
+
+/* Studio screens (editor, Classic view) sit on their own dark ground */
+html.app.glass .theme-dark-screen .app-main,html.app.glass .theme-dark-screen .app-content{background:radial-gradient(60% 30% at 15% 0%,rgba(56,147,107,.22),transparent 70%),#0B1511}
+html.app.glass .ew-ptop,html.app.glass .ew-pclip{
+  background:rgba(19,33,27,.62)!important;
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+}
+
+/* Keyboard focus stays visible on glass */
+html.app.glass :focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+
+/* The phone asks for less see-through: solid surfaces, same shapes */
+@media (prefers-reduced-transparency:reduce){
+  html.app.glass .sl-card,html.app.glass .me-tile,html.app.glass .ax-card,html.app.glass .ax-feat,
+  html.app.glass .sv-card,html.app.glass .sv-transport,html.app.glass .transport,html.app.glass .seg,
+  html.app.glass .sv-tabs,html.app.glass .nb-tabs,html.app.glass .mini-player,html.app.glass .modal,
+  html.app.glass .sheet,html.app.glass .more-sheet,html.app.glass .ew-sheet,html.app.glass .btn,
+  html.app.glass .mdc-timeline,html.app.glass .ml-sec,html.app.glass .me-stats button{
+    background:var(--surface)!important;-webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  html.app.glass .app-main,html.app.glass .app-guest{background:var(--bg)}
+}
+
+/* iPad and computer: the sidebar is a glass pane */
+html.app.glass .sidebar{
+  background:var(--g-fill-hi)!important;
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  border-right:1px solid var(--g-line)!important;
+  box-shadow:var(--g-shine);
+}
+@media (prefers-reduced-transparency:reduce){html.app.glass .sidebar{background:var(--surface)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
