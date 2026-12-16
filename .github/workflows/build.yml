@@ -65,6 +65,25 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+      # Maven Central rate-limits shared GitHub runners (HTTP 429). Fetch through Google's
+      # official Maven Central mirror first; CI only, the project files are unchanged.
+      - name: Use the Google mirror of Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def useMirror = { RepositoryHandler r ->
+            r.withType(MavenArtifactRepository).configureEach {
+              if (it.url.toString().startsWith('https://repo.maven.apache.org/maven2'))
+                it.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            }
+          }
+          settingsEvaluated { useMirror(it.pluginManagement.repositories) }
+          allprojects {
+            useMirror(buildscript.repositories)
+            useMirror(repositories)
+          }
+          GRADLE
       - name: Build the web app and copy it into the Android project
         working-directory: web
         run: |
