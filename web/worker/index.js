@@ -136,9 +136,30 @@ async function preview(env, id) {
 }
 
 
+// Installers that live in the studio's private downloads bucket rather
+// than in this repo's preview release. Only the exact files named here are
+// served; nothing else in that bucket can be reached through this Worker.
+const BUCKET_DOWNLOADS = {
+  '/download/HarmonieMD-macOS.pkg': { key: 'HarmonieMD/HarmonieMD-0.1.0-macOS.pkg', as: 'HarmonieMD-0.1.0-macOS.pkg', type: 'application/octet-stream' },
+}
+
+async function bucketDownload(request, env, file) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 })
+  const obj = request.method === 'HEAD' ? await env.INSTALLERS.head(file.key) : await env.INSTALLERS.get(file.key)
+  if (!obj) return new Response('That download is not available right now.', { status: 404 })
+  const h = new Headers()
+  h.set('Content-Type', file.type)
+  h.set('Content-Disposition', `attachment; filename="${file.as}"`)
+  h.set('Content-Length', String(obj.size))
+  h.set('Cache-Control', 'public, max-age=300')
+  return new Response(request.method === 'HEAD' ? null : obj.body, { headers: h })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    const dl = BUCKET_DOWNLOADS[url.pathname]
+    if (dl) return bucketDownload(request, env, dl)
     if (url.pathname.startsWith('/api/')) {
       try { return await audioApi(request, env, url) }
       catch (e) { console.error(e); return reply(500, { error: 'SERVER' }) }
