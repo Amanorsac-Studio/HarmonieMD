@@ -359,3 +359,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release upload preview dist/* --clobber
+
+      # Pushes to main skip the Mac build (cost), and every build recreates "preview",
+      # so the signed Mac installer also lives in "mac-latest", which nothing deletes.
+      # The website deploy takes the Mac installer from there.
+      - name: Keep the signed Mac installer in mac-latest
+        if: github.event_name != 'pull_request' && runner.os == 'macOS' && steps.mac_certs.outputs.signed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view mac-latest >/dev/null 2>&1 || \
+            gh release create mac-latest --prerelease --target "$GITHUB_SHA" --title "Mac installer (latest signed build)" \
+              --notes "The newest signed and notarised Mac installer. Replaced by every Mac build."
+          gh release upload mac-latest dist/HarmonieMD-*-macOS.pkg --clobber

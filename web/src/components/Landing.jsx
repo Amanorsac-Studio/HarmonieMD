@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMic, IconSliders, IconUsers, IconScissors, IconSparkle, IconListMusic, IconMusic, IconStar } from './Icons'
 import TalkToUs from './TalkToUs'
+import '../styles/site-glass.css'
 
 // The public homepage: what HarmonieMD is, and the way in. "Log in" opens the same
 // sign-in the app uses; everything behind it is the web app on the same database.
@@ -34,11 +35,25 @@ const PLANS = [
 
 // Installers are published next to the site (the deploy copies the latest builds into /download).
 const DOWNLOADS = [
-  { name: 'Windows', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-Setup.exe', cta: 'Download for Windows' },
-  { name: 'Android', text: 'Practise your part and answer service invites on your phone.', href: '/download/HarmonieMD.apk', cta: 'Download for Android' },
-  { name: 'iPhone and any browser', text: 'Open the web app, then Share › Add to Home Screen.', web: true, cta: 'Open the web app' },
-  { name: 'Mac', text: 'The studio app for macOS is on its way.', soon: true, cta: 'Coming soon' },
+  { id: 'mac', name: 'Mac', text: 'Studio app: record, upload, split stems, write harmony. Signed and notarised by Apple.', href: '/download/HarmonieMD-macOS.pkg', cta: 'Download for Mac', note: 'macOS · .pkg installer' },
+  { id: 'win', name: 'Windows', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-Setup.exe', cta: 'Download for Windows', note: 'Windows 10 and 11 · 64-bit' },
+  { id: 'linux', name: 'Linux', text: 'Studio app for Linux desktops.', href: '/download/HarmonieMD-linux-x64.tar.gz', cta: 'Download for Linux', note: 'x64 · .tar.gz' },
+  { id: 'android', name: 'Android', text: 'Practise your part and answer service invites on your phone.', href: '/download/HarmonieMD.apk', cta: 'Download for Android', note: 'Allow "install from this source" once' },
+  { id: 'ios', name: 'iPhone and iPad', text: 'The App Store app is coming soon. Until then, open the web app and tap Share › Add to Home Screen.', soon: true, cta: 'Coming soon' },
+  { id: 'web', name: 'Any browser', text: 'Everything except recording and splitting works in your browser.', web: true, cta: 'Open the web app' },
 ]
+
+/** Which download suits this visitor, so their card stands out. */
+function visitorPlatform() {
+  if (typeof navigator === 'undefined') return ''
+  const ua = navigator.userAgent || ''
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios'
+  if (/Android/.test(ua)) return 'android'
+  if (/Mac OS X|Macintosh/.test(ua)) return 'mac'
+  if (/Windows/.test(ua)) return 'win'
+  if (/Linux/.test(ua)) return 'linux'
+  return ''
+}
 
 function Cover({ url }) {
   const [broken, setBroken] = useState(false)
@@ -95,8 +110,9 @@ function ExploreFirst({ onOpenSong }) {
 }
 
 export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) {
+  const [mine] = useState(visitorPlatform)
   return (
-    <div className="lp">
+    <div className="lp lp-glass">
       <header className="lp-nav">
         <div className="lp-wrap lp-nav-in">
           <a className="lp-logo" href="#top" aria-label="HarmonieMD home">Harmonie<span>MD</span></a>
@@ -108,6 +124,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
             <a href="#talk">Talk to us</a>
           </nav>
           <div className="lp-nav-cta">
+            <a className="btn lp-nav-dl" href="#apps">Download</a>
             <button type="button" className="btn" onClick={onLogin}>Log in</button>
             <button type="button" className="btn btn-primary" onClick={onLogin}>Start free</button>
           </div>
@@ -125,13 +142,33 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
               <p className="lp-lead">Learn your part at home, plan the service together, and arrive at rehearsal already singing in harmony.</p>
               <div className="lp-cta">
                 <button type="button" className="btn btn-primary lp-big" onClick={onLogin}>Start free</button>
-                <button type="button" className="btn lp-big" onClick={onLogin}>I have a join code</button>
+                <a className="btn lp-big" href="#apps">Download the app</a>
               </div>
+              <p className="lp-small"><button type="button" className="lp-linkbtn" onClick={onLogin}>I have a join code</button></p>
               <p className="lp-small">Free for teams of up to five. No card needed.</p>
             </div>
             <div className="lp-shot lp-shot-hero">
               <img src="/site/studio.webp" alt="The HarmonieMD studio: a song with separate tracks for each voice part" width="1440" height="900" />
             </div>
+          </div>
+        </section>
+
+        <section className="lp-section lp-downloads" id="apps">
+          <div className="lp-wrap">
+            <h2>Get HarmonieMD</h2>
+            <p className="lp-sub">Music directors record and upload on a computer. Everyone else practises on any device.</p>
+            <ul className="lp-apps">
+              {DOWNLOADS.map(d => (
+                <li key={d.id} className={d.id === mine ? 'lp-apps-mine' : undefined}>
+                  <strong>{d.name}{d.id === mine && <span className="lp-tag">Your device</span>}</strong>
+                  <span>{d.text}</span>
+                  {d.soon ? <span className="lp-apps-soon">{d.cta}</span>
+                    : d.web ? <button type="button" className="btn" onClick={onExplore}>{d.cta}</button>
+                    : <a className="btn btn-primary" href={d.href} download>{d.cta}</a>}
+                  {d.note && <small>{d.note}</small>}
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -175,24 +212,6 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
               <li><b>Build Sunday&rsquo;s setlist.</b> Put the songs in order and choose who is on.</li>
               <li><b>Everyone practises.</b> You see who has, before rehearsal starts.</li>
             </ol>
-          </div>
-        </section>
-
-        <section className="lp-section" id="apps">
-          <div className="lp-wrap">
-            <h2>Get HarmonieMD</h2>
-            <p className="lp-lead">Music directors record and upload on a computer. Everyone else practises on any device.</p>
-            <ul className="lp-apps">
-              {DOWNLOADS.map(d => (
-                <li key={d.name}>
-                  <strong>{d.name}</strong>
-                  <span>{d.text}</span>
-                  {d.soon ? <span className="lp-apps-soon">{d.cta}</span>
-                    : d.web ? <button type="button" className="btn" onClick={onExplore}>{d.cta}</button>
-                    : <a className="btn btn-primary" href={d.href} download>{d.cta}</a>}
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 
