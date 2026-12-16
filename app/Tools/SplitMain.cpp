@@ -1,6 +1,19 @@
 #include "Separation/Splitter.h"
 #include <iostream>
 
+// Same folder the app uses (Amanorsac File & Data Conventions, see Store::machineStateDir).
+static juce::File modelsDir()
+{
+   #if JUCE_WINDOWS
+    auto base = juce::File::getSpecialLocation (juce::File::windowsLocalAppData);
+   #elif JUCE_MAC
+    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Application Support");
+   #else
+    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+   #endif
+    return base.getChildFile ("Amanorsac Studio/HarmonieMD/models");
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 3)
@@ -11,7 +24,7 @@ int main (int argc, char** argv)
     const juce::File in = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
     const juce::File out = juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]);
     const juce::File models = argc > 3 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])
-                                       : juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("HarmonieMD/models");
+                                       : modelsDir();
 
     hmd::sep::Splitter splitter (models);
     auto progress = [] (float f, const juce::String& what) { std::cout << "\r" << what << " " << (int) (f * 100) << "%   " << std::flush; };

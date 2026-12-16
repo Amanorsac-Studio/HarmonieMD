@@ -57,7 +57,12 @@ juce::File stemFile (const AppContext& ctx, const juce::String& songId, const ju
 
 juce::File takesDir (const AppContext& ctx, const juce::String& songId)
 {
-    return ctx.dataDir().getChildFile ("takes").getChildFile (safeName (songId));
+    // Takes are user content: Documents/Amanorsac Studio/HarmonieMD/Takes for the real church file.
+    // A church file opened with --data (tests, screenshots) keeps its takes beside it.
+    const auto root = ctx.store.getFile() == Store::defaultFile()
+                        ? Store::userContentDir().getChildFile ("Takes")
+                        : ctx.dataDir().getChildFile ("takes");
+    return root.getChildFile (safeName (songId));
 }
 
 juce::Array<juce::File> takes (const AppContext& ctx, const juce::String& songId)

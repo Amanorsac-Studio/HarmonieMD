@@ -17,7 +17,21 @@ class Store : public juce::ChangeBroadcaster
 public:
     explicit Store (juce::File fileToUse);
 
+    /** church.json inside machineStateDir(). */
     static juce::File defaultFile();
+
+    /** Amanorsac File & Data Conventions: app state the user never opens by hand.
+        macOS  ~/Library/Application Support/Amanorsac Studio/HarmonieMD
+        Windows %LOCALAPPDATA%\Amanorsac Studio\HarmonieMD
+        Linux  ~/.config/Amanorsac Studio/HarmonieMD */
+    static juce::File machineStateDir();
+
+    /** User content (recorded takes): Documents/Amanorsac Studio/HarmonieMD. */
+    static juce::File userContentDir();
+
+    /** One-time move of the old "HarmonieMD" data folder into the standard folders.
+        Safe to call on every start: does nothing once the new folder exists. */
+    static void migrateLegacyData();
 
     bool exists() const { return file.existsAsFile(); }
     bool load (String& error);

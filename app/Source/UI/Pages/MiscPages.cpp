@@ -610,14 +610,24 @@ private:
     {
         sectionTitle (c, "About HarmonieMD", x, y, W, 26.0f);
         y += 56;
-        const juce::String text =
-            "Version " + juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n\n"
-            "Built with JUCE " + juce::SystemStats::getJUCEVersion().fromFirstOccurrenceOf ("v", false, false) + ". JUCE is available under the AGPLv3 or a commercial licence; "
-            "a commercial JUCE licence is needed to ship HarmonieMD as closed-source software.\n\n"
-            "Fonts: Source Sans 3 and Source Serif 4 by Adobe, under the SIL Open Font License 1.1.\n\n"
+        const int tw = juce::jmin (W, 760);
+        y += c.paragraph ("HarmonieMD " + juce::String (JUCE_APPLICATION_VERSION_STRING) + "\nby Amanorsac Studio", x, y, tw, sans (17.0f, Weight::Bold), ink) + 10;
+        y += c.paragraph ("Licence: not activated on this device yet.", x, y, tw, sans (16.0f), inkSoft) + 14;
+
+        auto link = [] (const char* url) { return [url] { juce::URL (url).launchInDefaultBrowser(); }; };
+        c.button ({ x, y, 120, 40 }, "Legal", BtnStyle::Secondary, link ("https://amanorsac.studio/legal"));
+        c.button ({ x + 130, y, 120, 40 }, "Privacy", BtnStyle::Secondary, link ("https://amanorsac.studio/privacy"));
+        c.button ({ x + 260, y, 220, 40 }, "hello@amanorsac.studio", BtnStyle::Secondary, link ("mailto:hello@amanorsac.studio"));
+        y += 58;
+
+        const juce::String notices =
+            "Third-party notices\n\n"
+            "JUCE " + juce::SystemStats::getJUCEVersion().fromFirstOccurrenceOf ("v", false, false) + " by Raw Material Software, under the AGPLv3 or a commercial licence.\n\n"
+            "Inter by Rasmus Andersson, under the SIL Open Font License 1.1.\n\n"
+            "ONNX Runtime by Microsoft, under the MIT License. Basic Pitch model by Spotify, under the Apache License 2.0. Vocal separation models from the Ultimate Vocal Remover project, downloaded on first use.\n\n"
             "Practice audio is generated from each song's chord chart until real stems are recorded in Studio. "
             "The example church, its people and its songs are made up.";
-        const int h = c.paragraph (text, x, y, juce::jmin (W, 760), sans (16.0f), inkSoft);
+        const int h = c.paragraph (notices, x, y, tw, sans (15.0f), inkSoft);
         return y + h;
     }
 
