@@ -254,9 +254,9 @@ jobs:
               # which is what macOS 'security' can read. -A: no keychain access prompts later.
               P12PW="$pw" "$OSSL" pkcs12 -in "$f" -nodes -passin env:P12PW -out "$f.pem" 2>/dev/null || continue
               P12PW="$pw" "$OSSL" pkcs12 -export -legacy -macalg sha1 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES \
-                -in "$f.pem" -passout env:P12PW -out "$f.legacy"
+                -in "$f.pem" -passout env:P12PW -out "$f.legacy.p12"
               rm -f "$f.pem"
-              security import "$f.legacy" -k "$KC" -P "$pw" -A
+              security import "$f.legacy.p12" -f pkcs12 -k "$KC" -P "$pw" -A
               echo "$(basename "$f"): imported"; return 0
             done
             echo "::error::$(basename "$f"): none of the password secrets open it"; return 1
