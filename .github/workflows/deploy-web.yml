@@ -61,16 +61,15 @@ jobs:
         run: |
           mkdir -p dist/download
           gh release download preview -D dist/download -p 'HarmonieMD-Setup-*.exe' -p 'HarmonieMD.apk' \
-            -p 'HarmonieMD-*-macOS.pkg' -p 'HarmonieMD-linux-x64.tar.gz' --clobber || true
-          # The Mac installer lives in "mac-latest" (pushes to main don't rebuild it).
-          gh release download mac-latest -D dist/download -p 'HarmonieMD-*-macOS.pkg' --clobber || true
+            -p 'HarmonieMD-linux-x64.tar.gz' --clobber || true
+          # The Mac installer is not copied here: the Worker serves it from the studio's
+          # downloads bucket (BUCKET_DOWNLOADS in worker/index.js). The newest signed build
+          # is kept in the "mac-latest" release for uploading there.
           # Stable names, so the site's links never change between versions.
           for f in dist/download/HarmonieMD-Setup-*.exe; do [ -e "$f" ] && mv "$f" dist/download/HarmonieMD-Setup.exe; done
-          for f in dist/download/HarmonieMD-*-macOS.pkg; do [ -e "$f" ] && mv "$f" dist/download/HarmonieMD-macOS.pkg; done
           ls -la dist/download
           [ -e dist/download/HarmonieMD-Setup.exe ] || echo "::warning::No Windows installer in the preview release yet; the download link will not work until the next build."
           [ -e dist/download/HarmonieMD.apk ] || echo "::warning::No Android app in the preview release yet; the download link will not work until the next build."
-          [ -e dist/download/HarmonieMD-macOS.pkg ] || echo "::warning::No Mac installer in the preview release yet; the download link will not work until the next Mac build."
           [ -e dist/download/HarmonieMD-linux-x64.tar.gz ] || echo "::warning::No Linux build in the preview release yet; the download link will not work until the next build."
           # Cloudflare serves files up to 25 MiB each.
           find dist/download -type f -size +25M -exec echo "::error::{} is over Cloudflare's 25 MiB limit" \; -exec false {} +
