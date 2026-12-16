@@ -1,5 +1,5 @@
 /* ============================================================================
-   Liquid glass (app only, opt-in: html.app.glass, see lib/native.js)
+   Liquid glass (app only: html.app.glass, on by default, see lib/native.js)
    Bars, cards and sheets become frosted glass over a soft evergreen light.
    Colours, type and layout stay as they are; only surfaces change.
    Falls back to solid surfaces when the phone asks for reduced transparency.

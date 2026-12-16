@@ -34,13 +34,15 @@ export const canRecordHere = native || (typeof window !== 'undefined' && !!windo
 if (isApp) {
   const html = document.documentElement
   html.classList.add('app', platform)
-  // Liquid glass look: off until it's approved. ?glass=1 turns it on for this
-  // device (remembered), ?glass=0 turns it off again.
+  // Liquid glass look: on for everyone. ?glass=0 turns it off for this device
+  // (remembered), ?glass=1 turns it back on.
+  let glass = true
   try {
     const g = new URLSearchParams(location.search).get('glass')
     if (g != null) localStorage.setItem('hmd.glass', g === '0' ? '0' : '1')
-    if (localStorage.getItem('hmd.glass') === '1') html.classList.add('glass')
-  } catch { /* private mode: keep the standard look */ }
+    glass = localStorage.getItem('hmd.glass') !== '0'
+  } catch { /* private mode: glass stays on */ }
+  if (glass) html.classList.add('glass')
   // Edge to edge: the app draws under the status bar and home indicator and
   // pads with the safe-area insets itself.
   const vp = document.querySelector('meta[name=viewport]')
