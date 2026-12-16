@@ -15,9 +15,15 @@ directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 # Shared set list links go through the Worker first so it can add the preview.
-run_worker_first = ["/s/*", "/api/*"]
+run_worker_first = ["/s/*", "/api/*", "/download/HarmonieMD-macOS.pkg"]
 
 # Songs and parts: HarmonieMD's own R2 bucket, used by no other app.
 [[r2_buckets]]
 binding = "AUDIO"
 bucket_name = "harmoniemd-audio"
+
+# The studio's private downloads bucket, read for the Mac installer only
+# (see BUCKET_DOWNLOADS in worker/index.js).
+[[r2_buckets]]
+binding = "INSTALLERS"
+bucket_name = "amanorsac-downloads"

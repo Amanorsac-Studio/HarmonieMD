@@ -37,7 +37,7 @@ const DOWNLOADS = [
   { name: 'Windows', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-Setup.exe', cta: 'Download for Windows' },
   { name: 'Android', text: 'Practise your part and answer service invites on your phone.', href: '/download/HarmonieMD.apk', cta: 'Download for Android' },
   { name: 'iPhone and any browser', text: 'Open the web app, then Share › Add to Home Screen.', web: true, cta: 'Open the web app' },
-  { name: 'Mac', text: 'The studio app for macOS is on its way.', soon: true, cta: 'Coming soon' },
+  { name: 'Mac', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-macOS.pkg', cta: 'Download for Mac' },
 ]
 
 function Cover({ url }) {
