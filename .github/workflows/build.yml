@@ -31,10 +31,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # Mac and iOS builds only run on a manual run or a tag (cost), so carry their files
+          # over; otherwise every push would delete the signed Mac installer. A run that
+          # builds them replaces these copies (upload --clobber).
+          mkdir -p keep
+          gh release download preview -D keep -p 'HarmonieMD-*-macOS.*' -p 'HarmonieMD-iOS-*' 2>/dev/null || true
           gh release delete preview --cleanup-tag --yes || true
           gh release create preview --prerelease --target "$GITHUB_SHA" \
             --title "HarmonieMD preview (${GITHUB_SHA::7})" \
-            --notes "Test build from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Unsigned: Windows SmartScreen and macOS Gatekeeper will warn on first open."
+            --notes "Test build from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. The Mac installer is signed and notarised; Windows is not signed yet, so SmartScreen will warn."
+          if ls keep/* >/dev/null 2>&1; then gh release upload preview keep/* --clobber; fi
 
   web:
     name: Web
@@ -360,16 +366,3 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload preview dist/* --clobber
 
-      # Pushes to main skip the Mac build (cost), and every build recreates "preview",
-      # so the signed Mac installer also lives in "mac-latest", which nothing deletes.
-      # The website deploy takes the Mac installer from there.
-      - name: Keep the signed Mac installer in mac-latest
-        if: github.event_name != 'pull_request' && runner.os == 'macOS' && steps.mac_certs.outputs.signed == 'yes'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release view mac-latest >/dev/null 2>&1 || \
-            gh release create mac-latest --prerelease --target "$GITHUB_SHA" --title "Mac installer (latest signed build)" \
-              --notes "The newest signed and notarised Mac installer. Replaced by every Mac build."
-          gh release upload mac-latest dist/HarmonieMD-*-macOS.pkg --clobber

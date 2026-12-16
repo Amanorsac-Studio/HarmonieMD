@@ -64,7 +64,7 @@ jobs:
             -p 'HarmonieMD-linux-x64.tar.gz' --clobber || true
           # The Mac installer is not copied here: the Worker serves it from the studio's
           # downloads bucket (BUCKET_DOWNLOADS in worker/index.js). The newest signed build
-          # is kept in the "mac-latest" release for uploading there.
+          # is in the "preview" release, to upload there when it changes.
           # Stable names, so the site's links never change between versions.
           for f in dist/download/HarmonieMD-Setup-*.exe; do [ -e "$f" ] && mv "$f" dist/download/HarmonieMD-Setup.exe; done
           ls -la dist/download
