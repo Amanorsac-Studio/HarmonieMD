@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      mac_only:
+        description: Rebuild only the macOS app (keeps the other files in the preview release)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -18,7 +23,7 @@ jobs:
   # A rolling "preview" pre-release that every successful push replaces.
   # Release files don't count against the Actions artifact storage quota.
   prepare-release:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.mac_only)
     runs-on: ubuntu-24.04
     steps:
       - name: Recreate the preview release at this commit
@@ -33,6 +38,7 @@ jobs:
 
   web:
     name: Web
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mac_only) }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -52,7 +58,7 @@ jobs:
   android:
     name: Android
     needs: [prepare-release]
-    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') && !(github.event_name == 'workflow_dispatch' && inputs.mac_only)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +115,7 @@ jobs:
     needs: [prepare-release]
     # Mac runners cost about 10x on a private repo (Amanorsac macOS Signing Standard):
     # run them only on a manual run (Actions > Build > Run workflow) or a v* tag.
-    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
+    if: always() && (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && !(github.event_name == 'workflow_dispatch' && inputs.mac_only)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -156,7 +162,7 @@ jobs:
       fail-fast: false
       matrix:
         # macOS only on a manual run or a v* tag (see the iOS job).
-        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && '[{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"},{"name":"Linux","os":"ubuntu-24.04"}]' || '[{"name":"Windows","os":"windows-2022"},{"name":"Linux","os":"ubuntu-24.04"}]') }}
+        include: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.mac_only) && '[{"name":"macOS","os":"macos-15"}]' || (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && '[{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"},{"name":"Linux","os":"ubuntu-24.04"}]' || '[{"name":"Windows","os":"windows-2022"},{"name":"Linux","os":"ubuntu-24.04"}]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -201,9 +207,11 @@ jobs:
           Compress-Archive -Force -DestinationPath dist\HarmonieMD-portable.zip -Path app\build\HarmonieMD_artefacts\Release\HarmonieMD.exe, app\build\HarmonieMD_artefacts\Release\onnxruntime.dll
 
       # Amanorsac macOS Signing Standard: Developer ID, hardened runtime, notarised and stapled.
-      # Uses the org secrets; without them the app is packaged unsigned and the log says so.
-      - name: Sign, notarise and package macOS app
+      # Split into steps with time limits so a hang stops fast and the log shows where.
+      - name: macOS - import signing certificates
+        id: mac_certs
         if: runner.os == 'macOS'
+        timeout-minutes: 5
         env:
           MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
           MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
@@ -217,91 +225,126 @@ jobs:
           PW_5: ${{ secrets.IOS_CERT_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          APP=app/build/HarmonieMD_artefacts/Release/HarmonieMD.app
-          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
-
           if [ -z "${MAC_CERT_P12:-}" ] || [ -z "${MAC_INSTALLER_P12:-}" ] || [ -z "${ASC_KEY_P8:-}" ] || [ -z "${APPLE_TEAM_ID:-}" ]; then
             echo "::warning::Signing secrets are not available to this repo, so the macOS app is NOT signed or notarised."
-            ditto -c -k --keepParent "$APP" dist/HarmonieMD-macOS-unsigned.zip
-            exit 0
+            echo "signed=no" >> "$GITHUB_OUTPUT"; exit 0
           fi
-
-          # Keychain (p12s must be built with the -legacy flags in the standard).
           KC="$RUNNER_TEMP/signing.keychain-db"; KCPW=$(uuidgen)
+          echo "::add-mask::$KCPW"
           security create-keychain -p "$KCPW" "$KC"
           security set-keychain-settings -lut 21600 "$KC"
           security unlock-keychain -p "$KCPW" "$KC"
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          echo "KC=$KC" >> "$GITHUB_ENV"
+
           # Decode like the TestFlight scripts: ignore spaces and line breaks in the base64.
           printf '%s' "$MAC_CERT_P12" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/app.p12"
           printf '%s' "$MAC_INSTALLER_P12" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/inst.p12"
           trim () { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
-          # macOS 'security' only reads legacy p12 (3DES / SHA1 MAC). If a cert was exported with
-          # newer OpenSSL defaults, re-pack it with the flags from the signing standard.
           OSSL="$(brew --prefix openssl@3)/bin/openssl"
-          import_p12 () {  # file tool, then candidate passwords (trimmed) in order
-            local f="$1" tool="$2" pw; shift 2
-            for pw in "$@" ""; do
+          import_p12 () {  # file, then candidate passwords
+            local f="$1" pw; shift
+            for pw in "$@"; do
               pw="$(trim "$pw")"
-              if security import "$f" -k "$KC" -P "$pw" -T "$tool" >/dev/null 2>&1; then
-                echo "$(basename "$f"): imported"; return 0
-              fi
-              if P12PW="$pw" "$OSSL" pkcs12 -in "$f" -nodes -passin env:P12PW -out "$f.pem" 2>/dev/null; then
-                P12PW="$pw" "$OSSL" pkcs12 -export -legacy -macalg sha1 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES \
-                  -in "$f.pem" -passout env:P12PW -out "$f.legacy"
-                rm -f "$f.pem"
-                security import "$f.legacy" -k "$KC" -P "$pw" -T "$tool" >/dev/null && { echo "$(basename "$f"): imported (re-packed as legacy p12)"; return 0; }
-              fi
+              # Never pass an empty -P: 'security' then opens a password dialog nobody can answer.
+              [ -n "$pw" ] || continue
+              # Check the password with OpenSSL first (never prompts), then import as a legacy p12,
+              # which is what macOS 'security' can read. -A: no keychain access prompts later.
+              P12PW="$pw" "$OSSL" pkcs12 -in "$f" -nodes -passin env:P12PW -out "$f.pem" 2>/dev/null || continue
+              P12PW="$pw" "$OSSL" pkcs12 -export -legacy -macalg sha1 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES \
+                -in "$f.pem" -passout env:P12PW -out "$f.legacy"
+              rm -f "$f.pem"
+              security import "$f.legacy" -k "$KC" -P "$pw" -A
+              echo "$(basename "$f"): imported"; return 0
             done
             echo "::error::$(basename "$f"): none of the password secrets open it"; return 1
           }
-          import_p12 "$RUNNER_TEMP/app.p12" /usr/bin/codesign \
+          import_p12 "$RUNNER_TEMP/app.p12" \
             "$MAC_CERT_PASSWORD" "$MAC_INSTALLER_PASSWORD" "$PW_1" "$PW_2" "$PW_3" "$PW_4" "$PW_5"
-          import_p12 "$RUNNER_TEMP/inst.p12" /usr/bin/productsign \
+          import_p12 "$RUNNER_TEMP/inst.p12" \
             "$MAC_INSTALLER_PASSWORD" "$MAC_CERT_PASSWORD" "$PW_1" "$PW_2" "$PW_3" "$PW_4" "$PW_5"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
-          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP"/app.p12* "$RUNNER_TEMP"/inst.p12*
-          APP_ID="Developer ID Application: $(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"Developer ID Application: \(.*\)"/\1/p' | head -1)"
-          INST_ID="Developer ID Installer: $(security find-identity -v "$KC" | sed -n 's/.*"Developer ID Installer: \(.*\)"/\1/p' | head -1)"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
+          security find-identity -v "$KC"
+          APP_ID=$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          INST_ID=$(security find-identity -v "$KC" | sed -n 's/.*"\(Developer ID Installer: .*\)"/\1/p' | head -1)
+          [ -n "$APP_ID" ] || { echo "::error::MAC_CERT_P12 holds no 'Developer ID Application' certificate"; exit 1; }
+          [ -n "$INST_ID" ] || { echo "::error::MAC_INSTALLER_P12 holds no 'Developer ID Installer' certificate"; exit 1; }
+          { echo "APP_ID=$APP_ID"; echo "INST_ID=$INST_ID"; } >> "$GITHUB_ENV"
+          echo "signed=yes" >> "$GITHUB_OUTPUT"
 
-          # Sign nested code first, then the app, with the hardened runtime and a timestamp.
+      - name: macOS - package unsigned (no signing secrets)
+        if: runner.os == 'macOS' && steps.mac_certs.outputs.signed == 'no'
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent app/build/HarmonieMD_artefacts/Release/HarmonieMD.app dist/HarmonieMD-macOS-unsigned.zip
+
+      - name: macOS - sign with Developer ID (hardened runtime)
+        if: runner.os == 'macOS' && steps.mac_certs.outputs.signed == 'yes'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          APP=app/build/HarmonieMD_artefacts/Release/HarmonieMD.app
           find "$APP/Contents" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 |
             xargs -0 -I{} codesign --force --timestamp --options runtime --sign "$APP_ID" --keychain "$KC" {}
           codesign --force --timestamp --options runtime --entitlements packaging/macos/HarmonieMD.entitlements \
             --sign "$APP_ID" --keychain "$KC" "$APP"
-
           # Checks from the standard: runtime flag, secure timestamp, no get-task-allow.
           codesign --verify --strict --deep --verbose=2 "$APP"
           INFO=$(codesign -dvv "$APP" 2>&1)
           echo "$INFO" | grep -q "flags=.*runtime" || { echo "::error::hardened runtime flag missing"; exit 1; }
           echo "$INFO" | grep -q "^Timestamp=" || { echo "::error::secure timestamp missing"; exit 1; }
           if codesign -d --entitlements - "$APP" 2>/dev/null | grep -q get-task-allow; then echo "::error::get-task-allow present"; exit 1; fi
-
-          # Installer package, signed and notarised.
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
+          mkdir -p dist
           PKG="dist/HarmonieMD-${VERSION}-macOS.pkg"
           pkgbuild --component "$APP" --install-location /Applications --identifier com.harmoniemd.app.pkg \
             --version "$VERSION" "$RUNNER_TEMP/unsigned.pkg"
           productsign --sign "$INST_ID" --keychain "$KC" --timestamp "$RUNNER_TEMP/unsigned.pkg" "$PKG"
+          { echo "PKG=$PKG"; echo "VERSION=$VERSION"; } >> "$GITHUB_ENV"
 
-          echo "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-          OUT=$(xcrun notarytool submit "$PKG" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$ASC_KEY_ID" \
-            --issuer "$ASC_ISSUER_ID" --team-id "$APPLE_TEAM_ID" --wait --output-format json)
-          rm -f "$RUNNER_TEMP/AuthKey.p8"
+      - name: macOS - notarise with Apple
+        if: runner.os == 'macOS' && steps.mac_certs.outputs.signed == 'yes'
+        timeout-minutes: 35
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          # The key may be stored raw or base64 (same as the TestFlight scripts).
+          K="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$ASC_KEY_P8" | base64 --decode > "$K" 2>/dev/null || true
+          grep -q "BEGIN PRIVATE KEY" "$K" || printf '%s\n' "$ASC_KEY_P8" > "$K"
+          AUTH=(--key "$K" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+          OUT=$(xcrun notarytool submit "$PKG" "${AUTH[@]}" --wait --timeout 30m --output-format json) || true
           echo "$OUT"
-          STATUS=$(echo "$OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')
-          [ "$STATUS" = "Accepted" ] || { echo "::error::notarisation status: $STATUS"; exit 1; }
+          ID=$(echo "$OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
+          STATUS=$(echo "$OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+          if [ "$STATUS" != "Accepted" ]; then
+            [ -n "$ID" ] && xcrun notarytool log "$ID" "${AUTH[@]}" || true
+            rm -f "$K"; echo "::error::notarisation status: ${STATUS:-no answer}"; exit 1
+          fi
+          rm -f "$K"
 
+      - name: macOS - staple and check
+        if: runner.os == 'macOS' && steps.mac_certs.outputs.signed == 'yes'
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          APP=app/build/HarmonieMD_artefacts/Release/HarmonieMD.app
           xcrun stapler staple "$PKG"
           xcrun stapler staple "$APP"
           spctl --assess --type install --verbose "$PKG"
           spctl --assess --type execute --verbose "$APP"
           ditto -c -k --keepParent "$APP" "dist/HarmonieMD-${VERSION}-macOS.zip"
-          security delete-keychain "$KC"
+
+      - name: macOS - remove signing keychain
+        if: always() && runner.os == 'macOS' && env.KC != ''
+        run: security delete-keychain "$KC" || true
 
       - name: Package Linux build
         if: runner.os == 'Linux'
