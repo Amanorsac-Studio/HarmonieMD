@@ -209,6 +209,12 @@ jobs:
           MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
           MAC_INSTALLER_P12: ${{ secrets.MAC_INSTALLER_P12 }}
           MAC_INSTALLER_PASSWORD: ${{ secrets.MAC_INSTALLER_PASSWORD }}
+          # Same password secrets the TestFlight / Mac App Store scripts try.
+          PW_1: ${{ secrets.MAS_INSTALLER_PASSWORD }}
+          PW_2: ${{ secrets.MAS_INSTALLER_P12_PASSWORD }}
+          PW_3: ${{ secrets.APPLE_DIST_PASSWORD }}
+          PW_4: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
+          PW_5: ${{ secrets.IOS_CERT_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -230,23 +236,33 @@ jobs:
           security create-keychain -p "$KCPW" "$KC"
           security set-keychain-settings -lut 21600 "$KC"
           security unlock-keychain -p "$KCPW" "$KC"
-          echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/app.p12"
-          echo "$MAC_INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/inst.p12"
+          # Decode like the TestFlight scripts: ignore spaces and line breaks in the base64.
+          printf '%s' "$MAC_CERT_P12" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/app.p12"
+          printf '%s' "$MAC_INSTALLER_P12" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/inst.p12"
+          trim () { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
           # macOS 'security' only reads legacy p12 (3DES / SHA1 MAC). If a cert was exported with
-          # newer OpenSSL defaults, re-pack it here with the flags from the signing standard.
+          # newer OpenSSL defaults, re-pack it with the flags from the signing standard.
           OSSL="$(brew --prefix openssl@3)/bin/openssl"
-          import_p12 () {  # file password tool
-            if security import "$1" -k "$KC" -P "$2" -T "$3"; then return 0; fi
-            echo "Re-packing $(basename "$1") as a legacy p12 and trying again"
-            P12PW="$2" "$OSSL" pkcs12 -in "$1" -nodes -passin env:P12PW -out "$1.pem" \
-              || { echo "::error::$(basename "$1"): OpenSSL could not open it either, so the password secret is wrong"; return 1; }
-            P12PW="$2" "$OSSL" pkcs12 -export -legacy -macalg sha1 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES \
-              -in "$1.pem" -passout env:P12PW -out "$1.legacy"
-            rm -f "$1.pem"
-            security import "$1.legacy" -k "$KC" -P "$2" -T "$3"
+          import_p12 () {  # file tool, then candidate passwords (trimmed) in order
+            local f="$1" tool="$2" pw; shift 2
+            for pw in "$@" ""; do
+              pw="$(trim "$pw")"
+              if security import "$f" -k "$KC" -P "$pw" -T "$tool" >/dev/null 2>&1; then
+                echo "$(basename "$f"): imported"; return 0
+              fi
+              if P12PW="$pw" "$OSSL" pkcs12 -in "$f" -nodes -passin env:P12PW -out "$f.pem" 2>/dev/null; then
+                P12PW="$pw" "$OSSL" pkcs12 -export -legacy -macalg sha1 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES \
+                  -in "$f.pem" -passout env:P12PW -out "$f.legacy"
+                rm -f "$f.pem"
+                security import "$f.legacy" -k "$KC" -P "$pw" -T "$tool" >/dev/null && { echo "$(basename "$f"): imported (re-packed as legacy p12)"; return 0; }
+              fi
+            done
+            echo "::error::$(basename "$f"): none of the password secrets open it"; return 1
           }
-          import_p12 "$RUNNER_TEMP/app.p12" "$MAC_CERT_PASSWORD" /usr/bin/codesign
-          import_p12 "$RUNNER_TEMP/inst.p12" "$MAC_INSTALLER_PASSWORD" /usr/bin/productsign
+          import_p12 "$RUNNER_TEMP/app.p12" /usr/bin/codesign \
+            "$MAC_CERT_PASSWORD" "$MAC_INSTALLER_PASSWORD" "$PW_1" "$PW_2" "$PW_3" "$PW_4" "$PW_5"
+          import_p12 "$RUNNER_TEMP/inst.p12" /usr/bin/productsign \
+            "$MAC_INSTALLER_PASSWORD" "$MAC_CERT_PASSWORD" "$PW_1" "$PW_2" "$PW_3" "$PW_4" "$PW_5"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP"/app.p12* "$RUNNER_TEMP"/inst.p12*
