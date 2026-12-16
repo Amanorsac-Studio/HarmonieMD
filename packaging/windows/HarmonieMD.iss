@@ -15,7 +15,9 @@
 AppId={{6F4C2E1A-6C2B-4E38-9C0B-8E2A3F5D7B21}
 AppName=HarmonieMD
 AppVersion={#AppVersion}
-AppPublisher=HarmonieMD
+AppPublisher=Amanorsac Studio
+AppPublisherURL=https://amanorsac.studio
+AppSupportURL=https://amanorsac.studio
 DefaultDirName={autopf}\HarmonieMD
 DefaultGroupName=HarmonieMD
 DisableProgramGroupPage=yes

@@ -162,8 +162,13 @@ juce_add_binary_data(HarmonieAssets
 # ---------------------------------------------------------------------------
 juce_add_gui_app(HarmonieMD
     PRODUCT_NAME "HarmonieMD"
-    COMPANY_NAME "HarmonieMD"
+    COMPANY_NAME "Amanorsac Studio"
+    COMPANY_WEBSITE "https://amanorsac.studio"
+    COMPANY_EMAIL "hello@amanorsac.studio"
+    COMPANY_COPYRIGHT "Copyright Amanorsac Studio"
     BUNDLE_ID "com.harmoniemd.app"
+    HARDENED_RUNTIME_ENABLED TRUE
+    HARDENED_RUNTIME_OPTIONS "com.apple.security.device.audio-input"
     VERSION ${PROJECT_VERSION}
     ICON_BIG Resources/icon.png
     MICROPHONE_PERMISSION_ENABLED TRUE

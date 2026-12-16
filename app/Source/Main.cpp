@@ -23,6 +23,7 @@ public:
             { "07-studio-chart", { Route::CloudStudio, "s1|l1|chart" }, dw, dh, "demo" },
             { "08-explore", { Route::Explore, {} }, dw, dh, "demo" },
             { "09-audio-settings", { Route::Settings, {}, 2 }, dw, dh, "demo" },
+            { "20-about", { Route::Settings, {}, 4 }, dw, dh, "demo" },
             { "11-studio-mixer", { Route::CloudStudio, "s1|l1|mixer" }, dw, dh, "demo" },
             { "12-team", { Route::TeamPage, {} }, dw, dh, "demo" },
             { "13-notices", { Route::Notices, {} }, dw, dh, "demo" },
@@ -169,6 +170,8 @@ public:
         lookAndFeel = std::make_unique<hmd::theme::LookAndFeel>();
         juce::LookAndFeel::setDefaultLookAndFeel (lookAndFeel.get());
 
+        if (dataIdx < 0 && shotIdx < 0)
+            hmd::Store::migrateLegacyData();
         juce::File dataFile = hmd::Store::defaultFile();
         if (dataIdx >= 0)
             dataFile = juce::File::getCurrentWorkingDirectory().getChildFile (args[dataIdx + 1].unquoted());

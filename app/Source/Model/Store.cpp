@@ -4,11 +4,58 @@ namespace hmd
 {
 Store::Store (juce::File fileToUse) : file (std::move (fileToUse)) {}
 
+static const char* const kStudio = "Amanorsac Studio";
+static const char* const kProduct = "HarmonieMD";
+
+juce::File Store::machineStateDir()
+{
+   #if JUCE_WINDOWS
+    auto base = juce::File::getSpecialLocation (juce::File::windowsLocalAppData);
+   #elif JUCE_MAC
+    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Application Support");
+   #else
+    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+   #endif
+    return base.getChildFile (kStudio).getChildFile (kProduct);
+}
+
+juce::File Store::userContentDir()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+        .getChildFile (kStudio).getChildFile (kProduct);
+}
+
 juce::File Store::defaultFile()
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("HarmonieMD")
-        .getChildFile ("church.json");
+    return machineStateDir().getChildFile ("church.json");
+}
+
+void Store::migrateLegacyData()
+{
+    // Before the studio conventions the app kept everything in <app data>/HarmonieMD
+    // (~/Library/HarmonieMD on a Mac, %APPDATA%\HarmonieMD on Windows).
+    const auto legacy = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (kProduct);
+    const auto state = machineStateDir();
+    if (! legacy.isDirectory() || state.exists() || legacy == state)
+        return;
+
+    state.getParentDirectory().createDirectory();
+    if (! legacy.moveFileTo (state))
+    {
+        // Different volume or locked file: copy, and leave the old folder in place.
+        if (! legacy.copyDirectoryTo (state))
+            return;
+    }
+
+    // Recorded takes are the user's own work, so they live under Documents.
+    const auto oldTakes = state.getChildFile ("takes");
+    const auto newTakes = userContentDir().getChildFile ("Takes");
+    if (oldTakes.isDirectory() && ! newTakes.exists())
+    {
+        newTakes.getParentDirectory().createDirectory();
+        if (! oldTakes.moveFileTo (newTakes) && oldTakes.copyDirectoryTo (newTakes))
+            oldTakes.deleteRecursively();
+    }
 }
 
 bool Store::load (String& error)
