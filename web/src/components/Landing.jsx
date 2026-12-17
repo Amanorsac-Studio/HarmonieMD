@@ -1,49 +1,92 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore'
-import { IconMic, IconSliders, IconUsers, IconScissors, IconSparkle, IconListMusic, IconMusic, IconStar } from './Icons'
+import { IconMic, IconSliders, IconUsers, IconScissors, IconSparkle, IconListMusic, IconMusic, IconStar, IconCheck, IconDownload, IconShare, IconHeadphones, IconGlobe, IconChevronRight } from './Icons'
 import TalkToUs from './TalkToUs'
 import '../styles/site-glass.css'
 
-// The public homepage: what HarmonieMD is, and the way in. "Log in" opens the same
-// sign-in the app uses; everything behind it is the web app on the same database.
+// The public homepage, laid out as a product page: the product and its downloads
+// first, then what's inside, the parts of it, the songs, pricing and questions.
+// "Log in" opens the same sign-in the app uses.
 
-const FEATURES = [
-  { icon: IconSliders, title: 'Learn your part', text: 'Every song has its own soprano, alto, tenor and bass tracks. Turn yours up, or mute it and sing it yourself.' },
-  { icon: IconMic, title: 'Record at home', text: 'Music directors record each part straight into the song in the HarmonieMD app, or drop in a recording made anywhere else. Every take is kept, so nothing a singer performed is lost.' },
-  { icon: IconScissors, title: 'Split any song', desktop: true, text: 'Give it a finished recording and get the instrumental, lead vocal and backing vocals as separate tracks.' },
-  { icon: IconSparkle, title: 'Hear the harmonies', desktop: true, text: 'HarmonieMD listens to the choir in a recording and writes out each voice as notes you can play, check and correct.' },
-  { icon: IconListMusic, title: 'Choir notes', text: 'A rehearsal sheet for every song: sections, repeats, who sings what. Send it to the group chat as a picture.' },
-  { icon: IconUsers, title: 'Plan the service', text: 'Service order with timings, who is on, who is away, and a yes or no from every member.' },
+// Installers are published next to the site (the deploy copies the latest builds into
+// /download; the Mac package comes from the studio's downloads bucket).
+const DOWNLOADS = [
+  { id: 'mac', name: 'Mac', short: 'Mac', text: 'Studio app: record, upload, split stems, write harmony. Signed and notarised by Apple.', href: '/download/HarmonieMD-macOS.pkg', cta: 'Download for Mac', note: 'macOS · .pkg installer' },
+  { id: 'win', name: 'Windows', short: 'Windows', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-Setup.exe', cta: 'Download for Windows', note: 'Windows 10 and 11 · 64-bit' },
+  { id: 'linux', name: 'Linux', short: 'Linux', text: 'Studio app for Linux desktops.', href: '/download/HarmonieMD-linux-x64.tar.gz', cta: 'Download for Linux', note: 'x64 · .tar.gz' },
+  { id: 'android', name: 'Android', short: 'Android', text: 'Practise your part and answer service invites on your phone.', href: '/download/HarmonieMD.apk', cta: 'Download for Android', note: 'Allow "install from this source" once' },
+  { id: 'ios', name: 'iPhone and iPad', short: 'iPhone', text: 'The App Store app is coming soon. Until then, open the web app and tap Share › Add to Home Screen.', soon: true, cta: 'Coming soon' },
+  { id: 'web', name: 'Any browser', short: 'Web', text: 'Everything except recording and splitting works in your browser.', web: true, cta: 'Open the web app' },
 ]
 
-const SHOWCASE = [
-  { img: 'choir-view.webp', alt: 'The practice screen with a card for each voice part', kicker: 'For the choir',
-    title: 'Practice that sounds like Sunday', text: 'Open the song, find your part and press play. Hear it alone, with everyone, or with your part taken out so you carry it yourself. The choir notes sit right under the music.' },
-  { img: 'harmony-editor.webp', alt: 'A piano roll showing soprano, alto and tenor notes', kicker: 'For the music director',
-    title: 'Harmonies you can see and fix', text: 'Let HarmonieMD write the parts from the recording, then drag any note that is not how your choir sings it. The team hears your corrections straight away.' },
-  { img: 'setlist.webp', alt: 'A setlist with the service order and its timings', kicker: 'For the whole team',
-    title: 'One plan everybody follows', text: 'Build the service by dragging items into order. Each has a length, so everyone can see when their moment comes. Members confirm with one tap.' },
+// "What's inside": one tab per part of the product, each with a real screenshot.
+const INSIDE = [
+  { id: 'rehearse', label: 'Rehearse', img: 'choir-view.webp', alt: 'The practice screen with a card for each voice part',
+    title: 'Practice that sounds like Sunday',
+    text: 'Open the song, find your part and press play. Hear it alone, with everyone, or with your part taken out so you carry it yourself.',
+    points: ['Soprano, alto, tenor, bass and band on their own tracks', 'Loop a section and slow it down', 'Works on any phone, no install needed'] },
+  { id: 'harmony', label: 'Harmony', img: 'harmony-editor.webp', alt: 'A piano roll showing soprano, alto and tenor notes',
+    title: 'Harmonies you can see and fix',
+    text: 'HarmonieMD listens to the choir in a recording and writes out each voice as notes. Drag any note that is not how your choir sings it.',
+    points: ['Parts written from the recording', 'Play, check and correct every note', 'The team hears your changes straight away'] },
+  { id: 'studio', label: 'Studio', img: 'studio.webp', alt: 'The HarmonieMD studio: a song with separate tracks for each voice part',
+    title: 'A studio built for music directors',
+    text: 'Record each part straight into the song, or drop in a recording made anywhere else. Give it a finished song and get the instrumental, lead and backing vocals back as tracks.',
+    points: ['Record at home on Mac, Windows or Linux', 'Split any song into stems', 'Every take is kept'] },
+  { id: 'notes', label: 'Choir notes', img: 'choir-notes.webp', alt: 'A choir notes sheet with sections and who sings what',
+    title: 'The rehearsal sheet, done for you',
+    text: 'Sections, repeats and who sings what, for every song. Send it to the group chat as a picture.',
+    points: ['One sheet per song', 'Shared as a picture in one tap', 'Sits right under the music'] },
+  { id: 'service', label: 'Services', img: 'setlist.webp', alt: 'A setlist with the service order and its timings',
+    title: 'One plan everybody follows',
+    text: 'Build the service by dragging items into order. Each has a length, so everyone can see when their moment comes.',
+    points: ['Service order with timings', 'Who is on and who is away', 'A yes or no from every member'] },
+]
+
+// "The best of HarmonieMD": each card opens its tab above.
+const PARTS = [
+  { icon: IconSliders, title: 'Choir view', text: 'Every voice part on its own track. Turn yours up, or mute it and sing it yourself.', tab: 'rehearse' },
+  { icon: IconSparkle, title: 'Harmony writer', text: 'Turns the choir in a recording into notes you can play, check and correct.', tab: 'harmony', desktop: true },
+  { icon: IconMic, title: 'MD Studio', text: 'Record each part into the song, or bring in recordings made anywhere.', tab: 'studio', desktop: true },
+  { icon: IconScissors, title: 'Stem split', text: 'Instrumental, lead vocal and backing vocals from one finished recording.', tab: 'studio', desktop: true },
+  { icon: IconListMusic, title: 'Choir notes', text: 'Sections, repeats and who sings what, ready for the group chat.', tab: 'notes' },
+  { icon: IconUsers, title: 'Setlists and team', text: 'Service order, who is on, and a confirmation from every member.', tab: 'service' },
+]
+
+// Fits around what the team already uses.
+const FITS = [
+  { icon: IconShare, title: 'Your group chat', text: 'Join links and choir notes go straight into WhatsApp or any chat. People tap and they are in.' },
+  { icon: IconHeadphones, title: 'Your mic and interface', text: 'The desktop studio records from the microphone or audio interface you already have.' },
+  { icon: IconGlobe, title: 'Every phone and browser', text: 'Singers practise in the browser or the Android app. Nothing to set up on their side.' },
 ]
 
 // The public page leads with the free month and team sizes. The yearly
 // prices are shown to the MD inside the app, and anyone can ask us.
 const PLANS = [
-  { name: 'Free', price: 'Free', cap: 'Up to 5 members · 1 GB', text: 'For a small team getting started. Free for as long as you like.' },
-  { name: 'Pro', price: 'Pro', cap: 'Up to 15 members · 10 GB', text: 'For most worship teams. One small payment a year.', featured: true },
-  { name: 'Team', price: 'Team', cap: 'Up to 30 members · 25 GB', text: 'For full choirs and ministries. One small payment a year.' },
+  { name: 'Free', cap: 'Up to 5 members', text: 'For a small team getting started. Free for as long as you like.',
+    points: ['Every feature included', '1 GB for songs', 'Members join free with your code'] },
+  { name: 'Pro', cap: 'Up to 15 members', text: 'For most worship teams. One small payment a year.', featured: true,
+    points: ['Every feature included', '10 GB for songs', 'Members join free with your code'] },
+  { name: 'Team', cap: 'Up to 30 members', text: 'For full choirs and ministries. One small payment a year.',
+    points: ['Every feature included', '25 GB for songs', 'Members join free with your code'] },
 ]
 
-// Installers are published next to the site (the deploy copies the latest builds into /download).
-const DOWNLOADS = [
-  { id: 'mac', name: 'Mac', text: 'Studio app: record, upload, split stems, write harmony. Signed and notarised by Apple.', href: '/download/HarmonieMD-macOS.pkg', cta: 'Download for Mac', note: 'macOS · .pkg installer' },
-  { id: 'win', name: 'Windows', text: 'Studio app: record, upload, split stems, write harmony.', href: '/download/HarmonieMD-Setup.exe', cta: 'Download for Windows', note: 'Windows 10 and 11 · 64-bit' },
-  { id: 'linux', name: 'Linux', text: 'Studio app for Linux desktops.', href: '/download/HarmonieMD-linux-x64.tar.gz', cta: 'Download for Linux', note: 'x64 · .tar.gz' },
-  { id: 'android', name: 'Android', text: 'Practise your part and answer service invites on your phone.', href: '/download/HarmonieMD.apk', cta: 'Download for Android', note: 'Allow "install from this source" once' },
-  { id: 'ios', name: 'iPhone and iPad', text: 'The App Store app is coming soon. Until then, open the web app and tap Share › Add to Home Screen.', soon: true, cta: 'Coming soon' },
-  { id: 'web', name: 'Any browser', text: 'Everything except recording and splitting works in your browser.', web: true, cta: 'Open the web app' },
+const FAQ = [
+  { q: 'Do singers have to pay or install anything?',
+    a: 'No. The music director sets up the team and shares a join code. Members join free and practise in their browser, or in the Android app if they prefer.' },
+  { q: 'Which device does the music director need?',
+    a: 'Recording, splitting songs and writing harmony happen in the desktop app for Mac, Windows or Linux. Everything else, including planning services, works in the browser too.' },
+  { q: 'What happens after the free month?',
+    a: 'Stay on Free or pick the size that fits your team. Nobody is removed and nothing is deleted.' },
+  { q: 'How do I pay?',
+    a: 'By card, or by mobile money: MTN, Telecel and AirtelTigo all work. Talk to us about prices for your church.' },
+  { q: 'Windows says it protected my PC. Is the installer safe?',
+    a: 'Yes. The Windows installer is not signed yet, so Windows shows that warning for new apps. Click "More info", then "Run anyway". The Mac installer is signed and checked by Apple.' },
+  { q: 'Is there an iPhone app?',
+    a: 'It is coming to the App Store soon. Until then, open the web app in Safari and tap Share › Add to Home Screen.' },
 ]
 
-/** Which download suits this visitor, so their card stands out. */
+/** Which download suits this visitor, so their button leads and their card stands out. */
 function visitorPlatform() {
   if (typeof navigator === 'undefined') return ''
   const ua = navigator.userAgent || ''
@@ -61,8 +104,8 @@ function Cover({ url }) {
   return <span className="lp-song-ph" aria-hidden="true"><IconMusic size={28} /></span>
 }
 
-/** The first thing every visitor sees: songs teams share, playable with no account. */
-function ExploreFirst({ onOpenSong }) {
+/** Songs teams share, playable with no account. */
+function ExploreSongs({ onOpenSong }) {
   const { explorerSongs, explorerLoading, explorerError, loadExplorer } = useStore()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
@@ -72,10 +115,10 @@ function ExploreFirst({ onOpenSong }) {
   const shown = explorerSongs.filter(s => (category === 'All' || (s.category || 'Other') === category)
     && (!q || s.title?.toLowerCase().includes(q) || s.teamName?.toLowerCase().includes(q)))
   return (
-    <section className="lp-explore" id="explore" aria-labelledby="lp-explore-h">
+    <section className="lp-section lp-explore" id="explore" aria-labelledby="lp-explore-h">
       <div className="lp-wrap">
-        <h1 id="lp-explore-h">Explore songs worship teams are singing</h1>
-        <p className="lp-lead">Listen to every part: soprano, alto, tenor, bass and band. No account needed.</p>
+        <h2 id="lp-explore-h">Songs worship teams are singing</h2>
+        <p className="lp-sub">Listen to every part: soprano, alto, tenor, bass and band. No account needed.</p>
         <div className="lp-explore-bar">
           <input type="search" value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Search songs or churches" aria-label="Search songs or churches" />
@@ -109,19 +152,62 @@ function ExploreFirst({ onOpenSong }) {
   )
 }
 
+/** Tabs for "What's inside": arrow keys move between tabs, as screen readers expect. */
+function Inside({ tab, setTab }) {
+  const cur = INSIDE.find(t => t.id === tab) || INSIDE[0]
+  const onKey = (e) => {
+    const i = INSIDE.findIndex(t => t.id === cur.id)
+    const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null
+    if (next === null) return
+    e.preventDefault()
+    const t = INSIDE[(next + INSIDE.length) % INSIDE.length]
+    setTab(t.id)
+    document.getElementById('lp-tab-' + t.id)?.focus()
+  }
+  return (
+    <section className="lp-section" id="inside">
+      <div className="lp-wrap">
+        <h2>Everything your team rehearses with. In one app.</h2>
+        <p className="lp-sub">The music director's studio, the singers' practice room and the service plan, on one team.</p>
+        <div className="lp-tabs" role="tablist" aria-label="What's inside" onKeyDown={onKey}>
+          {INSIDE.map(t => (
+            <button key={t.id} id={'lp-tab-' + t.id} type="button" role="tab" aria-selected={t.id === cur.id}
+              aria-controls="lp-tabpanel" tabIndex={t.id === cur.id ? 0 : -1} onClick={() => setTab(t.id)}>{t.label}</button>
+          ))}
+        </div>
+        <div className="lp-tabpanel" id="lp-tabpanel" role="tabpanel" aria-labelledby={'lp-tab-' + cur.id}>
+          <div className="lp-shot"><img src={'/site/' + cur.img} alt={cur.alt} width="1440" height="900" /></div>
+          <div className="lp-tabtext">
+            <h3>{cur.title}</h3>
+            <p>{cur.text}</p>
+            <ul className="lp-ticks">
+              {cur.points.map(p => <li key={p}><IconCheck size={16} /> {p}</li>)}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) {
   const [mine] = useState(visitorPlatform)
+  const [tab, setTab] = useState(INSIDE[0].id)
+  const primary = DOWNLOADS.find(d => d.id === mine && d.href)
+  const openTab = (id) => { setTab(id); document.getElementById('inside')?.scrollIntoView({ behavior: 'smooth' }) }
+  const year = new Date().getFullYear()
+
   return (
     <div className="lp lp-glass">
       <header className="lp-nav">
         <div className="lp-wrap lp-nav-in">
           <a className="lp-logo" href="#top" aria-label="HarmonieMD home">Harmonie<span>MD</span></a>
           <nav className="lp-links" aria-label="Sections">
-            <a href="#explore">Explore</a>
-            <a href="#how">How it works</a>
+            <a href="#inside">Features</a>
+            <a href="#explore">Songs</a>
             <a href="#apps">Get the app</a>
             <a href="#pricing">Pricing</a>
-            <a href="#talk">Talk to us</a>
+            <a href="#faq">FAQ</a>
           </nav>
           <div className="lp-nav-cta">
             <a className="btn lp-nav-dl" href="#apps">Download</a>
@@ -132,26 +218,68 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
       </header>
 
       <main id="top">
-        <ExploreFirst onOpenSong={onOpenSong} />
-
-        <section className="lp-hero">
-          <div className="lp-wrap lp-hero-in">
-            <div>
-              <p className="lp-kicker">For worship teams and choirs</p>
-              <h2 className="lp-hero-h">Bring your own songs to your team.</h2>
-              <p className="lp-lead">Learn your part at home, plan the service together, and arrive at rehearsal already singing in harmony.</p>
-              <div className="lp-cta">
-                <button type="button" className="btn btn-primary lp-big" onClick={onLogin}>Start free</button>
-                <a className="btn lp-big" href="#apps">Download the app</a>
-              </div>
-              <p className="lp-small"><button type="button" className="lp-linkbtn" onClick={onLogin}>I have a join code</button></p>
-              <p className="lp-small">Free for teams of up to five. No card needed.</p>
+        <section className="lp-pro">
+          <div className="lp-wrap">
+            <p className="lp-pro-mark">Harmonie<span>MD</span></p>
+            <h1>Your whole worship team.<br />In one app.</h1>
+            <p className="lp-lead">Parts for every singer, a studio for the music director, and one plan for Sunday. Learn your part at home and arrive at rehearsal already singing in harmony.</p>
+            <div className="lp-cta lp-cta-center">
+              {primary
+                ? <a className="btn btn-primary lp-big" href={primary.href} download><IconDownload size={18} /> {primary.cta}</a>
+                : <a className="btn btn-primary lp-big" href="#apps"><IconDownload size={18} /> Download the app</a>}
+              <button type="button" className="btn lp-big" onClick={onExplore}>Open the web app</button>
             </div>
-            <div className="lp-shot lp-shot-hero">
+            <ul className="lp-plat" aria-label="Downloads">
+              {DOWNLOADS.filter(d => d.id !== 'web').map(d => (
+                <li key={d.id}>
+                  {d.soon
+                    ? <span className="lp-plat-b lp-plat-soon">{d.short}<small>Soon</small></span>
+                    : <a className={'lp-plat-b' + (d.id === mine ? ' on' : '')} href={d.href} download>{d.short}</a>}
+                </li>
+              ))}
+            </ul>
+            <p className="lp-small">Free for teams of up to five. No card needed. <button type="button" className="lp-linkbtn" onClick={onLogin}>I have a join code</button></p>
+            <div className="lp-shot lp-pro-shot">
               <img src="/site/studio.webp" alt="The HarmonieMD studio: a song with separate tracks for each voice part" width="1440" height="900" />
             </div>
           </div>
         </section>
+
+        <Inside tab={tab} setTab={setTab} />
+
+        <section className="lp-section" id="parts">
+          <div className="lp-wrap">
+            <h2>The best of HarmonieMD</h2>
+            <p className="lp-sub">Every plan includes all of it.</p>
+            <div className="lp-grid">
+              {PARTS.map(f => (
+                <div className="lp-card lp-part" key={f.title}>
+                  <span className="lp-icon"><f.icon size={20} /></span>
+                  <h3>{f.title}{f.desktop && <span className="lp-tag">Desktop app</span>}</h3>
+                  <p>{f.text}</p>
+                  <button type="button" className="lp-more" onClick={() => openTab(f.tab)}>See it <IconChevronRight size={14} /></button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section" id="fits">
+          <div className="lp-wrap">
+            <h2>Fits how your team already works</h2>
+            <div className="lp-grid">
+              {FITS.map(f => (
+                <div className="lp-card" key={f.title}>
+                  <span className="lp-icon"><f.icon size={20} /></span>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <ExploreSongs onOpenSong={onOpenSong} />
 
         <section className="lp-section lp-downloads" id="apps">
           <div className="lp-wrap">
@@ -172,64 +300,37 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
           </div>
         </section>
 
-        <section className="lp-section" id="features">
-          <div className="lp-wrap">
-            <h2>Everything a worship team rehearses with</h2>
-            <p className="lp-sub">The pictures on this page show the desktop app. The same team, songs and setlists open in your browser.</p>
-            <div className="lp-grid">
-              {FEATURES.map(f => (
-                <div className="lp-card" key={f.title}>
-                  <span className="lp-icon"><f.icon size={20} /></span>
-                  <h3>{f.title}{f.desktop && <span className="lp-tag">Desktop app</span>}</h3>
-                  <p>{f.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section lp-alt" id="how">
-          <div className="lp-wrap">
-            {SHOWCASE.map((s, i) => (
-              <div className={'lp-row' + (i % 2 ? ' lp-row-flip' : '')} key={s.title}>
-                <div className="lp-row-text">
-                  <p className="lp-kicker">{s.kicker}</p>
-                  <h2>{s.title}</h2>
-                  <p>{s.text}</p>
-                </div>
-                <div className="lp-shot"><img src={'/site/' + s.img} alt={s.alt} loading="lazy" width="1440" height="900" /></div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="lp-section">
-          <div className="lp-wrap lp-steps">
-            <h2>Up and running in an evening</h2>
-            <ol>
-              <li><b>Create your team.</b> You get a join code to share in your group chat.</li>
-              <li><b>Add a song.</b> Upload the recording and the parts you have, or split the recording into parts.</li>
-              <li><b>Build Sunday&rsquo;s setlist.</b> Put the songs in order and choose who is on.</li>
-              <li><b>Everyone practises.</b> You see who has, before rehearsal starts.</li>
-            </ol>
-          </div>
-        </section>
-
-        <section className="lp-section lp-alt" id="pricing">
+        <section className="lp-section" id="pricing">
           <div className="lp-wrap">
             <h2>Your first month is on us</h2>
-            <p className="lp-sub">Every new team gets 30 days with everything switched on, for up to 30 members. No card needed. After that, stay on Free or pick the size that fits. Nobody is ever removed and nothing is deleted.</p>
+            <p className="lp-sub">Every new team gets 30 days with everything switched on, for up to 30 members. No card needed. After that, stay on Free or pick the size that fits.</p>
             <div className="lp-plans">
               {PLANS.map(p => (
                 <div className={'lp-plan' + (p.featured ? ' lp-plan-on' : '')} key={p.name}>
+                  {p.featured && <span className="lp-plan-flag">Most teams pick this</span>}
                   <h3>{p.name}</h3>
                   <p className="lp-cap">{p.cap}</p>
                   <p>{p.text}</p>
+                  <ul className="lp-ticks">
+                    {p.points.map(t => <li key={t}><IconCheck size={16} /> {t}</li>)}
+                  </ul>
                   <button type="button" className={'btn' + (p.featured ? ' btn-primary' : '')} onClick={onLogin}>Start your free month</button>
                 </div>
               ))}
             </div>
             <p className="lp-sub lp-pay-note">Pay by card or by mobile money (MTN, Telecel, AirtelTigo). <a href="#talk">Ask us</a> about prices for your church.</p>
+          </div>
+        </section>
+
+        <section className="lp-section" id="faq">
+          <div className="lp-wrap lp-faq">
+            <h2>Frequently asked questions</h2>
+            {FAQ.map(f => (
+              <details key={f.q}>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
           </div>
         </section>
 
@@ -246,17 +347,46 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
         <section className="lp-final">
           <div className="lp-wrap">
             <h2>Bring your team in this week.</h2>
-            <p>Works in the browser on any phone or computer. The desktop app for Windows adds studio recording, song splitting and harmony writing.</p>
-            <button type="button" className="btn lp-big lp-on-green" onClick={onLogin}>Start free</button>
+            <p>Works in the browser on any phone or computer. The desktop app for Mac, Windows and Linux adds studio recording, song splitting and harmony writing.</p>
+            <div className="lp-cta lp-cta-center">
+              <button type="button" className="btn lp-big lp-on-green" onClick={onLogin}>Start free</button>
+              <a className="btn lp-big lp-on-green-ghost" href="#apps">Download the app</a>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="lp-footer">
-        <div className="lp-wrap lp-footer-in">
-          <span className="lp-logo">Harmonie<span>MD</span></span>
-          <span>Made for worship teams by Amanorsac Studio.</span>
-          <button type="button" className="lp-linkbtn" onClick={onLogin}>Log in</button>
+      <footer className="lp-footer lp-footer-big">
+        <div className="lp-wrap">
+          <div className="lp-foot-cols">
+            <div className="lp-foot-brand">
+              <span className="lp-logo">Harmonie<span>MD</span></span>
+              <p>Rehearsal for worship teams and choirs. Made by Amanorsac Studio.</p>
+            </div>
+            <nav aria-label="Product">
+              <h4>Product</h4>
+              <a href="#inside">Features</a>
+              <a href="#explore">Songs</a>
+              <a href="#pricing">Pricing</a>
+              <a href="#faq">FAQ</a>
+            </nav>
+            <nav aria-label="Downloads">
+              <h4>Get the app</h4>
+              {DOWNLOADS.filter(d => d.href).map(d => <a key={d.id} href={d.href} download>{d.name}</a>)}
+              <button type="button" className="lp-linkbtn" onClick={onExplore}>Web app</button>
+            </nav>
+            <nav aria-label="Company">
+              <h4>Company</h4>
+              <a href="https://amanorsac.studio" target="_blank" rel="noopener noreferrer">Amanorsac Studio</a>
+              <a href="#talk">Talk to us</a>
+              <a href="https://amanorsac.studio/legal" target="_blank" rel="noopener noreferrer">Legal</a>
+              <a href="https://amanorsac.studio/privacy" target="_blank" rel="noopener noreferrer">Privacy</a>
+            </nav>
+          </div>
+          <div className="lp-foot-base">
+            <span>© {year} Amanorsac Studio</span>
+            <button type="button" className="lp-linkbtn" onClick={onLogin}>Log in</button>
+          </div>
         </div>
       </footer>
     </div>
