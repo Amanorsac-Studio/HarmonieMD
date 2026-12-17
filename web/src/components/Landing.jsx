@@ -236,7 +236,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
 
         <section className="one-sec one-gray" id="parts">
           <div className="one-wrap">
-            <h2 className="one-h2">The best of HarmonieMD</h2>
+            <h2 className="one-h2">What you get with HarmonieMD</h2>
             <div className="one-grid">
               {PARTS.map(f => (
                 <div className="one-part" key={f.title}>
@@ -252,7 +252,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
 
         <section className="one-sec one-black" id="fits">
           <div className="one-wrap">
-            <h2 className="one-h2">Works with what your team already uses.</h2>
+            <h2 className="one-h2">Fits right into how your team works.</h2>
             <Tabs items={FITS} cur={fit} setCur={setFit} label="Works with" idp="one-fit-" kind="logos" />
             <div className="one-split" id="one-fit-panel" role="tabpanel" aria-labelledby={'one-fit-' + curFit.id}>
               <div className="one-shot"><img src={'/site/' + curFit.img} alt={curFit.alt} loading="lazy" width="1440" height="900" /></div>
@@ -295,7 +295,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
 
         <section className="one-sec one-price" id="pricing">
           <div className="one-wrap">
-            <h2 className="one-h2">Everything you need from Monday to Sunday.</h2>
+            <h2 className="one-h2">Pick the size of your team.</h2>
             <p className="one-sub">Every new team gets its first month free with everything switched on, for up to 30 members. No card needed.</p>
             <div className="one-plans">
               {PLANS.map(p => (
@@ -317,7 +317,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
 
         <section className="one-sec one-black" id="faq">
           <div className="one-wrap one-faq">
-            <h2 className="one-h2">Frequently Asked Questions</h2>
+            <h2 className="one-h2">Questions teams ask</h2>
             {FAQ.map(f => (
               <details key={f.q}>
                 <summary><span className="one-faq-i" aria-hidden="true"><IconMusic size={14} /></span>{f.q}</summary>
@@ -342,7 +342,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
         <div className="one-wrap">
           <div className="one-foot-top">
             <p className="one-foot-logo"><img src="/app-icon.png" alt="" width="44" height="44" /><span>Harmonie<b>MD</b></span></p>
-            <p>Our mission is to help worship teams and choirs spend less time learning parts and more time leading worship.</p>
+            <p>Rehearsal for worship teams and choirs, made by a music director at Amanorsac Studio.</p>
           </div>
           <div className="one-foot-cols">
             <nav aria-label="Product">

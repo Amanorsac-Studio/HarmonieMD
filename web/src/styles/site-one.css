@@ -54,17 +54,17 @@
 .one-hero-bg::before {
   content: ''; position: absolute; inset: 0; z-index: 1;
   background:
-    radial-gradient(14px 14px at 6% 22%, rgba(120, 220, 230, .75), transparent 70%),
-    radial-gradient(18px 18px at 16% 10%, rgba(120, 220, 230, .65), transparent 70%),
-    radial-gradient(14px 14px at 30% 18%, rgba(120, 220, 230, .7), transparent 70%),
-    radial-gradient(16px 16px at 40% 8%, rgba(120, 220, 230, .6), transparent 70%),
-    radial-gradient(14px 14px at 58% 14%, rgba(120, 220, 230, .7), transparent 70%),
-    radial-gradient(18px 18px at 70% 22%, rgba(120, 220, 230, .65), transparent 70%),
-    radial-gradient(14px 14px at 82% 9%, rgba(120, 220, 230, .7), transparent 70%),
-    radial-gradient(16px 16px at 94% 20%, rgba(120, 220, 230, .6), transparent 70%),
-    radial-gradient(22px 22px at 8% 58%, rgba(235, 70, 70, .6), transparent 70%),
-    radial-gradient(22px 22px at 90% 60%, rgba(235, 70, 70, .55), transparent 70%),
-    radial-gradient(26px 26px at 78% 62%, rgba(235, 70, 70, .45), transparent 70%),
+    radial-gradient(14px 14px at 6% 22%, rgba(120, 230, 190, .75), transparent 70%),
+    radial-gradient(18px 18px at 16% 10%, rgba(120, 230, 190, .65), transparent 70%),
+    radial-gradient(14px 14px at 30% 18%, rgba(120, 230, 190, .7), transparent 70%),
+    radial-gradient(16px 16px at 40% 8%, rgba(120, 230, 190, .6), transparent 70%),
+    radial-gradient(14px 14px at 58% 14%, rgba(120, 230, 190, .7), transparent 70%),
+    radial-gradient(18px 18px at 70% 22%, rgba(120, 230, 190, .65), transparent 70%),
+    radial-gradient(14px 14px at 82% 9%, rgba(120, 230, 190, .7), transparent 70%),
+    radial-gradient(16px 16px at 94% 20%, rgba(120, 230, 190, .6), transparent 70%),
+    radial-gradient(22px 22px at 8% 58%, rgba(240, 180, 80, .6), transparent 70%),
+    radial-gradient(22px 22px at 90% 60%, rgba(240, 180, 80, .55), transparent 70%),
+    radial-gradient(26px 26px at 78% 62%, rgba(240, 180, 80, .45), transparent 70%),
     radial-gradient(70vw 40vw at 50% 110%, rgba(63, 201, 154, .18), transparent 60%);
   filter: blur(1.5px);
 }
@@ -108,8 +108,8 @@
   position: relative; overflow: hidden; border-radius: 22px; padding: 30px 40px 0; text-align: center;
   background:
     radial-gradient(60% 80% at 0% 100%, rgba(63, 201, 154, .45), transparent 70%),
-    radial-gradient(60% 90% at 100% 100%, rgba(232, 140, 60, .55), transparent 70%),
-    linear-gradient(135deg, #10241c 0%, #2a2330 55%, #3a2618 100%);
+    radial-gradient(60% 90% at 100% 100%, rgba(220, 160, 60, .45), transparent 70%),
+    linear-gradient(135deg, #0f2a20 0%, #1c2a22 55%, #3a2a14 100%);
 }
 .one-card-icons { display: flex; gap: 22px; justify-content: center; color: rgba(255, 255, 255, .5); }
 .one-card-icons .on { color: #fff; }
@@ -139,7 +139,7 @@
 .one-more:hover { color: var(--o-acc) !important; }
 
 /* Spotlight with a warm glow behind it. */
-.one-glow { background: radial-gradient(45% 60% at 18% 55%, rgba(232, 110, 50, .38), transparent 70%), radial-gradient(40% 50% at 85% 40%, rgba(63, 201, 154, .16), transparent 70%), var(--o-black); }
+.one-glow { background: radial-gradient(45% 60% at 18% 55%, rgba(220, 160, 60, .30), transparent 70%), radial-gradient(40% 50% at 85% 40%, rgba(63, 201, 154, .16), transparent 70%), var(--o-black); }
 .one-glow .one-h2 { font-size: clamp(30px, 3.6vw, 44px) !important; font-weight: 400; }
 
 /* Explore on dark. */
@@ -164,11 +164,11 @@
 .one-tag { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--o-acc); color: var(--o-acc-ink) !important; flex: none; }
 
 /* Pricing on dark with coloured light behind it. */
-.one-price { background: radial-gradient(35% 55% at 5% 60%, rgba(40, 90, 220, .35), transparent 70%), radial-gradient(40% 55% at 95% 30%, rgba(232, 110, 50, .32), transparent 70%), var(--o-black); }
+.one-price { background: radial-gradient(35% 55% at 5% 60%, rgba(63, 201, 154, .26), transparent 70%), radial-gradient(40% 55% at 95% 30%, rgba(220, 160, 60, .26), transparent 70%), var(--o-black); }
 .one-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; max-width: 1000px; margin: 0 auto; align-items: start; }
 .one-plan { position: relative; padding: 26px 24px; border-radius: 10px; background: rgba(28, 31, 34, .82); border: 1px solid rgba(255, 255, 255, .06); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .one-plan.on { margin-top: -18px; padding-top: 44px; }
-.one-flag { position: absolute; top: 0; left: 0; right: 0; padding: 6px; border-radius: 10px 10px 0 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: linear-gradient(90deg, #6b3fa0, #c0392b); }
+.one-flag { position: absolute; top: 0; left: 0; right: 0; padding: 6px; border-radius: 10px 10px 0 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: linear-gradient(90deg, #2f9f78, #c8962e); }
 .one-plan h3 { font-size: 24px !important; font-weight: 400 !important; margin: 0 0 12px !important; }
 .one-plan.on h3 { font-weight: 800 !important; }
 .one-size { font-size: 15px; color: var(--o-dim); }
