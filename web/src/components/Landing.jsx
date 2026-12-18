@@ -5,7 +5,7 @@ import TalkToUs from './TalkToUs'
 import '@fontsource/inter/300.css'
 import '../styles/site-one.css'
 
-// The public homepage, laid out as a dark product page: a cinematic hero, a tab row
+// The public homepage, laid out as a white product page: a big centred hero, a tab row
 // over a gradient card, a grid of the parts, a spotlight, pricing, questions and a
 // full footer. "Log in" opens the same sign-in the app uses.
 
@@ -200,9 +200,7 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
 
       <main id="top">
         <section className="one-hero">
-          <div className="one-hero-bg" aria-hidden="true">
-            <img src="/site/studio.webp" alt="" width="1440" height="900" />
-          </div>
+          <div className="one-hero-bg" aria-hidden="true" />
           <div className="one-hero-in">
             <p className="one-mark"><img src="/app-icon.png" alt="" width="52" height="52" /><span>Harmonie<b>MD</b></span></p>
             <h1>Your whole worship team.<br />In one app.</h1>
@@ -218,6 +216,9 @@ export default function Landing({ onLogin, onExplore, onOpenSong = onExplore }) 
                 <span key={d.id}><a href={d.href} download>{d.name}</a>{i < a.length - 1 ? ' · ' : ''}</span>
               ))} · iPhone soon
             </p>
+            <div className="one-hero-shot">
+              <img src="/site/studio.webp" alt="The HarmonieMD studio: a song with separate tracks for each voice part" width="1440" height="900" />
+            </div>
           </div>
         </section>
 
