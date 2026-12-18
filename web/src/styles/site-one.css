@@ -242,3 +242,64 @@
   .one-foot-logo { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .one-btn { transition: none; } }
+
+/* ---- Dark top: the hero and the tab card sit on a dark stage; the rest stays white. ---- */
+.one-hero { background: #070b0a; color: #f4f6f5; min-height: 680px; display: flex; align-items: center; justify-content: center; }
+.one-hero .one-hero-bg { background: none; }
+.one-hero-bg::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background:
+    radial-gradient(14px 14px at 6% 22%, rgba(120, 230, 190, .75), transparent 70%),
+    radial-gradient(18px 18px at 16% 10%, rgba(120, 230, 190, .65), transparent 70%),
+    radial-gradient(14px 14px at 30% 18%, rgba(120, 230, 190, .7), transparent 70%),
+    radial-gradient(16px 16px at 40% 8%, rgba(120, 230, 190, .6), transparent 70%),
+    radial-gradient(14px 14px at 58% 14%, rgba(120, 230, 190, .7), transparent 70%),
+    radial-gradient(18px 18px at 70% 22%, rgba(120, 230, 190, .65), transparent 70%),
+    radial-gradient(14px 14px at 82% 9%, rgba(120, 230, 190, .7), transparent 70%),
+    radial-gradient(16px 16px at 94% 20%, rgba(120, 230, 190, .6), transparent 70%),
+    radial-gradient(22px 22px at 8% 58%, rgba(240, 180, 80, .6), transparent 70%),
+    radial-gradient(22px 22px at 90% 60%, rgba(240, 180, 80, .55), transparent 70%),
+    radial-gradient(26px 26px at 78% 62%, rgba(240, 180, 80, .45), transparent 70%),
+    radial-gradient(70vw 40vw at 50% 110%, rgba(63, 201, 154, .18), transparent 60%);
+  filter: blur(1.5px);
+}
+.one-hero-bg::after { content: ''; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(5, 8, 7, .55) 0%, rgba(5, 8, 7, .62) 55%, rgba(5, 8, 7, .96) 100%); }
+.one-hero-bg img {
+  position: absolute; left: 50%; top: 52%; width: min(980px, 92vw); height: auto;
+  transform: translate(-50%, -38%) perspective(1400px) rotateX(16deg); transform-origin: 50% 100%;
+  border-radius: 14px; opacity: .5; filter: saturate(.8) brightness(.75) blur(.6px); box-shadow: 0 40px 120px rgba(0, 0, 0, .8);
+}
+.one-hero-in { z-index: 3; padding: 96px 24px 88px; max-width: 900px; }
+.lp.one .one-hero h1, .one-hero .one-mark { color: #f4f6f5; }
+.one-hero .one-lead { color: rgba(255, 255, 255, .9); }
+.one-hero .one-plats { color: #a7adaa; }
+.one-hero .one-plats a { color: #f4f6f5; text-decoration-color: rgba(255, 255, 255, .35); }
+.one-hero .one-plats a:hover { color: #6be0b8; }
+.one-hero .one-btn { background: #3fc99a; border-color: #3fc99a; color: #04130d !important; box-shadow: none; }
+.one-hero .one-btn:hover { background: #6be0b8; border-color: #6be0b8; }
+.one-hero .one-btn-ghost { background: transparent; border-color: rgba(255, 255, 255, .7); color: #f4f6f5 !important; }
+.one-hero .one-btn-ghost:hover { background: rgba(255, 255, 255, .08); border-color: #fff; }
+
+.one-inside.one-black { background: #050807; }
+.one-inside .one-tabs { background: #262928; }
+.one-inside .one-tabs button { color: #9ba19e; }
+.one-inside .one-tabs button:hover { color: #fff; }
+.one-inside .one-tabs button[aria-selected="true"] { color: #fff; border-color: #fff; background: rgba(255, 255, 255, .04); box-shadow: none; }
+.one-inside .one-card { box-shadow: none; }
+.one-inside { padding-bottom: 96px; }
+
+/* Dark footer to close the page. */
+.one-foot { background: #121514; color: #a7adaa; border-top: 0; }
+.one-foot-logo, .one-foot h4 { color: #fff; }
+.one-foot-cols a, .one-foot-btn { color: #8a918e; }
+.one-foot-cols a:hover, .one-foot-btn:hover { color: #fff; }
+.one-foot-help a.one-btn { background: #3fc99a; border-color: #3fc99a; color: #04130d !important; }
+.one-foot-help a.one-btn:hover { background: #6be0b8; }
+.one-foot-base { background: #0b0d0c; }
+.one-foot-base a { color: #a7adaa; }
+.one-foot-base a:hover { color: #fff; }
+
+@media (max-width: 600px) {
+  .one-hero { min-height: 0; }
+  .one-hero-in { padding: 64px 20px 64px; }
+}
