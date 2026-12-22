@@ -34,12 +34,17 @@ function chrome([top, bottom]) {
     const nav = (label) => page.locator('.nb-tabs button:visible, .sidebar button:visible').filter({ hasText: label }).first().click()
     await page.goto('http://localhost:4173/?app=ios'); await page.waitForTimeout(2500)
     await shot('2-setlists')
-    await page.getByText('Open ›').first().click(); await shot('3-setlist')
+    await page.getByText(/^Open( ›)?$/).first().click(); await shot('3-setlist')
     await nav('Explore'); await shot('1-explore')
     await nav('Team'); await shot('5-team')
-    await nav('Setlists'); await page.getByText('Open ›').first().click(); await page.waitForTimeout(1200)
-    await page.locator('button:visible', { hasText: 'Open Player' }).first().click(); await page.waitForTimeout(4000); await shot('4-studio')
-    await page.locator('button:visible', { hasText: 'Classic View' }).first().click(); await page.waitForTimeout(3000); await shot('6-practice')
+    await nav('Setlists'); await page.getByText(/^Open( ›)?$/).first().click(); await page.waitForTimeout(1200)
+    // Tapping a song opens it in the studio (MD mode); Choir Mode is the practice view.
+    await page.getByText('O Come, All Ye Faithful').first().click(); await page.waitForTimeout(4000)
+    // On the iPad, fit the song to the width so the tracks fill the screen.
+    if (name === 'ipad') { await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Fit')?.click()); await page.waitForTimeout(800) }
+    await shot('4-studio')
+    // On the phone layout the mode switch sits under the top bar, so press it from the page itself.
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Choir Mode')?.click()); await page.waitForTimeout(3000); await shot('6-practice')
     await ctx.close()
   }
   console.log('unknown:', [...unknown])
