@@ -3,6 +3,7 @@ import { canRecordHere } from '../lib/native'
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { normaliseNotes } from '../lib/choirNotes'
+import { authErrorText } from '../lib/authError'
 
 /** song_library.bpm is an integer column: a decimal like 72.4 (tap tempo) is rejected. */
 const wholeBpm = (v) => Math.max(0, Math.round(Number(v) || 0))
@@ -155,7 +156,7 @@ export const useStore = create((set, get) => ({
 
   signUp: async (email, password) => {
     const { data, error } = await supabase.auth.signUp({ email, password })
-    if (error) return { error: error.message }
+    if (error) return { error: authErrorText(error, 'signup') }
     // Anti-enumeration: for an email that ALREADY has an account, Supabase
     // returns a success-shaped response with an empty identities array and
     // sends no email. Detect it so we don't send people to a code screen
@@ -174,7 +175,7 @@ export const useStore = create((set, get) => ({
     if (error) {
       // Older projects use type 'email' for confirmations — try both.
       const { error: e2 } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' })
-      if (e2) return { error: error.message }
+      if (e2) return { error: authErrorText(error) }
     }
     const { data: { session } } = await supabase.auth.getSession()
     if (session?.user) await get().loadTeamMembership(session.user)
@@ -182,13 +183,13 @@ export const useStore = create((set, get) => ({
   },
   resendSignupEmail: async (email) => {
     const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() })
-    return error ? { error: error.message } : { ok: true }
+    return error ? { error: authErrorText(error, 'email') } : { ok: true }
   },
   signIn: async (email, password) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
       const notConfirmed = /confirm/i.test(error.message)
-      return { error: error.message, notConfirmed }
+      return { error: authErrorText(error, 'signin'), notConfirmed }
     }
     return { data }
   },
@@ -204,7 +205,7 @@ export const useStore = create((set, get) => ({
     const origin = (typeof window !== 'undefined' && window.location && String(window.location.origin))
     const opts = origin && origin.startsWith('http') ? { redirectTo: origin } : undefined
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), opts)
-    return error ? { error: error.message } : { ok: true }
+    return error ? { error: authErrorText(error, 'email') } : { ok: true }
   },
 
   // Step 2: verify the emailed code, then set the new password. On success the
@@ -212,10 +213,10 @@ export const useStore = create((set, get) => ({
   completePasswordReset: async (email, code, newPassword) => {
     set({ _resetting: true })
     const { error: vErr } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' })
-    if (vErr) { set({ _resetting: false }); return { error: vErr.message } }
+    if (vErr) { set({ _resetting: false }); return { error: authErrorText(vErr) } }
     const { error: uErr } = await supabase.auth.updateUser({ password: newPassword })
     set({ _resetting: false })
-    if (uErr) return { error: uErr.message }
+    if (uErr) return { error: authErrorText(uErr) }
     const { data: { session } } = await supabase.auth.getSession()
     if (session?.user) await get().loadTeamMembership(session.user)
     return { ok: true }
