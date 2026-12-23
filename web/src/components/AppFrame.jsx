@@ -36,11 +36,12 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
   }
   const title = titles[page] || 'HarmonieMD'
 
+  const waiting = db.members.filter(m => m.status === 'pending').length   // people asking to join
   const tabs = [
     ['setlists', 'Setlists', IconListMusic],
     ['explore', 'Explore', IconGlobe],
     ['announcements', 'Notices', IconMegaphone],
-    ...(isMD ? [['team', 'Team', IconUsers]] : []),
+    ...(isMD ? [['team', 'Team', IconUsers, waiting]] : []),
     ['profile', 'Me', IconMic],
   ]
   const sideItems = [
@@ -48,7 +49,7 @@ export default function AppFrame({ content, showMiniPlayer, payNote, onDismissPa
     ['explore', 'Explore', IconGlobe],
     ...(isMD ? [['library', 'Song Library', IconMusic]] : []),
     ['announcements', 'Notices', IconMegaphone],
-    ...(isMD ? [['team', 'Team', IconUsers]] : []),
+    ...(isMD ? [['team', 'Team', IconUsers, waiting]] : []),
     ['profile', 'Me', IconMic],
   ]
   const currentTab = page === 'song' && songReturnTo === 'explore' ? 'explore' : TAB_OF[page] || page

@@ -4,6 +4,7 @@
 // the iOS edge swipe back and pull to refresh.
 import { Component, useEffect, useRef, useState } from 'react'
 import { IconChevronLeft } from './Icons'
+import CountBadge from './CountBadge'
 import { haptic, isIOS } from '../lib/native'
 
 const ArrowBack = ({ size = 22 }) => (
@@ -31,14 +32,14 @@ export function NavBar({ title, back, backLabel, right, scrolled, alwaysTitle, d
   )
 }
 
-/** Phone tab bar. items: [key, label, Icon] */
+/** Phone tab bar. items: [key, label, Icon, people waiting to join] */
 export function TabBar({ items, current, onSelect, hidden }) {
   return (
     <nav className={`nb-tabs${hidden ? ' hidden' : ''}`} aria-label="Main">
-      {items.map(([key, label, Ic]) => (
+      {items.map(([key, label, Ic, waiting]) => (
         <button key={key} type="button" className={current === key ? 'on' : ''} aria-current={current === key ? 'page' : undefined}
           onClick={() => onSelect(key)}>
-          <span className="nb-tab-ic"><Ic size={22} /></span><span className="nb-tab-l">{label}</span>
+          <span className="nb-tab-ic"><Ic size={22} /></span><span className="nb-tab-l">{label}</span><CountBadge count={waiting} label="waiting to join" />
         </button>
       ))}
     </nav>
@@ -51,10 +52,10 @@ export function Sidebar({ items, current, onSelect, header, footer }) {
     <aside className="sidebar" aria-label="Main">
       <div className="sb-head">{header}</div>
       <div className="sb-items">
-        {items.map(([key, label, Ic]) => (
+        {items.map(([key, label, Ic, waiting]) => (
           <button key={key} type="button" className={current === key ? 'on' : ''} aria-current={current === key ? 'page' : undefined}
             onClick={() => onSelect(key)}>
-            <Ic size={20} /><span>{label}</span>
+            <Ic size={20} /><span>{label}</span><CountBadge count={waiting} label="waiting to join" />
           </button>
         ))}
       </div>

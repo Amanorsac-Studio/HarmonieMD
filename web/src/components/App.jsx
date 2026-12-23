@@ -7,6 +7,7 @@ import { IconMusic, IconUsers, IconMegaphone, IconSliders, IconMic, IconGlobe, I
 import AuthScreen from './AuthScreen'
 import TeamOnboarding from './TeamOnboarding'
 import PendingApproval from './PendingApproval'
+import CountBadge from './CountBadge'
 import Setlists from './Setlists'
 import SetlistDetail from './SetlistDetail'
 import MDMode from './MDMode'
@@ -319,6 +320,7 @@ export default function App() {
   if (teamMember.status === 'pending') return <PendingApproval />
 
   const isMD = teamMember.role === 'md'
+  const waiting = db.members.filter(m => m.status === 'pending').length   // people asking to join
   const isAMD = teamMember.role === 'amd'
   const showMDTab = isMD || isAMD
 
@@ -420,7 +422,7 @@ export default function App() {
           )}
           <div className="topnav">
           <button className="btn btn-primary" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }} onClick={() => handleSetPage('setlists')}><IconListMusic size={12} /> Setlists</button>
-          <button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('explore')}><IconGlobe size={12} /> Explore</button>{isMD && <><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('library')}><IconMusic size={12} /> Library</button><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('team')}><IconUsers size={12} /> Team</button></>}<button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('announcements')}><IconMegaphone size={12} /> Notices</button>
+          <button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('explore')}><IconGlobe size={12} /> Explore</button>{isMD && <><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('library')}><IconMusic size={12} /> Library</button><button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('team')}><IconUsers size={12} /> Team<CountBadge count={waiting} label="waiting to join" /></button></>}<button className="btn" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => handleSetPage('announcements')}><IconMegaphone size={12} /> Notices</button>
           </div>
           <span className={`role-pill ${teamMember.role}`}>
             {isMD ? 'Music Director' : isAMD ? 'Asst. MD' : 'Choir Member'}
@@ -451,12 +453,12 @@ export default function App() {
           ['setlists', 'Services', IconListMusic],
           ['explore', 'Explore', IconGlobe],
           ['announcements', 'Notices', IconMegaphone],
-          ...(isMD ? [['team', 'Team', IconUsers]] : []),
+          ...(isMD ? [['team', 'Team', IconUsers, waiting]] : []),
           ['profile', 'Me', IconMic],
-        ].map(([key, label, Ic]) => (
+        ].map(([key, label, Ic, badge]) => (
           <button key={key} type="button" className={page === key || (key === 'setlists' && page === 'detail') ? 'on' : ''}
             aria-current={page === key ? 'page' : undefined} onClick={() => handleSetPage(key)}>
-            <Ic size={18} /><span>{label}</span>
+            <Ic size={18} /><span>{label}</span><CountBadge count={badge} label="waiting to join" />
           </button>
         ))}
       </nav>
