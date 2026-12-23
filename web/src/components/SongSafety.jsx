@@ -1,20 +1,12 @@
 // The "…" on a shared song: report it, or block the team that shared it.
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useStore } from '../store/useStore'
 import { CONTACT, emailLink } from '../lib/contact'
 import { REPORT_REASONS } from '../lib/safety'
 import { stopAllAudio } from '../audio/engine'
 import { IconAlert, IconLock } from './Icons'
 import MoreMenu from './MoreMenu'
-
-function Dialog({ label, onClose, children }) {
-  return createPortal(
-    <div className="modal-overlay more-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal safe-modal" role="dialog" aria-modal="true" aria-label={label}
-        onKeyDown={e => e.key === 'Escape' && onClose()}>{children}</div>
-    </div>, document.body)
-}
+import Dialog from './SafeDialog'
 
 function ReportDialog({ song, onClose, onBlock }) {
   const reportSong = useStore(s => s.reportSong)

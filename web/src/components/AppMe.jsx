@@ -8,6 +8,7 @@ import { stopAllAudio } from '../audio/engine'
 import { IconGrid, IconCheck, IconUsers, IconLock, IconChevronRight, IconMusic, IconMail } from './Icons'
 import { Sheet } from './NativeShell'
 import ProfilePage from './ProfilePage'
+import DeleteAccount from './DeleteAccount'
 import HelpSafety from './HelpSafety'
 import AvailabilityPanel from './AvailabilityPanel'
 import { haptic } from '../lib/native'
@@ -105,6 +106,7 @@ export default function AppMe() {
         <button type="button" onClick={() => setSheet('help')}><IconMail size={18} /><span>Help and safety</span><IconChevronRight size={16} /></button>
         <div className="me-email">{authUser?.email}</div>
         <button type="button" className="me-signout" onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>
+        <DeleteAccount className="me-signout" />
       </div>
 
       {sheet === 'edit' && <Sheet title="Edit profile" onClose={() => setSheet(null)}><ProfilePage mode="profile" onDone={() => { haptic('success'); setSheet(null) }} /></Sheet>}

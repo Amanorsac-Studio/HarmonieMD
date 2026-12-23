@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { normaliseNotes } from '../lib/choirNotes'
 import { emailReport, shareErrorText, localBlocks, saveLocalBlocks } from '../lib/safety'
+import { deleteAccount } from '../lib/deleteAccount'
 import { authErrorText } from '../lib/authError'
 
 /** song_library.bpm is an integer column: a decimal like 72.4 (tap tempo) is rejected. */
@@ -198,6 +199,20 @@ export const useStore = create((set, get) => ({
     await supabase.auth.signOut()
     set({ authUser: null, teamMember: null, team: null, page: 'explore', db: { members: [], setlists: [], library: [] }, dbLoaded: false, dbLoading: true, audioBySong: {}, isAdmin: false, adminReports: null, blockedTeams: localBlocks() })
     get()._applyBlocks()
+  },
+
+  // For good. choices: { teamId: memberId to hand it to | 'delete' }
+  accountDeleted: false,
+  dismissDeleted: () => set({ accountDeleted: false }),
+  deleteMyAccount: async (choices) => {
+    const authUser = get().authUser
+    if (!authUser) return { error: 'You are not signed in.' }
+    const res = await deleteAccount(authUser.id, choices)
+    if (res.error) return res
+    try { for (const k of ['hmd.recent.v1', 'hmd-blocked-teams', 'hmd_join_code', 'hmd_pending_paystack']) localStorage.removeItem(k) } catch { /* private window */ }
+    set({ accountDeleted: true, myRatings: {}, announcements: [], practicedSongs: {} })
+    await get().signOut()
+    return { ok: true }
   },
 
   // Step 1 of password reset: email the user a recovery code (and link).

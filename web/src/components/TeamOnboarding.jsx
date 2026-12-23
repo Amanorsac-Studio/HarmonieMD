@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import DeleteAccount from './DeleteAccount'
 import { pendingJoinCode, clearPendingJoinCode } from '../lib/joinLink'
 import { useStore } from '../store/useStore'
 
@@ -113,6 +114,7 @@ export default function TeamOnboarding() {
         <button className="signout-btn" style={{ width: '100%', marginTop: 12, justifyContent: 'center', display: 'flex' }} onClick={signOut}>
           Sign out
         </button>
+        <DeleteAccount className="del-link" />
       </div>
     </div>
   )

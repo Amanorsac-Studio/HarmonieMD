@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMusic, IconCheck, IconAlert } from './Icons'
+import DeleteAccount from './DeleteAccount'
 import HelpSafety from './HelpSafety'
 import AvailabilityPanel from './AvailabilityPanel'
 import { stopAllAudio } from '../audio/engine'
@@ -128,6 +129,7 @@ export default function ProfilePage({ mode = 'all', onDone }) {
 
       {all && <button type="button" className="btn btn-red" style={{ marginTop: 16, width: '100%', justifyContent: 'center', minHeight: 44 }}
         onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>}
+      {all && <DeleteAccount style={{ marginTop: 10, width: '100%', justifyContent: 'center', minHeight: 44 }} />}
     </div>
   )
 }

@@ -1131,3 +1131,8 @@ html.app .sidebar .count-badge{margin-left:auto}
 .safe-row .btn,.safe-acts .btn{min-height:44px}
 .safe-foot{font-size:13px;line-height:1.5;color:var(--muted);text-align:center;margin:28px 0 8px}
 .safe-foot a{color:var(--accent)}
+.safe-team{display:block;font-size:14px;line-height:1.5;color:var(--text);margin:12px 0;text-align:left}
+.safe-team select{width:100%;min-height:46px;margin-top:8px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;font-size:16px}
+.safe-team .safe-text{margin-top:8px;min-height:46px}
+.safe-modal .btn:disabled{opacity:.45}
+.login-card .del-link{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}

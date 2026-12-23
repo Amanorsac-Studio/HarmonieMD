@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { IconMusic, IconUsers, IconMegaphone, IconSliders, IconMic, IconGlobe, IconListMusic } from './Icons'
 import AuthScreen from './AuthScreen'
 import TeamOnboarding from './TeamOnboarding'
+import SafeDialog from './SafeDialog'
 import PendingApproval from './PendingApproval'
 import CountBadge from './CountBadge'
 import Setlists from './Setlists'
@@ -182,7 +183,7 @@ export default function App() {
     authUser, teamMember, authLoading,
     page, mode, db, currentSetlistId, currentSongId,
     isPlaying, setPage, setMode, signOut, initAuth,
-    explorerSongs, explorerSongId,
+    explorerSongs, explorerSongId, accountDeleted, dismissDeleted,
   } = useStore()
 
   useEffect(() => { initAuth(); initNative() }, [])
@@ -315,7 +316,16 @@ export default function App() {
     return <div className="login-screen" aria-busy="true" />
   }
 
-  if (!authUser) return <GuestShell />
+  if (!authUser) return <>
+    <GuestShell />
+    {accountDeleted && (
+      <SafeDialog label="Account deleted" onClose={dismissDeleted}>
+        <h3>Your account is deleted</h3>
+        <p className="safe-p" role="status">Thank you for using HarmonieMD. You’re welcome back any time with a new account.</p>
+        <div className="modal-btns"><button type="button" className="btn btn-primary" onClick={dismissDeleted} autoFocus>Done</button></div>
+      </SafeDialog>
+    )}
+  </>
   if (!teamMember) return <TeamOnboarding />
   if (teamMember.status === 'pending') return <PendingApproval />
 

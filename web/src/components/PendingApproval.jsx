@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store/useStore'
+import DeleteAccount from './DeleteAccount'
 
 export default function PendingApproval() {
   const { team, teamMember, signOut, authUser, loadTeamMembership } = useStore()
@@ -33,6 +34,7 @@ export default function PendingApproval() {
           {checking ? 'Checking…' : 'Check again'}
         </button>
         <button className="btn" style={{ width: '100%', justifyContent: 'center' }} onClick={signOut}>Sign out</button>
+        <DeleteAccount className="del-link" />
       </div>
     </div>
   )
