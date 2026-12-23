@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useStore } from '../store/useStore'
+import { CONTACT, emailLink } from '../lib/contact'
 import { IconGlobe, IconMusic, IconSearch, IconRefresh, IconUsers, IconStar } from './Icons'
 
 // Explorer — the public catalog. Anyone can browse (even signed out) and open
@@ -126,6 +127,7 @@ export default function Explorer() {
           })}
         </div>
       )}
+      <p className="safe-foot">See a song that shouldn’t be here? Open it and use the three dots to report it, or email <a href={emailLink('HarmonieMD: Explore')}>{CONTACT.email}</a>.</p>
     </div>
   )
 }

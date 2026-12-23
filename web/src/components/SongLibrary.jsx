@@ -5,6 +5,7 @@ import { IconPlay, IconStop, IconMusic, IconRefresh, IconGlobe, IconUpload, Icon
 import MoreMenu from './MoreMenu'
 import ConfirmModal from './ConfirmModal'
 import SongCover from './SongCover'
+import { SHARING_RULES } from '../lib/safety'
 import { matchFilesToTracks } from '../lib/matchParts'
 
 export const SONG_CATEGORIES = [
@@ -80,11 +81,12 @@ export default function SongLibrary() {
   const [pImagePreview, setPImagePreview] = useState('')
   const [pBusy, setPBusy] = useState(false)
   const [pErr, setPErr] = useState('')
+  const [pAgree, setPAgree] = useState(false)
 
   function openPublish(song) {
     setPublishing(song)
     setPCategory(song.category || '')
-    setPImage(null); setPImagePreview(song.coverImageUrl || ''); setPErr('')
+    setPImage(null); setPImagePreview(song.coverImageUrl || ''); setPErr(''); setPAgree(false)
   }
   function closePublish() { if (!pBusy) setPublishing(null) }
   function pickImage(file) {
@@ -153,7 +155,8 @@ export default function SongLibrary() {
     setEErr('')
     if (!form.title?.trim()) { setEErr('Title is required.'); return }
     setEBusy(true)
-    await updateSong(editing.id, form.title, form.key, parseInt(form.bpm) || 0)
+    const saved = await updateSong(editing.id, form.title, form.key, parseInt(form.bpm) || 0)
+    if (saved?.error) { setEErr(saved.error); setEBusy(false); return }
 
     const files = UPLOAD_TRACKS.map(([k]) => [k, eFiles[k]]).filter(([, f]) => f)
     let anyFail = false
@@ -385,11 +388,16 @@ export default function SongLibrary() {
               </div>
             </div>
 
+            <label className="safe-opt sm">
+              <input type="checkbox" checked={pAgree} disabled={pBusy} onChange={e => setPAgree(e.target.checked)} />
+              <span>I have the right to share this song, and I agree to the sharing rules: {SHARING_RULES}</span>
+            </label>
+
             {pErr && <div style={{ background: 'var(--bad-bg)', border: '1px solid var(--red)', borderRadius: 8, padding: '8px 12px', marginTop: 6, fontSize: 12, color: 'var(--red)' }}>{pErr}</div>}
 
             <div className="modal-btns" style={{ marginTop: 16 }}>
               <button className="btn" onClick={closePublish} disabled={pBusy}>Cancel</button>
-              <button className="btn btn-primary" onClick={handlePublish} disabled={pBusy}>
+              <button className="btn btn-primary" onClick={handlePublish} disabled={pBusy || !pAgree}>
                 {pBusy ? 'Publishing…' : 'Publish to Explore'}
               </button>
             </div>

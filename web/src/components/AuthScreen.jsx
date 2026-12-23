@@ -222,6 +222,9 @@ export default function AuthScreen({ initialMode = 'signin' } = {}) {
           </div>
         )}
 
+        {mode === 'signup' && <div className="login-hint" style={{ fontSize: 12, lineHeight: 1.5 }}>
+          By creating an account you agree to the <a href="https://amanorsac.studio/legal" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Terms</a> and <a href="https://amanorsac.studio/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Privacy Policy</a>. Offensive or abusive content isn’t allowed and is removed.
+        </div>}
         <div className="login-err">{err}</div>
         <button className="login-btn" onClick={handleSubmit} disabled={loading}>
           {loading ? 'Please wait…' : mode === 'signin' ? 'Sign In' : 'Create Account'}

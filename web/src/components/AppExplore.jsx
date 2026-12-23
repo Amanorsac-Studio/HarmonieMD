@@ -8,6 +8,7 @@ import { useStore } from '../store/useStore'
 import { IconSearch, IconStar, IconMusic, IconX, IconRefresh, IconSliders, IconPlay, IconChevronRight } from './Icons'
 import { haptic } from '../lib/native'
 import { getRecent } from '../lib/recent'
+import { CONTACT, emailLink } from '../lib/contact'
 
 function Cover({ song, big, size }) {
   const [loaded, setLoaded] = useState(false)
@@ -195,6 +196,7 @@ export default function AppExplore() {
           </section>
         </>
       )}
+      <p className="safe-foot">See a song that shouldn’t be here? Open it and use the three dots to report it, or email <a href={emailLink('HarmonieMD: Explore')}>{CONTACT.email}</a>.</p>
     </div>
   )
 }

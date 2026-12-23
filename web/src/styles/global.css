@@ -1108,3 +1108,26 @@ h1,h2,h3,.page-hdr h1,.songs-hdr h2,.prog-sec h2,.modal h3,.lp-hero h1,.lp-secti
 .mnav button,html.app .nb-tabs button{position:relative}
 .mnav .count-badge,html.app .nb-tabs .count-badge{position:absolute;top:2px;left:calc(50% + 9px);box-shadow:0 0 0 2px var(--surface)}
 html.app .sidebar .count-badge{margin-left:auto}
+
+/* Report, block and Help and safety */
+.safe-modal{max-height:88vh;overflow-y:auto}
+.safe-modal h3{overflow-wrap:anywhere}
+.safe-p{font-size:14px;line-height:1.5;color:var(--muted);margin:0 0 10px}
+.safe-p a,.safe-err a{color:var(--accent)}
+.safe-err{font-size:14px;line-height:1.45;color:var(--red);margin:8px 0}
+.safe-opts{display:flex;flex-direction:column;margin-bottom:12px}
+.safe-opt{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;color:var(--text);cursor:pointer}
+.safe-opt input{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
+.safe-opt.sm{align-items:flex-start;font-size:13px;line-height:1.45;margin-top:10px}
+.safe-text{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;font-size:16px;resize:vertical}
+.safe-sec{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--border)}
+.safe-sec h3{font-size:17px;font-weight:600;margin:0 0 8px}
+.safe-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}
+.safe-row span{overflow-wrap:anywhere}
+.safe-report{display:flex;flex-direction:column;gap:4px;padding:14px 0;border-top:1px solid var(--border);font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.safe-report b{color:var(--text);font-size:15px}
+.safe-state{color:var(--text)}
+.safe-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.safe-row .btn,.safe-acts .btn{min-height:44px}
+.safe-foot{font-size:13px;line-height:1.5;color:var(--muted);text-align:center;margin:28px 0 8px}
+.safe-foot a{color:var(--accent)}

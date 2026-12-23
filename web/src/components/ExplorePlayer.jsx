@@ -4,6 +4,7 @@ import { playAllTracks, stopAllAudio, pauseAudio, resumeAudio, toggleLoopAudio, 
 import Timeline from './Timeline'
 import Mixer from './Mixer'
 import SongCover from './SongCover'
+import SongSafety from './SongSafety'
 import { pushRecent } from '../lib/recent'
 import {
   IconPlay, IconPause, IconStop, IconLoop, IconChevronLeft,
@@ -107,6 +108,7 @@ export default function ExplorePlayer() {
               {song.creatorName && <span>by {song.creatorName}</span>}
             </div>
           </div>
+          <SongSafety song={song} />
         </div>
         <div className="sv-rate">
           <StarRating

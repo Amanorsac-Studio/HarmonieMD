@@ -5,9 +5,10 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { stopAllAudio } from '../audio/engine'
-import { IconGrid, IconCheck, IconUsers, IconLock, IconChevronRight, IconMusic } from './Icons'
+import { IconGrid, IconCheck, IconUsers, IconLock, IconChevronRight, IconMusic, IconMail } from './Icons'
 import { Sheet } from './NativeShell'
 import ProfilePage from './ProfilePage'
+import HelpSafety from './HelpSafety'
 import AvailabilityPanel from './AvailabilityPanel'
 import { haptic } from '../lib/native'
 
@@ -30,7 +31,7 @@ function Tile({ song, done, onOpen }) {
 export default function AppMe() {
   const { teamMember, team, authUser, db, practicedSongs, setPage, signOut } = useStore()
   const [tab, setTab] = useState('next')
-  const [sheet, setSheet] = useState(null)   // 'edit' | 'dates' | 'password'
+  const [sheet, setSheet] = useState(null)   // 'edit' | 'dates' | 'password' | 'help'
 
   const published = db.setlists.filter(sl => sl.status === 'published')
   const next = published
@@ -101,12 +102,14 @@ export default function AppMe() {
         {/* Edit profile and Dates away are the two buttons under your name, so the list keeps only what they don't cover. */}
         <div className="me-list-h">Account</div>
         <button type="button" onClick={() => setSheet('password')}><IconLock size={18} /><span>Change password</span><IconChevronRight size={16} /></button>
+        <button type="button" onClick={() => setSheet('help')}><IconMail size={18} /><span>Help and safety</span><IconChevronRight size={16} /></button>
         <div className="me-email">{authUser?.email}</div>
         <button type="button" className="me-signout" onClick={() => { stopAllAudio(); signOut() }}>Sign out</button>
       </div>
 
       {sheet === 'edit' && <Sheet title="Edit profile" onClose={() => setSheet(null)}><ProfilePage mode="profile" onDone={() => { haptic('success'); setSheet(null) }} /></Sheet>}
       {sheet === 'password' && <Sheet title="Change password" onClose={() => setSheet(null)}><ProfilePage mode="password" onDone={() => { haptic('success'); setSheet(null) }} /></Sheet>}
+      {sheet === 'help' && <Sheet title="Help and safety" onClose={() => setSheet(null)}><HelpSafety /></Sheet>}
       {sheet === 'dates' && <Sheet title="Dates I can't serve" onClose={() => setSheet(null)}><AvailabilityPanel /></Sheet>}
     </div>
   )

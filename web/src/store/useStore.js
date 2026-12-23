@@ -3,6 +3,7 @@ import { canRecordHere } from '../lib/native'
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { normaliseNotes } from '../lib/choirNotes'
+import { emailReport, shareErrorText, localBlocks, saveLocalBlocks } from '../lib/safety'
 import { authErrorText } from '../lib/authError'
 
 /** song_library.bpm is an integer column: a decimal like 72.4 (tap tempo) is rejected. */
@@ -195,7 +196,8 @@ export const useStore = create((set, get) => ({
   },
   signOut: async () => {
     await supabase.auth.signOut()
-    set({ authUser: null, teamMember: null, team: null, page: 'explore', db: { members: [], setlists: [], library: [] }, dbLoaded: false, dbLoading: true, audioBySong: {} })
+    set({ authUser: null, teamMember: null, team: null, page: 'explore', db: { members: [], setlists: [], library: [] }, dbLoaded: false, dbLoading: true, audioBySong: {}, isAdmin: false, adminReports: null, blockedTeams: localBlocks() })
+    get()._applyBlocks()
   },
 
   // Step 1 of password reset: email the user a recovery code (and link).
@@ -559,8 +561,12 @@ export const useStore = create((set, get) => ({
   },
   updateSong: async (songId, title, key, bpm) => {
     const { error } = await supabase.from('song_library').update({ title, song_key: key, bpm: wholeBpm(bpm) }).eq('id', songId)
-    if (error) { console.error(error); return }
+    if (error) {
+      console.error(error)
+      return { error: shareErrorText(error.message) || "Couldn't save the song. Check your connection and try again." }
+    }
     await get().loadDB()
+    return { ok: true }
   },
   // Removes a song from ONE setlist only — the song_library row (and its
   // audio) is untouched and stays available to add back or use elsewhere.
@@ -865,20 +871,84 @@ export const useStore = create((set, get) => ({
   },
 
   // ══════════════════════════ EXPLORER (public songs) ══════════════════════════
-  explorerSongs: [],
+  explorerSongs: [],      // what this person sees: every shared song except from teams they blocked
+  _explorerAll: [],
+  blockedTeams: localBlocks(), // [{ id, name }]
+  isAdmin: false,         // one of HarmonieMD's own admins (app_admins)
+  adminReports: null,
+  _applyBlocks: () => set(s => {
+    const off = new Set(s.blockedTeams.map(b => b.id))
+    return { explorerSongs: s._explorerAll.filter(x => !off.has(x.teamId)) }
+  }),
+  // Signed in: the list on the account. Not signed in: this device's list.
+  loadBlocks: async () => {
+    if (!get().authUser) { set({ blockedTeams: localBlocks() }); get()._applyBlocks(); return }
+    const { data, error } = await supabase.from('team_blocks').select('team_id, team_name')
+    if (error) { console.error('Blocked teams did not load:', error); return }
+    set({ blockedTeams: (data || []).map(b => ({ id: b.team_id, name: b.team_name })) })
+    get()._applyBlocks()
+  },
+  blockTeam: async (teamId, name) => {
+    const authUser = get().authUser
+    const next = [...get().blockedTeams.filter(b => b.id !== teamId), { id: teamId, name }]
+    if (authUser) {
+      const { error } = await supabase.from('team_blocks').upsert({ user_id: authUser.id, team_id: teamId, team_name: name || null }, { onConflict: 'user_id,team_id' })
+      if (error) { console.error(error); return { error: "Couldn't block this team. Check your connection and try again." } }
+    } else saveLocalBlocks(next)
+    set({ blockedTeams: next })
+    get()._applyBlocks()
+    return { ok: true }
+  },
+  unblockTeam: async (teamId) => {
+    const authUser = get().authUser
+    const next = get().blockedTeams.filter(b => b.id !== teamId)
+    if (authUser) {
+      const { error } = await supabase.from('team_blocks').delete().eq('user_id', authUser.id).eq('team_id', teamId)
+      if (error) { console.error(error); return { error: "Couldn't unblock this team. Check your connection and try again." } }
+    } else saveLocalBlocks(next)
+    set({ blockedTeams: next })
+    get()._applyBlocks()
+    return { ok: true }
+  },
+  // Saved for the admin list, and emailed so it's seen the same day. Either one is enough.
+  reportSong: async (song, reason, details) => {
+    const { data, error } = await supabase.rpc('hmd_report_song', { p_song: song.id, p_reason: reason, p_details: details || null })
+    if (error) console.error('Report not saved:', error)
+    if (data?.reason === 'TOO_MANY') return { error: "You've sent a lot of reports today. Please email us instead." }
+    if (data?.reason === 'NOT_FOUND') return { error: 'This song is no longer shared.' }
+    const emailed = await emailReport({ song, reason, details })
+    return data?.ok || emailed ? { ok: true } : { error: "Couldn't send the report. Check your connection and try again, or email us." }
+  },
+  checkAdmin: async () => {
+    if (!get().authUser) return
+    const { data } = await supabase.rpc('hmd_is_admin')
+    set({ isAdmin: data === true })
+  },
+  loadAdminReports: async () => {
+    const { data, error } = await supabase.rpc('hmd_admin_reports')
+    if (error) { console.error(error); return { error: "Couldn't load the reports. Check your connection and try again." } }
+    set({ adminReports: data || [] })
+    return { ok: true }
+  },
+  moderateReport: async (id, action) => {
+    const { data, error } = await supabase.rpc('hmd_admin_moderate', { p_report: id, p_action: action })
+    if (error || !data?.ok) { console.error(error || data); return { error: "That didn't go through. Check your connection and try again." } }
+    await Promise.all([get().loadAdminReports(), get().loadExplorer()])
+    return { ok: true }
+  },
   explorerLoading: false,
   explorerError: null,
   myRatings: {}, // songId -> 1..5, for the current signed-in user
   loadExplorer: async () => {
     set({ explorerLoading: true, explorerError: null })
-    const { data, error } = await supabase.from('public_songs').select('*').order('title')
+    const [{ data, error }] = await Promise.all([supabase.from('public_songs').select('*').order('title'), get().loadBlocks()])
     if (error) {
       console.error('Explorer load failed:', error)
       set({ explorerLoading: false, explorerError: "Couldn't load songs. Check your connection and try again." })
       return
     }
     set({
-      explorerSongs: (data || []).map(s => ({
+      _explorerAll: (data || []).map(s => ({
         id: s.id, title: s.title, key: s.song_key, bpm: s.bpm,
         teamId: s.team_id, teamName: s.team_name,
         category: s.category || 'Other', coverImageUrl: s.cover_image_url || null,
@@ -887,6 +957,7 @@ export const useStore = create((set, get) => ({
       })),
       explorerLoading: false,
     })
+    get()._applyBlocks()
     const authUser = get().authUser
     if (authUser) {
       const { data: mine } = await supabase.from('song_ratings').select('song_id, rating').eq('user_id', authUser.id)
@@ -965,7 +1036,7 @@ export const useStore = create((set, get) => ({
       .update({ is_public: true, category, cover_image_url: pub.publicUrl })
       .eq('id', songId)
     if (error) {
-      const msg = `Failed to publish: ${error.message}`
+      const msg = shareErrorText(error.message) || `Failed to publish: ${error.message}`
       console.error(msg, error)
       return { error: msg }
     }

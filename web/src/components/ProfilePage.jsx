@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore'
 import { IconMusic, IconCheck, IconAlert } from './Icons'
+import HelpSafety from './HelpSafety'
 import AvailabilityPanel from './AvailabilityPanel'
 import { stopAllAudio } from '../audio/engine'
 
@@ -119,6 +120,10 @@ export default function ProfilePage({ mode = 'all', onDone }) {
         {pwSaved && <div style={{ background: 'var(--ok-bg)', border: '1px solid var(--green)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12, color: 'var(--green)' }}>Password updated</div>}
 
         <button className="btn btn-primary" onClick={handleChangePassword} disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update Password'}</button>
+      </div>}
+
+      {all && <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 12, padding: '20px', marginTop: 16 }}>
+        <HelpSafety />
       </div>}
 
       {all && <button type="button" className="btn btn-red" style={{ marginTop: 16, width: '100%', justifyContent: 'center', minHeight: 44 }}
