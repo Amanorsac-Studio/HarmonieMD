@@ -6,6 +6,7 @@ import { normaliseNotes } from '../lib/choirNotes'
 import { emailReport, shareErrorText, localBlocks, saveLocalBlocks } from '../lib/safety'
 import { deleteAccount } from '../lib/deleteAccount'
 import { authErrorText } from '../lib/authError'
+import { SHOW_PLAN_SALES } from '../lib/plans'
 
 /** song_library.bpm is an integer column: a decimal like 72.4 (tap tempo) is rejected. */
 const wholeBpm = (v) => Math.max(0, Math.round(Number(v) || 0))
@@ -725,6 +726,7 @@ export const useStore = create((set, get) => ({
   // provider: 'card' (Stripe) | 'momo' (Paystack: mobile money, cedis)
   // tier: 'pro' | 'team' | 'storage' (storage is mobile money only)
   startCheckout: async (tier, provider = 'card') => {
+    if (!SHOW_PLAN_SALES) return { error: 'Plans can\'t be bought in this app.' }
     const fn = provider === 'momo' ? 'paystack-checkout' : 'create-checkout'
     try {
       const { data, error } = await supabase.functions.invoke(fn, { body: { tier, team_id: get().team?.id } })

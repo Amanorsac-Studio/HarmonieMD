@@ -25,6 +25,7 @@ import {
 import { generatePeaks, buildTrackTimelinePeaks, ensureClipPeaks } from './waveforms/WaveformEngine'
 import { CaptureEngine, ArmedMonitor } from './capture/CaptureEngine'
 import { measureRoundTripLatency } from './capture/LatencyCalibrator'
+import { STORAGE_FULL_TEXT } from '../lib/plans'
 import {
   attachReverb, setReverbWet, teardownPlayback, scheduleTrackClips,
   getAllLiveNodes, setTrackVolumeLive, setTrackPanLive, setTrackMuteSoloLive, setPlaybackRateLive, setTrackEqLive,
@@ -691,7 +692,7 @@ async function putToR2(teamId, songId, trackKey, ready, fileName) {
     if (res.ok) return `r2/${key}`
     lastStatus = res.status
     const body = await res.json().catch(() => ({}))
-    if (res.status === 413 && body.error === 'STORAGE_FULL') throw new Error("Your team's storage is full. Remove old songs or add storage on the Team page.")
+    if (res.status === 413 && body.error === 'STORAGE_FULL') throw new Error(STORAGE_FULL_TEXT)
     if (res.status === 413) throw new Error(`"${fileName}" is too large to store.`)
     if (res.status === 401) throw new Error('Your sign-in has expired. Sign out and back in, then try again.')
     if (res.status === 403) throw new Error("You don't have permission to upload to this song.")
@@ -732,7 +733,7 @@ export async function uploadClipToStorage(songId, trackKey, file, startTime, dur
       // (migration 015) or this person may not upload to this song.
       const info = await useStore.getState().loadPlan?.().catch(() => null)
       if (info && info.storage_cap && info.storage_used >= info.storage_cap) {
-        throw new Error('Your team\'s storage is full. Remove old songs or add storage on the Team page.')
+        throw new Error(STORAGE_FULL_TEXT)
       }
       throw new Error("You don't have permission to upload to this song.")
     }

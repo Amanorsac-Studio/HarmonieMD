@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import InviteCard from './InviteCard'
 import TalkToUs from './TalkToUs'
-import { PLANS, STORAGE_ADDON, BILLING_OPEN, planById, ghs, formatBytes, daysLeft } from '../lib/plans'
+import { PLANS, STORAGE_ADDON, BILLING_OPEN, SHOW_PLAN_SALES, planById, ghs, formatBytes, daysLeft } from '../lib/plans'
 import { CONTACT, whatsappLink } from '../lib/contact'
 import { useStore } from '../store/useStore'
 import { IconCheck, IconMic, IconCrown, IconSparkle, IconUsers, IconX, IconPlus } from './Icons'
@@ -33,7 +33,7 @@ export default function TeamPage() {
 
   async function handleApprove(mid) {
     const r = await approveMember(mid)
-    if (r?.limitReached) { setLimitHit(true); setShowUpgrade(true) }
+    if (r?.limitReached) { setLimitHit(true); setShowUpgrade(SHOW_PLAN_SALES) }
     else if (r?.error) alert(r.error)
   }
   async function handleToggleAMD(mid) { await toggleAMD(mid) }
@@ -84,19 +84,21 @@ export default function TeamPage() {
             <div className="ml-row-t"><span>{planName} plan</span></div>
             <div className={`ml-row-m${atCapacity || storageFull ? ' bad' : ''}`}>{usage}</div>
           </div>
-          {isMD && (
+          {isMD && SHOW_PLAN_SALES && (
             <button type="button" className="btn ml-plan-btn" onClick={openPlan}>
               {plan === 'team' ? 'Plan' : plan === 'trial' ? 'Keep it' : 'Upgrade'}
             </button>
           )}
         </div>
       </div>
-      {plan === 'trial' && <p className="ml-note">{planLine}</p>}
+      {plan === 'trial' && <p className="ml-note">{planLine}{!SHOW_PLAN_SALES && `. After that the team has room for ${PLANS[0].members} members and ${PLANS[0].storageGb} GB. Nobody is removed and nothing is deleted.`}</p>}
 
       {pending.length > 0 && (
         <>
           <div className="ml-sec-hdr"><span>Waiting for you · {pending.length}</span></div>
-          {atCapacity && <p className="ml-note bad">Your {planName} plan is full ({cap} members). Upgrade to approve more.</p>}
+          {SHOW_PLAN_SALES
+            ? atCapacity && <p className="ml-note bad">Your {planName} plan is full ({cap} members). Upgrade to approve more.</p>
+            : (atCapacity || limitHit) && <p className="ml-note bad" role="status">This team is full ({cap} members). To approve someone new, first remove a member who has left.</p>}
           <div className="ml-list">
             {pending.map(m => (
               <div key={m.id} className="ml-row ml-member">
@@ -141,7 +143,7 @@ export default function TeamPage() {
       </div>
 
       {/* ── Upgrade modal ── */}
-      {showUpgrade && (
+      {SHOW_PLAN_SALES && showUpgrade && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowUpgrade(false)}>
           <div className="modal" style={{ maxWidth: 640 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>

@@ -1,3 +1,5 @@
+import { isIOS } from './native'
+
 // Plans as the app shows them. The prices charged are worked out on the
 // server (supabase/functions/_shared/plans.ts); these are for display.
 // Member limits match amanorsac.studio/harmoniemd.
@@ -13,6 +15,15 @@ export const GHS_PER_USD = 11.9
 // Card and mobile-money checkout show only when this build says payments
 // are open. Until then the app offers WhatsApp and email instead.
 export const BILLING_OPEN = import.meta.env.VITE_BILLING_OPEN === '1'
+
+// Apple's rule 3.1.1: features unlocked inside the iPhone and iPad app must be
+// sold through in-app purchase. The app doesn't sell there, so on iOS it shows
+// no prices, no payment routes and no pointers to them. The website, Android
+// and desktop are unchanged.
+export const SHOW_PLAN_SALES = !isIOS
+export const STORAGE_FULL_TEXT = SHOW_PLAN_SALES
+  ? "Your team's storage is full. Remove old songs or add storage on the Team page."
+  : "Your team's storage is full. Remove old songs to make room."
 
 export function planById(id) {
   if (id === 'trial') return { ...PLANS[2], id: 'trial', name: 'Free trial' }

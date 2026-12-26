@@ -54,6 +54,11 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>HarmonieMD needs microphone access so you can record vocal parts and measure your device's audio latency for accurate recording.</string>
 
+	<!-- Picking a profile photo or song cover offers Take Photo, which opens
+	     the camera. iOS needs this text before it allows that. -->
+	<key>NSCameraUsageDescription</key>
+	<string>HarmonieMD uses the camera only when you choose to take a photo for your profile picture or a song cover.</string>
+
 	<!-- Keeps audio playing when the screen locks mid-rehearsal. -->
 	<key>UIBackgroundModes</key>
 	<array>
